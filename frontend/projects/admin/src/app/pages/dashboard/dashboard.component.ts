@@ -1,98 +1,93 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { AuthService, HealthResponse } from 'shared';
+import { AdminApiService } from 'shared';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [CardModule, TagModule],
+  imports: [CurrencyPipe, DatePipe, RouterLink, CardModule, TableModule, TagModule, ButtonModule],
   template: `
-    <div class="dashboard-grid">
-      <p-card header="System Status" subheader="Milestone 1 Foundation">
-        @if (health(); as h) {
-          <div class="status-row">
-            <span>API Connection</span>
-            <p-tag value="ONLINE" severity="success" />
-          </div>
-          <div class="status-row">
-            <span>Database Driver</span>
-            <strong>{{ h.database }}</strong>
-          </div>
-          <div class="status-row">
-            <span>Service</span>
-            <strong>{{ h.service }}</strong>
-          </div>
-        } @else if (healthError()) {
-          <p-tag value="API UNREACHABLE" severity="danger" />
-        } @else {
-          <span>Checking API status...</span>
-        }
-      </p-card>
+    @if (data(); as d) {
+      <div class="kpi-grid">
+        <p-card header="Today's Sales">
+          <div class="kpi">{{ d['today_sales'] | currency: 'PHP':'symbol':'1.2-2' }}</div>
+          <div class="muted">{{ d['today_orders_count'] }} completed order(s)</div>
+        </p-card>
+        <p-card header="Today's Gross Profit">
+          <div class="kpi profit">{{ d['today_gross_profit'] | currency: 'PHP':'symbol':'1.2-2' }}</div>
+          <div class="muted">Revenue minus COGS</div>
+        </p-card>
+        <p-card header="Active Online Orders">
+          <div class="kpi">{{ d['pending_online_orders'] }}</div>
+          <a routerLink="/orders" class="card-link">Manage orders →</a>
+        </p-card>
+        <p-card header="Available Stock Units">
+          <div class="kpi">{{ d['total_available_units'] }}</div>
+          <div class="muted">{{ d['active_variants_count'] }} active flavors · {{ d['low_stock_count'] }} low stock</div>
+        </p-card>
+      </div>
 
-      <p-card header="Authenticated Session" subheader="Laravel Sanctum + Spatie Permissions">
-        @if (user(); as currentUser) {
-          <div class="status-row">
-            <span>Owner</span>
-            <strong>{{ currentUser.name }}</strong>
-          </div>
-          <div class="status-row">
-            <span>Email</span>
-            <strong>{{ currentUser.email }}</strong>
-          </div>
-          <div class="status-row">
-            <span>Active Permissions</span>
-            <p-tag [value]="currentUser.permissions.length + ' granted'" severity="info" />
-          </div>
-        }
-      </p-card>
+      <div class="tables-grid">
+        <p-card header="Low-Stock Alerts">
+          <p-table [value]="d['low_stock_items'] || []" styleClass="p-datatable-sm">
+            <ng-template #header>
+              <tr><th>Product / Flavor</th><th>On Hand</th><th>Threshold</th></tr>
+            </ng-template>
+            <ng-template #body let-row>
+              <tr>
+                <td><strong>{{ row.variant?.product?.name }}</strong> — {{ row.variant?.flavor }}</td>
+                <td><p-tag [value]="'' + row.on_hand" severity="danger" /></td>
+                <td>{{ row.variant?.low_stock_threshold }}</td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr><td colspan="3" class="muted">No low-stock alerts right now.</td></tr>
+            </ng-template>
+          </p-table>
+        </p-card>
 
-      <p-card header="Next Milestone" subheader="Milestone 2: Catalog & Inventory">
-        <p class="milestone-text">
-          Ready to build categories, products, flavor variants, suppliers, purchases, locked stock
-          movements, low-stock alerts, stocktake, and store settings.
-        </p>
-      </p-card>
-    </div>
+        <p-card header="Recent Orders">
+          <p-table [value]="d['recent_orders'] || []" styleClass="p-datatable-sm">
+            <ng-template #header>
+              <tr><th>Order #</th><th>Channel</th><th>Status</th><th>Total</th><th>Time</th></tr>
+            </ng-template>
+            <ng-template #body let-o>
+              <tr>
+                <td><code>{{ o.order_number }}</code></td>
+                <td><p-tag [value]="o.channel.toUpperCase()" severity="secondary" /></td>
+                <td><p-tag [value]="o.status" severity="info" /></td>
+                <td>{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</td>
+                <td>{{ o.created_at | date: 'shortTime' }}</td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr><td colspan="5" class="muted">No orders yet.</td></tr>
+            </ng-template>
+          </p-table>
+        </p-card>
+      </div>
+    } @else {
+      <p>Loading live dashboard metrics...</p>
+    }
   `,
   styles: `
-    .dashboard-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 1.25rem;
-    }
-
-    .status-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0.5rem 0;
-      border-bottom: 1px solid #f1f5f9;
-      font-size: 0.9rem;
-
-      &:last-child {
-        border-bottom: none;
-      }
-    }
-
-    .milestone-text {
-      margin: 0;
-      line-height: 1.5;
-      color: var(--text-secondary);
-      font-size: 0.92rem;
-    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+    .tables-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; }
+    .kpi { font-size: 1.65rem; font-weight: 700; }
+    .profit { color: #16a34a; }
+    .muted { font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.25rem; }
+    .card-link { display: inline-block; margin-top: 0.25rem; font-size: 0.85rem; color: #0284c7; text-decoration: none; font-weight: 600; }
   `,
 })
 export class DashboardComponent implements OnInit {
-  private readonly authService = inject(AuthService);
-
-  readonly user = this.authService.user;
-  readonly health = signal<HealthResponse | null>(null);
-  readonly healthError = signal(false);
+  private readonly api = inject(AdminApiService);
+  readonly data = signal<Record<string, any> | null>(null);
 
   ngOnInit(): void {
-    this.authService.checkHealth().subscribe({
-      next: (res) => this.health.set(res),
-      error: () => this.healthError.set(true),
-    });
+    this.api.getDashboard().subscribe((res) => this.data.set(res.data));
   }
 }

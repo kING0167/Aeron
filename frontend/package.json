@@ -33,6 +33,8 @@
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
     "@primeuix/themes": "^1.2.5",
+    "@types/leaflet": "^1.9.23",
+    "leaflet": "^1.9.4",
     "primeicons": "^8.1.0",
     "primeng": "^20.4.0",
     "rxjs": "~7.8.0",

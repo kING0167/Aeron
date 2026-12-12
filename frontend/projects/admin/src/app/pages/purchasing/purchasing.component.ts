@@ -1,0 +1,254 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
+import { TagModule } from 'primeng/tag';
+import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
+
+@Component({
+  selector: 'app-purchasing',
+  imports: [
+    CurrencyPipe,
+    DatePipe,
+    FormsModule,
+    TabsModule,
+    TableModule,
+    ButtonModule,
+    DialogModule,
+    InputTextModule,
+    InputNumberModule,
+    SelectModule,
+    CheckboxModule,
+    TagModule,
+  ],
+  template: `
+    <div class="page-header">
+      <div>
+        <h2>Suppliers & Stock-In Purchases</h2>
+        <p>Record upfront supplier deliveries with unit cost tracking and optional opted-in customer SMS</p>
+      </div>
+      <div class="actions">
+        <p-button label="New Supplier" icon="pi pi-user-plus" severity="secondary" [outlined]="true" (onClick)="openSupplierDialog()" />
+        <p-button label="Receive Stock" icon="pi pi-plus" (onClick)="openPurchaseDialog()" />
+      </div>
+    </div>
+
+    <p-tabs value="0">
+      <p-tablist>
+        <p-tab value="0">Purchases ({{ purchases().length }})</p-tab>
+        <p-tab value="1">Suppliers ({{ suppliers().length }})</p-tab>
+      </p-tablist>
+      <p-tabpanels>
+        <p-tabpanel value="0">
+          <p-table [value]="purchases()" styleClass="p-datatable-sm">
+            <ng-template #header>
+              <tr>
+                <th>Reference</th>
+                <th>Date</th>
+                <th>Supplier</th>
+                <th>Items</th>
+                <th>Total Cost</th>
+                <th>Notes</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-p>
+              <tr>
+                <td><code>{{ p.reference_number }}</code></td>
+                <td>{{ p.received_at | date: 'short' }}</td>
+                <td><strong>{{ p.supplier?.name }}</strong></td>
+                <td>
+                  @for (i of p.items || []; track i.id) {
+                    <div class="muted">{{ i.variant?.product?.name }} ({{ i.variant?.flavor }}) × {{ i.quantity }} &#64; {{ i.unit_cost | currency: 'PHP':'symbol':'1.2-2' }}</div>
+                  }
+                </td>
+                <td><strong>{{ p.total_cost | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
+                <td>{{ p.notes || '—' }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </p-tabpanel>
+
+        <p-tabpanel value="1">
+          <p-table [value]="suppliers()" styleClass="p-datatable-sm">
+            <ng-template #header>
+              <tr>
+                <th>Supplier</th>
+                <th>Contact</th>
+                <th>Phone / Email</th>
+                <th>Purchases</th>
+                <th>Status</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-s>
+              <tr>
+                <td><strong>{{ s.name }}</strong></td>
+                <td>{{ s.contact_person || '—' }}</td>
+                <td>{{ s.phone || '—' }} <div class="muted">{{ s.email || '' }}</div></td>
+                <td>{{ s.purchases_count ?? 0 }}</td>
+                <td><p-tag [value]="s.is_active ? 'Active' : 'Inactive'" [severity]="s.is_active ? 'success' : 'warn'" /></td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </p-tabpanel>
+      </p-tabpanels>
+    </p-tabs>
+
+    <p-dialog [(visible)]="supplierDialog" header="New Supplier" [modal]="true" [style]="{ width: '440px' }">
+      <div class="form-stack">
+        <div class="field"><label>Name *</label><input pInputText [(ngModel)]="supForm.name" fluid /></div>
+        <div class="field"><label>Contact Person</label><input pInputText [(ngModel)]="supForm.contact_person" fluid /></div>
+        <div class="field"><label>Phone</label><input pInputText [(ngModel)]="supForm.phone" fluid /></div>
+        <div class="field"><label>Email</label><input pInputText [(ngModel)]="supForm.email" fluid /></div>
+        <div class="field"><label>Address</label><input pInputText [(ngModel)]="supForm.address" fluid /></div>
+      </div>
+      <ng-template #footer>
+        <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="supplierDialog = false" />
+        <p-button label="Save Supplier" icon="pi pi-check" (onClick)="saveSupplier()" />
+      </ng-template>
+    </p-dialog>
+
+    <p-dialog [(visible)]="purchaseDialog" header="Receive Stock Purchase" [modal]="true" [style]="{ width: '680px' }">
+      <div class="form-stack">
+        <div class="field">
+          <label>Supplier *</label>
+          <p-select [options]="suppliers()" [(ngModel)]="purForm.supplier_id" optionLabel="name" optionValue="id" placeholder="Select supplier" fluid />
+        </div>
+        <div class="field">
+          <label>Notes</label>
+          <input pInputText [(ngModel)]="purForm.notes" placeholder="Invoice / delivery receipt notes" fluid />
+        </div>
+
+        <div class="lines-box">
+          <div class="lines-header">
+            <strong>Items Received *</strong>
+            <p-button label="Add Line" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="addLine()" />
+          </div>
+          @for (line of purForm.items; track $index) {
+            <div class="line-row">
+              <p-select [options]="variantOptions()" [(ngModel)]="line.variant_id" optionLabel="label" optionValue="value" placeholder="Select variant" [filter]="true" />
+              <p-inputnumber [(ngModel)]="line.quantity" [min]="1" placeholder="Qty" />
+              <p-inputnumber [(ngModel)]="line.unit_cost" mode="currency" currency="PHP" placeholder="Unit Cost" />
+              @if (purForm.items.length > 1) {
+                <p-button icon="pi pi-times" severity="danger" [text]="true" (onClick)="purForm.items.splice($index, 1)" />
+              }
+            </div>
+          }
+        </div>
+
+        <div class="check-row">
+          <p-checkbox [(ngModel)]="purForm.notify_opted_in_customers" [binary]="true" inputId="notifyOptIn" />
+          <label for="notifyOptIn">Send factual "New Stock" SMS to opted-in customers (RA 11900 / DPA)</label>
+        </div>
+        @if (purForm.notify_opted_in_customers) {
+          <div class="field">
+            <label>Custom SMS Message (optional)</label>
+            <input pInputText [(ngModel)]="purForm.sms_message" placeholder="Leave blank to auto-generate factual restock notice" fluid />
+          </div>
+        }
+      </div>
+      <ng-template #footer>
+        <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="purchaseDialog = false" />
+        <p-button label="Receive & Add Stock" icon="pi pi-check" (onClick)="savePurchase()" />
+      </ng-template>
+    </p-dialog>
+  `,
+  styles: `
+    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h2 { margin: 0; } p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9rem; } }
+    .actions { display: flex; gap: 0.5rem; }
+    .muted { font-size: 0.82rem; color: var(--text-secondary); }
+    .form-stack { display: flex; flex-direction: column; gap: 0.9rem; }
+    .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.85rem; font-weight: 600; } }
+    .check-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; }
+    .lines-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+    .lines-header { display: flex; justify-content: space-between; align-items: center; }
+    .line-row { display: grid; grid-template-columns: 2fr 0.7fr 1fr auto; gap: 0.4rem; align-items: center; }
+  `,
+})
+export class PurchasingComponent implements OnInit {
+  private readonly api = inject(AdminApiService);
+  private readonly toast = inject(MessageService);
+
+  readonly suppliers = signal<Supplier[]>([]);
+  readonly purchases = signal<Purchase[]>([]);
+  readonly variantOptions = signal<Array<{ label: string; value: number }>>([]);
+
+  supplierDialog = false;
+  supForm = { name: '', contact_person: '', phone: '', email: '', address: '' };
+
+  purchaseDialog = false;
+  purForm = {
+    supplier_id: 0,
+    notes: '',
+    notify_opted_in_customers: false,
+    sms_message: '',
+    items: [{ variant_id: 0, quantity: 10, unit_cost: 180 }],
+  };
+
+  ngOnInit(): void {
+    this.loadAll();
+  }
+
+  loadAll(): void {
+    this.api.getSuppliers().subscribe((r) => this.suppliers.set(r.data));
+    this.api.getPurchases().subscribe((r) => this.purchases.set(r.data));
+    this.api.getInventory().subscribe((r) => {
+      this.variantOptions.set(
+        r.data.map((inv: InventoryRecord) => ({
+          label: `${inv.variant?.product?.name} — ${inv.variant?.flavor} (Stock: ${inv.on_hand})`,
+          value: inv.variant_id,
+        })),
+      );
+    });
+  }
+
+  openSupplierDialog(): void {
+    this.supForm = { name: '', contact_person: '', phone: '', email: '', address: '' };
+    this.supplierDialog = true;
+  }
+
+  saveSupplier(): void {
+    this.api.createSupplier(this.supForm).subscribe({
+      next: () => {
+        this.supplierDialog = false;
+        this.toast.add({ severity: 'success', summary: 'Created', detail: 'Supplier saved.' });
+        this.loadAll();
+      },
+      error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed.' }),
+    });
+  }
+
+  openPurchaseDialog(): void {
+    this.purForm = {
+      supplier_id: this.suppliers()[0]?.id ?? 0,
+      notes: '',
+      notify_opted_in_customers: false,
+      sms_message: '',
+      items: [{ variant_id: this.variantOptions()[0]?.value ?? 0, quantity: 10, unit_cost: 180 }],
+    };
+    this.purchaseDialog = true;
+  }
+
+  addLine(): void {
+    this.purForm.items.push({ variant_id: this.variantOptions()[0]?.value ?? 0, quantity: 10, unit_cost: 180 });
+  }
+
+  savePurchase(): void {
+    this.api.receivePurchase(this.purForm).subscribe({
+      next: (res) => {
+        this.purchaseDialog = false;
+        const smsNote = res.sms_queued ? ` Queued ${res.sms_queued} SMS.` : '';
+        this.toast.add({ severity: 'success', summary: 'Stock Received', detail: `Purchase ${res.data.reference_number} recorded.${smsNote}` });
+        this.loadAll();
+      },
+      error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Check items and supplier.' }),
+    });
+  }
+}

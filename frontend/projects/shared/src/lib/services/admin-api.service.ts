@@ -1,0 +1,278 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { API_BASE_URL } from '../api.config';
+import {
+  AiAction,
+  AiConversation,
+  Category,
+  Customer,
+  InventoryRecord,
+  Order,
+  PaginatedResponse,
+  PosShift,
+  Product,
+  ProductVariant,
+  Purchase,
+  SmsLog,
+  StockMovement,
+  Stocktake,
+  StoreSettings,
+  Supplier,
+} from '../models/domain.models';
+
+@Injectable({ providedIn: 'root' })
+export class AdminApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${inject(API_BASE_URL)}/admin`;
+
+  // Dashboard & Reports
+  getDashboard(): Observable<{ data: Record<string, any> }> {
+    return this.http.get<{ data: Record<string, any> }>(`${this.base}/dashboard`);
+  }
+
+  getSalesProfitReport(period = 'daily', from?: string, to?: string): Observable<{ data: any }> {
+    let params = new HttpParams().set('period', period);
+    if (from) params = params.set('from', from);
+    if (to) params = params.set('to', to);
+    return this.http.get<{ data: any }>(`${this.base}/reports/sales-profit`, { params });
+  }
+
+  getBestSellers(days = 30, limit = 10): Observable<{ data: any[] }> {
+    return this.http.get<{ data: any[] }>(`${this.base}/reports/best-sellers`, {
+      params: { days, limit },
+    });
+  }
+
+  // Categories
+  getCategories(): Observable<{ data: Category[] }> {
+    return this.http.get<{ data: Category[] }>(`${this.base}/categories`);
+  }
+
+  createCategory(body: Partial<Category>): Observable<{ data: Category }> {
+    return this.http.post<{ data: Category }>(`${this.base}/categories`, body);
+  }
+
+  updateCategory(id: number, body: Partial<Category>): Observable<{ data: Category }> {
+    return this.http.put<{ data: Category }>(`${this.base}/categories/${id}`, body);
+  }
+
+  deleteCategory(id: number): Observable<any> {
+    return this.http.delete(`${this.base}/categories/${id}`);
+  }
+
+  // Products & Variants
+  getProducts(search = ''): Observable<{ data: Product[] }> {
+    let params = new HttpParams();
+    if (search) params = params.set('search', search);
+    return this.http.get<{ data: Product[] }>(`${this.base}/products`, { params });
+  }
+
+  createProduct(body: FormData | Record<string, any>): Observable<{ data: Product }> {
+    return this.http.post<{ data: Product }>(`${this.base}/products`, body);
+  }
+
+  updateProduct(id: number, body: FormData | Record<string, any>): Observable<{ data: Product }> {
+    return this.http.post<{ data: Product }>(`${this.base}/products/${id}`, body);
+  }
+
+  archiveProduct(id: number): Observable<any> {
+    return this.http.delete(`${this.base}/products/${id}`);
+  }
+
+  addVariant(productId: number, body: Partial<ProductVariant>): Observable<{ data: ProductVariant }> {
+    return this.http.post<{ data: ProductVariant }>(`${this.base}/products/${productId}/variants`, body);
+  }
+
+  updateVariant(variantId: number, body: Partial<ProductVariant>): Observable<{ data: ProductVariant }> {
+    return this.http.put<{ data: ProductVariant }>(`${this.base}/variants/${variantId}`, body);
+  }
+
+  archiveVariant(variantId: number): Observable<any> {
+    return this.http.delete(`${this.base}/variants/${variantId}`);
+  }
+
+  // Inventory & Stocktakes
+  getInventory(search = '', lowStockOnly = false): Observable<{ data: InventoryRecord[] }> {
+    let params = new HttpParams();
+    if (search) params = params.set('search', search);
+    if (lowStockOnly) params = params.set('low_stock_only', '1');
+    return this.http.get<{ data: InventoryRecord[] }>(`${this.base}/inventory`, { params });
+  }
+
+  getMovements(variantId?: number): Observable<PaginatedResponse<StockMovement>> {
+    let params = new HttpParams().set('per_page', '50');
+    if (variantId) params = params.set('variant_id', String(variantId));
+    return this.http.get<PaginatedResponse<StockMovement>>(`${this.base}/inventory/movements`, { params });
+  }
+
+  adjustStock(body: { variant_id: number; quantity: number; reason: string }): Observable<{ data: StockMovement }> {
+    return this.http.post<{ data: StockMovement }>(`${this.base}/inventory/adjust`, body);
+  }
+
+  getStocktakes(): Observable<PaginatedResponse<Stocktake>> {
+    return this.http.get<PaginatedResponse<Stocktake>>(`${this.base}/stocktakes`);
+  }
+
+  createStocktake(body: { notes?: string; items: Array<{ variant_id: number; counted_quantity: number }> }): Observable<{ data: Stocktake }> {
+    return this.http.post<{ data: Stocktake }>(`${this.base}/stocktakes`, body);
+  }
+
+  // Suppliers & Purchases
+  getSuppliers(): Observable<{ data: Supplier[] }> {
+    return this.http.get<{ data: Supplier[] }>(`${this.base}/suppliers`);
+  }
+
+  createSupplier(body: Partial<Supplier>): Observable<{ data: Supplier }> {
+    return this.http.post<{ data: Supplier }>(`${this.base}/suppliers`, body);
+  }
+
+  updateSupplier(id: number, body: Partial<Supplier>): Observable<{ data: Supplier }> {
+    return this.http.put<{ data: Supplier }>(`${this.base}/suppliers/${id}`, body);
+  }
+
+  getPurchases(): Observable<PaginatedResponse<Purchase>> {
+    return this.http.get<PaginatedResponse<Purchase>>(`${this.base}/purchases`);
+  }
+
+  receivePurchase(body: {
+    supplier_id: number;
+    notes?: string;
+    notify_opted_in_customers?: boolean;
+    sms_message?: string;
+    items: Array<{ variant_id: number; quantity: number; unit_cost: number }>;
+  }): Observable<{ data: Purchase; sms_queued: number }> {
+    return this.http.post<{ data: Purchase; sms_queued: number }>(`${this.base}/purchases`, body);
+  }
+
+  // POS
+  getCurrentShift(): Observable<{ shift: PosShift | null; summary: any }> {
+    return this.http.get<{ shift: PosShift | null; summary: any }>(`${this.base}/pos/shift/current`);
+  }
+
+  getShifts(): Observable<PaginatedResponse<PosShift>> {
+    return this.http.get<PaginatedResponse<PosShift>>(`${this.base}/pos/shifts`);
+  }
+
+  openShift(opening_cash: number, notes?: string): Observable<{ data: PosShift }> {
+    return this.http.post<{ data: PosShift }>(`${this.base}/pos/shifts/open`, { opening_cash, notes });
+  }
+
+  closeShift(shiftId: number, counted_cash: number, notes?: string): Observable<{ data: PosShift }> {
+    return this.http.post<{ data: PosShift }>(`${this.base}/pos/shifts/${shiftId}/close`, { counted_cash, notes });
+  }
+
+  createPosSale(body: {
+    items: Array<{ variant_id: number; quantity: number }>;
+    payments: Array<{ method: string; amount: number; reference_number?: string }>;
+    discount_type?: 'fixed' | 'percent' | null;
+    discount_value?: number | null;
+    customer_name?: string;
+    customer_phone?: string;
+    notes?: string;
+  }): Observable<{ data: Order }> {
+    return this.http.post<{ data: Order }>(`${this.base}/pos/sales`, body);
+  }
+
+  // Orders, Payments, Returns & Live Delivery Location
+  getOrders(filters: { channel?: string; status?: string; search?: string } = {}): Observable<PaginatedResponse<Order>> {
+    let params = new HttpParams().set('per_page', '30');
+    if (filters.channel) params = params.set('channel', filters.channel);
+    if (filters.status) params = params.set('status', filters.status);
+    if (filters.search) params = params.set('search', filters.search);
+    return this.http.get<PaginatedResponse<Order>>(`${this.base}/orders`, { params });
+  }
+
+  getOrder(id: number): Observable<{ data: Order }> {
+    return this.http.get<{ data: Order }>(`${this.base}/orders/${id}`);
+  }
+
+  updateOrderStatus(orderId: number, body: { status: string; note?: string; id_verified?: boolean }): Observable<{ data: Order }> {
+    return this.http.post<{ data: Order }>(`${this.base}/orders/${orderId}/status`, body);
+  }
+
+  verifyPayment(paymentId: number, approved: boolean, notes?: string): Observable<any> {
+    return this.http.post(`${this.base}/payments/${paymentId}/verify`, { approved, notes });
+  }
+
+  processReturn(orderId: number, body: {
+    reason: string;
+    issue_replacement: boolean;
+    items: Array<{ order_item_id: number; quantity: number; disposition: 'restock' | 'damaged' }>;
+  }): Observable<any> {
+    return this.http.post(`${this.base}/orders/${orderId}/returns`, body);
+  }
+
+  sendDeliveryLocation(orderId: number, latitude: number, longitude: number, accuracy?: number): Observable<any> {
+    return this.http.post(`${this.base}/orders/${orderId}/location`, { latitude, longitude, accuracy });
+  }
+
+  // Customers
+  getCustomers(search = ''): Observable<PaginatedResponse<Customer>> {
+    let params = new HttpParams().set('per_page', '30');
+    if (search) params = params.set('search', search);
+    return this.http.get<PaginatedResponse<Customer>>(`${this.base}/customers`, { params });
+  }
+
+  getCustomer(id: number): Observable<{ data: Customer }> {
+    return this.http.get<{ data: Customer }>(`${this.base}/customers/${id}`);
+  }
+
+  blockCustomer(id: number, reason: string): Observable<{ data: Customer }> {
+    return this.http.post<{ data: Customer }>(`${this.base}/customers/${id}/block`, { reason });
+  }
+
+  unblockCustomer(id: number): Observable<{ data: Customer }> {
+    return this.http.post<{ data: Customer }>(`${this.base}/customers/${id}/unblock`, {});
+  }
+
+  // SMS & Settings
+  getSmsLogs(): Observable<PaginatedResponse<SmsLog>> {
+    return this.http.get<PaginatedResponse<SmsLog>>(`${this.base}/sms/logs`);
+  }
+
+  broadcastNewStockSms(message: string): Observable<{ message: string; queued_count: number }> {
+    return this.http.post<{ message: string; queued_count: number }>(`${this.base}/sms/broadcast-new-stock`, { message });
+  }
+
+  getSettings(): Observable<{ settings: StoreSettings; locations: any[] }> {
+    return this.http.get<{ settings: StoreSettings; locations: any[] }>(`${this.base}/settings`);
+  }
+
+  updateSettings(settings: Partial<StoreSettings>): Observable<{ settings: StoreSettings }> {
+    return this.http.put<{ settings: StoreSettings }>(`${this.base}/settings`, { settings });
+  }
+
+  // AI Assistant
+  getAiStatus(): Observable<{ configured_model: string; ollama: { online: boolean; models: string[]; error?: string } }> {
+    return this.http.get<any>(`${this.base}/ai/status`);
+  }
+
+  getAiConversations(): Observable<{ data: AiConversation[] }> {
+    return this.http.get<{ data: AiConversation[] }>(`${this.base}/ai/conversations`);
+  }
+
+  createAiConversation(title?: string): Observable<{ data: AiConversation }> {
+    return this.http.post<{ data: AiConversation }>(`${this.base}/ai/conversations`, { title });
+  }
+
+  getAiConversation(id: number): Observable<{ data: AiConversation }> {
+    return this.http.get<{ data: AiConversation }>(`${this.base}/ai/conversations/${id}`);
+  }
+
+  sendAiMessage(conversationId: number, message: string): Observable<{ data: any; created_actions: AiAction[]; conversation: AiConversation }> {
+    return this.http.post<any>(`${this.base}/ai/conversations/${conversationId}/messages`, { message });
+  }
+
+  getPendingAiActions(): Observable<{ data: AiAction[] }> {
+    return this.http.get<{ data: AiAction[] }>(`${this.base}/ai/actions/pending`);
+  }
+
+  approveAiAction(actionId: number): Observable<{ data: AiAction }> {
+    return this.http.post<{ data: AiAction }>(`${this.base}/ai/actions/${actionId}/approve`, {});
+  }
+
+  rejectAiAction(actionId: number): Observable<{ data: AiAction }> {
+    return this.http.post<{ data: AiAction }>(`${this.base}/ai/actions/${actionId}/reject`, {});
+  }
+}

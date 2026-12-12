@@ -1,13 +1,11 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from 'shared';
 import { AdminShellComponent } from './layout/admin-shell.component';
-import { DashboardComponent } from './pages/dashboard/dashboard.component';
-import { LoginComponent } from './pages/login/login.component';
 
 export const routes: Routes = [
   {
     path: 'login',
-    component: LoginComponent,
+    loadComponent: () => import('./pages/login/login.component').then((m) => m.LoginComponent),
     canActivate: [guestGuard],
   },
   {
@@ -15,10 +13,16 @@ export const routes: Routes = [
     component: AdminShellComponent,
     canActivate: [authGuard],
     children: [
-      {
-        path: '',
-        component: DashboardComponent,
-      },
+      { path: '', loadComponent: () => import('./pages/dashboard/dashboard.component').then((m) => m.DashboardComponent) },
+      { path: 'pos', loadComponent: () => import('./pages/pos/pos.component').then((m) => m.PosComponent) },
+      { path: 'orders', loadComponent: () => import('./pages/orders/orders.component').then((m) => m.OrdersComponent) },
+      { path: 'catalog', loadComponent: () => import('./pages/catalog/catalog.component').then((m) => m.CatalogComponent) },
+      { path: 'inventory', loadComponent: () => import('./pages/inventory/inventory.component').then((m) => m.InventoryComponent) },
+      { path: 'purchasing', loadComponent: () => import('./pages/purchasing/purchasing.component').then((m) => m.PurchasingComponent) },
+      { path: 'customers', loadComponent: () => import('./pages/customers/customers.component').then((m) => m.CustomersComponent) },
+      { path: 'reports', loadComponent: () => import('./pages/reports/reports.component').then((m) => m.ReportsComponent) },
+      { path: 'ai', loadComponent: () => import('./pages/ai-assistant/ai-assistant.component').then((m) => m.AiAssistantComponent) },
+      { path: 'settings', loadComponent: () => import('./pages/settings/settings.component').then((m) => m.SettingsComponent) },
     ],
   },
   {

@@ -1,0 +1,97 @@
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { InputTextModule } from 'primeng/inputtext';
+import { AdminApiService, StoreSettings } from 'shared';
+
+@Component({
+  selector: 'app-settings',
+  imports: [FormsModule, CardModule, InputTextModule, InputNumberModule, ButtonModule],
+  template: `
+    <div class="page-header">
+      <div>
+        <h2>Store Settings</h2>
+        <p>Configure delivery fees, order rules, operating hours, payment accounts, and Ollama AI model</p>
+      </div>
+      <p-button label="Save Settings" icon="pi pi-save" [loading]="saving()" (onClick)="save()" />
+    </div>
+
+    @if (form) {
+      <div class="settings-grid">
+        <p-card header="Store Profile & Hours">
+          <div class="form-stack">
+            <div class="field"><label>Store Name</label><input pInputText [(ngModel)]="form.store_name" fluid /></div>
+            <div class="field"><label>Public Contact Phone</label><input pInputText [(ngModel)]="form.store_phone" fluid /></div>
+            <div class="field"><label>Owner Alert SMS Phone</label><input pInputText [(ngModel)]="form.owner_sms_phone" fluid /></div>
+            <div class="field"><label>Store Address</label><input pInputText [(ngModel)]="form.store_address" fluid /></div>
+            <div class="field"><label>Operating Hours</label><input pInputText [(ngModel)]="form.operating_hours" fluid /></div>
+          </div>
+        </p-card>
+
+        <p-card header="Delivery, Orders & Inventory Rules">
+          <div class="form-stack">
+            <div class="field"><label>Flat Delivery Fee (PHP)</label><p-inputnumber [(ngModel)]="form.delivery_fee" mode="currency" currency="PHP" fluid /></div>
+            <div class="field"><label>Free Delivery Above (PHP)</label><p-inputnumber [(ngModel)]="form.free_delivery_threshold" mode="currency" currency="PHP" fluid /></div>
+            <div class="field"><label>Minimum Order Amount (PHP)</label><p-inputnumber [(ngModel)]="form.min_order_amount" mode="currency" currency="PHP" fluid /></div>
+            <div class="field"><label>Max Quantity Per Item Per Order</label><p-inputnumber [(ngModel)]="form.max_qty_per_item" [min]="1" fluid /></div>
+            <div class="field"><label>Defective Device Return Window (Days)</label><p-inputnumber [(ngModel)]="form.return_window_days" [min]="0" fluid /></div>
+            <div class="field"><label>Default Low-Stock Threshold</label><p-inputnumber [(ngModel)]="form.default_low_stock_threshold" [min]="0" fluid /></div>
+          </div>
+        </p-card>
+
+        <p-card header="Payment Account Details (Shown at Checkout)">
+          <div class="form-stack">
+            <div class="field"><label>GCash Account</label><input pInputText [(ngModel)]="form.gcash_account" fluid /></div>
+            <div class="field"><label>Maya Account</label><input pInputText [(ngModel)]="form.maya_account" fluid /></div>
+            <div class="field"><label>Bank Transfer Account</label><input pInputText [(ngModel)]="form.bank_account" fluid /></div>
+          </div>
+        </p-card>
+
+        <p-card header="Private AI Assistant (Ollama)">
+          <div class="form-stack">
+            <div class="field">
+              <label>Ollama Model Name (RTX 4050: qwen3:4b or qwen3:8b)</label>
+              <input pInputText [(ngModel)]="form.ollama_model" placeholder="qwen3:4b" fluid />
+            </div>
+          </div>
+        </p-card>
+      </div>
+    }
+  `,
+  styles: `
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; h2 { margin: 0; } p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9rem; } }
+    .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; }
+    .form-stack { display: flex; flex-direction: column; gap: 0.85rem; }
+    .field { display: flex; flex-direction: column; gap: 0.3rem; label { font-size: 0.85rem; font-weight: 600; } }
+  `,
+})
+export class SettingsComponent implements OnInit {
+  private readonly api = inject(AdminApiService);
+  private readonly toast = inject(MessageService);
+
+  form: StoreSettings | null = null;
+  readonly saving = signal(false);
+
+  ngOnInit(): void {
+    this.api.getSettings().subscribe((res) => (this.form = { ...res.settings }));
+  }
+
+  save(): void {
+    if (!this.form) return;
+    this.saving.set(true);
+    this.api.updateSettings(this.form).subscribe({
+      next: (res) => {
+        this.form = { ...res.settings };
+        this.saving.set(false);
+        this.toast.add({ severity: 'success', summary: 'Saved', detail: 'Store settings updated.' });
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed to save.' });
+      },
+    });
+  }
+}
