@@ -195,13 +195,43 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
             <p-button label="Add Line" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="addLine()" />
           </div>
           @for (line of purForm.items; track $index) {
-            <div class="line-row">
-              <p-select [options]="variantOptions()" [(ngModel)]="line.variant_id" optionLabel="label" optionValue="value" placeholder="Select variant" [filter]="true" />
-              <p-inputnumber [(ngModel)]="line.quantity" [min]="1" placeholder="Qty" />
-              <p-inputnumber [(ngModel)]="line.unit_cost" mode="currency" currency="PHP" placeholder="Unit Cost" />
-              @if (purForm.items.length > 1) {
-                <p-button icon="pi pi-times" severity="danger" [text]="true" (onClick)="purForm.items.splice($index, 1)" />
-              }
+            <div class="line-card">
+              <div class="line-top">
+                <span class="line-num">Item {{ $index + 1 }}</span>
+                @if (purForm.items.length > 1) {
+                  <p-button
+                    icon="pi pi-times"
+                    label="Remove"
+                    severity="danger"
+                    [text]="true"
+                    size="small"
+                    (onClick)="purForm.items.splice($index, 1)"
+                  />
+                }
+              </div>
+              <div class="line-fields">
+                <div class="sub-field line-var">
+                  <label>Product / Flavor</label>
+                  <p-select
+                    [options]="variantOptions()"
+                    [(ngModel)]="line.variant_id"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select variant"
+                    [filter]="true"
+                    appendTo="body"
+                    fluid
+                  />
+                </div>
+                <div class="sub-field">
+                  <label>Qty</label>
+                  <p-inputnumber [(ngModel)]="line.quantity" [min]="1" placeholder="10" fluid />
+                </div>
+                <div class="sub-field">
+                  <label>Unit Cost</label>
+                  <p-inputnumber [(ngModel)]="line.unit_cost" mode="currency" currency="PHP" placeholder="₱180" fluid />
+                </div>
+              </div>
             </div>
           }
         </div>
@@ -231,10 +261,22 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
     .form-stack { display: flex; flex-direction: column; gap: 0.9rem; }
     .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.85rem; font-weight: 600; } }
     .check-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; }
-    .lines-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; overflow-x: auto; }
-    .lines-header { display: flex; justify-content: space-between; align-items: center; }
-    .line-row { display: grid; grid-template-columns: 2fr 0.7fr 1fr auto; gap: 0.4rem; align-items: center; }
-    @media (max-width: 600px) { .line-row { grid-template-columns: 1fr 1fr; } }
+    .lines-box { border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.65rem; min-width: 0; }
+    .lines-header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .line-card {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.65rem;
+      display: flex; flex-direction: column; gap: 0.55rem; min-width: 0;
+    }
+    .line-top { display: flex; justify-content: space-between; align-items: center; }
+    .line-num { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+    .line-fields {
+      display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 0.75fr) minmax(0, 1fr); gap: 0.55rem; align-items: end;
+    }
+    .sub-field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; label { font-size: 0.74rem; font-weight: 600; color: var(--text-secondary); } }
+    @media (max-width: 640px) {
+      .line-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .line-var { grid-column: 1 / -1; }
+    }
   `,
 })
 export class PurchasingComponent implements OnInit {

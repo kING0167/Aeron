@@ -338,26 +338,36 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
             <strong>Flavor Variants *</strong>
             <p-button label="Add Flavor" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="addDraftVariant()" />
           </div>
-          <div class="variant-row variant-col-heads">
-            <span>Flavor / Option</span>
-            <span>Selling Price</span>
-            <span>Cost Price</span>
-            <span>Initial Stock</span>
-            <span>Low-Stock Alert</span>
-            <span></span>
-          </div>
           @for (v of prodForm.variants; track $index) {
-            <div class="variant-row">
-              <input pInputText [(ngModel)]="v.flavor" placeholder="Flavor / Color" />
-              <p-inputnumber [(ngModel)]="v.price" mode="currency" currency="PHP" placeholder="Price" />
-              <p-inputnumber [(ngModel)]="v.cost_price" mode="currency" currency="PHP" placeholder="Cost" />
-              <p-inputnumber [(ngModel)]="v.initial_stock" [min]="0" placeholder="0" />
-              <p-inputnumber [(ngModel)]="v.low_stock_threshold" [min]="0" placeholder="5" />
-              @if (prodForm.variants.length > 1) {
-                <p-button icon="pi pi-times" severity="danger" [text]="true" ariaLabel="Remove flavor row" (onClick)="prodForm.variants.splice($index, 1)" />
-              } @else {
-                <span></span>
-              }
+            <div class="draft-var-card">
+              <div class="draft-var-top">
+                <span class="draft-var-num">Flavor {{ $index + 1 }}</span>
+                @if (prodForm.variants.length > 1) {
+                  <p-button icon="pi pi-times" label="Remove" severity="danger" [text]="true" size="small" ariaLabel="Remove flavor row" (onClick)="prodForm.variants.splice($index, 1)" />
+                }
+              </div>
+              <div class="draft-var-grid">
+                <div class="sub-field draft-flavor">
+                  <label>Flavor / Option *</label>
+                  <input pInputText [(ngModel)]="v.flavor" placeholder="e.g., Menthol" fluid />
+                </div>
+                <div class="sub-field">
+                  <label>Selling Price</label>
+                  <p-inputnumber [(ngModel)]="v.price" mode="currency" currency="PHP" placeholder="Price" fluid />
+                </div>
+                <div class="sub-field">
+                  <label>Cost Price</label>
+                  <p-inputnumber [(ngModel)]="v.cost_price" mode="currency" currency="PHP" placeholder="Cost" fluid />
+                </div>
+                <div class="sub-field">
+                  <label>Initial Stock</label>
+                  <p-inputnumber [(ngModel)]="v.initial_stock" [min]="0" placeholder="0" fluid />
+                </div>
+                <div class="sub-field">
+                  <label>Low-Stock Alert</label>
+                  <p-inputnumber [(ngModel)]="v.low_stock_threshold" [min]="0" placeholder="5" fluid />
+                </div>
+              </div>
             </div>
           }
         </div>
@@ -604,10 +614,17 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
     @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
     .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.84rem; font-weight: 600; } }
     .check-row { display: flex; align-items: center; gap: 0.5rem; }
-    .variants-box { border: 1px solid var(--surface-border); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; overflow-x: auto; }
+    .variants-box { border: 1px solid var(--surface-border); border-radius: 10px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.65rem; min-width: 0; }
     .variants-header { display: flex; justify-content: space-between; align-items: center; }
-    .variant-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr 0.75fr 0.75fr auto; gap: 0.4rem; align-items: center; min-width: 560px; }
-    .variant-col-heads { font-size: 0.74rem; font-weight: 600; color: var(--text-secondary); }
+    .draft-var-card { background: #f8fafc; border: 1px solid var(--surface-border); border-radius: 8px; padding: 0.65rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+    .draft-var-top { display: flex; justify-content: space-between; align-items: center; }
+    .draft-var-num { font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+    .draft-var-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)); gap: 0.5rem; align-items: end; }
+    .sub-field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; label { font-size: 0.73rem; font-weight: 600; color: var(--text-secondary); } }
+    @media (max-width: 680px) {
+      .draft-var-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .draft-flavor { grid-column: 1 / -1; }
+    }
   `,
 })
 export class CatalogComponent implements OnInit {
