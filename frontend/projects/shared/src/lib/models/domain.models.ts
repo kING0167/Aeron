@@ -281,7 +281,11 @@ export interface StoreSettings {
   owner_sms_phone?: string;
   delivery_fee: number;
   free_delivery_threshold: number;
+  pickup_stall_name?: string;
   pickup_stall_location?: string;
+  pickup_stall_lat?: number;
+  pickup_stall_lng?: number;
+  pickup_stall_image?: string;
   min_order_amount: number;
   max_qty_per_item: number;
   operating_hours: string;

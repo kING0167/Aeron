@@ -36,8 +36,12 @@ import { AdminApiService, StoreSettings } from 'shared';
             <div class="field"><label>Flat Delivery Fee (PHP)</label><p-inputnumber [(ngModel)]="form.delivery_fee" mode="currency" currency="PHP" fluid /></div>
             <div class="field"><label>Free Delivery Above (PHP)</label><p-inputnumber [(ngModel)]="form.free_delivery_threshold" mode="currency" currency="PHP" fluid /></div>
             <div class="field">
-              <label>Drop-off Stall Location (Shown at Stall Pickup Checkout)</label>
-              <input pInputText [(ngModel)]="form.pickup_stall_location" placeholder="e.g., Stall #12, Session Road / Town Center, Baguio City" fluid />
+              <label>Drop-off Stall Name</label>
+              <input pInputText [(ngModel)]="form.pickup_stall_name" placeholder="Dropline Stall #10 Mabini Shopping Center" fluid />
+            </div>
+            <div class="field">
+              <label>Drop-off Stall Address (Shown at Stall Pickup Checkout)</label>
+              <input pInputText [(ngModel)]="form.pickup_stall_location" placeholder="Olympian Lifestyle Center, 5 Upper Mabini St, Baguio, 2600 Benguet" fluid />
             </div>
             <div class="field"><label>Minimum Order Amount (PHP)</label><p-inputnumber [(ngModel)]="form.min_order_amount" mode="currency" currency="PHP" fluid /></div>
             <div class="field"><label>Max Quantity Per Item Per Order</label><p-inputnumber [(ngModel)]="form.max_qty_per_item" [min]="1" fluid /></div>

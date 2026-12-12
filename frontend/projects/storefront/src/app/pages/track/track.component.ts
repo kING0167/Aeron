@@ -66,6 +66,27 @@ import { StorefrontApiService } from 'shared';
             </div>
           }
 
+          @if (o.fulfillment_type === 'stall_pickup' && o.pickup_stall) {
+            <div class="stall-track-card">
+              <a [href]="o.pickup_stall.image_url" target="_blank" rel="noopener" class="stall-track-photo-wrap">
+                <img [src]="o.pickup_stall.image_url" [alt]="o.pickup_stall.name" class="stall-track-photo" />
+              </a>
+              <div class="stall-track-info">
+                <span class="stall-track-badge"><i class="pi pi-shop" aria-hidden="true"></i> Pickup Stall</span>
+                <strong>{{ o.pickup_stall.name }}</strong>
+                <p>{{ o.pickup_stall.address }}</p>
+                <a
+                  [href]="'https://www.google.com/maps?q=' + o.pickup_stall.latitude + ',' + o.pickup_stall.longitude"
+                  target="_blank"
+                  rel="noopener"
+                  class="stall-maps-btn"
+                >
+                  <i class="pi pi-map-marker" aria-hidden="true"></i> Open Stall on Google Maps
+                </a>
+              </div>
+            </div>
+          }
+
           @if (o.status === 'ready_for_pickup') {
             <div class="pickup-ready-banner">
               <i class="pi pi-shop" aria-hidden="true"></i>
@@ -220,6 +241,33 @@ import { StorefrontApiService } from 'shared';
       i { font-size: 1.25rem; color: #34d399; margin-top: 0.1rem; }
       strong { display: block; color: #ffffff; font-size: 0.94rem; margin-bottom: 0.15rem; }
       p { margin: 0; font-size: 0.82rem; color: #d1fae5; }
+    }
+
+    .stall-track-card {
+      display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 1rem; align-items: center;
+      padding: 0.9rem; border-radius: 12px;
+      background: rgba(212, 175, 55, 0.08); border: 1px solid rgba(212, 175, 55, 0.28);
+    }
+    @media (max-width: 520px) {
+      .stall-track-card { grid-template-columns: 1fr; }
+    }
+    .stall-track-photo-wrap {
+      display: block; border-radius: 8px; overflow: hidden; aspect-ratio: 3 / 4; max-height: 165px; width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .stall-track-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .stall-track-info {
+      display: flex; flex-direction: column; gap: 0.3rem;
+      strong { color: #ffffff; font-size: 0.98rem; }
+      p { margin: 0; font-size: 0.82rem; color: var(--color-secondary); line-height: 1.4; }
+    }
+    .stall-track-badge {
+      display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-accent);
+    }
+    .stall-maps-btn {
+      display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.25rem;
+      font-size: 0.8rem; font-weight: 600; color: var(--color-accent); text-decoration: none;
     }
 
     .live-map-card { border: 1px solid var(--color-border-strong); border-radius: 12px; overflow: hidden; background: var(--color-surface-subtle); }

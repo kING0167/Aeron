@@ -148,10 +148,30 @@ import { CartService } from '../../services/cart.service';
             </div>
 
             @if (form.fulfillment_type === 'stall_pickup') {
-              <div class="stall-info-box">
-                <div class="stall-info-label"><i class="pi pi-map-marker" aria-hidden="true"></i> Pickup Stall Location</div>
-                <strong>{{ cart.settings()?.pickup_stall_location || 'Baguio City Drop-off Stall' }}</strong>
-                <p>Wait for your status to change to <strong>Ready for Pickup</strong> before heading to the stall. Bring a valid 18+ ID.</p>
+              <div class="stall-showcase">
+                <a [href]="stallImageUrl()" target="_blank" rel="noopener" class="stall-photo-wrap" title="View full stall photo">
+                  <img [src]="stallImageUrl()" [alt]="stallName()" class="stall-photo" />
+                </a>
+                <div class="stall-details">
+                  <div class="stall-info-label"><i class="pi pi-shop" aria-hidden="true"></i> Official Drop-off Stall</div>
+                  <strong class="stall-title">{{ stallName() }}</strong>
+                  <p class="stall-addr">
+                    <i class="pi pi-map-marker" aria-hidden="true"></i>
+                    {{ stallAddress() }}
+                  </p>
+                  <p class="stall-note">
+                    Wait for your order status to update to <strong>Ready for Pickup</strong> before heading to the stall. Bring a valid 18+ ID.
+                  </p>
+                  <a
+                    [href]="'https://www.google.com/maps?q=' + stallCoords().lat + ',' + stallCoords().lng"
+                    target="_blank"
+                    rel="noopener"
+                    class="stall-gmaps-link"
+                  >
+                    <i class="pi pi-external-link" aria-hidden="true"></i>
+                    Open in Google Maps
+                  </a>
+                </div>
               </div>
 
               <div class="field">
@@ -274,7 +294,7 @@ import { CartService } from '../../services/cart.service';
               }
             }
 
-            <div #mapEl class="map-box" [style.display]="form.fulfillment_type === 'stall_pickup' ? 'none' : 'block'"></div>
+            <div #mapEl class="map-box"></div>
           </section>
 
           <section class="step-card">
@@ -628,12 +648,29 @@ import { CartService } from '../../services/cart.service';
       border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #e4e4e7;
       &.free { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
     }
-    .stall-info-box {
-      padding: 0.9rem 1rem; border-radius: 10px;
-      background: rgba(212, 175, 55, 0.08); border: 1px solid rgba(212, 175, 55, 0.3);
-      display: flex; flex-direction: column; gap: 0.3rem;
-      strong { color: #ffffff; font-size: 0.95rem; }
-      p { margin: 0; font-size: 0.78rem; color: var(--color-secondary); line-height: 1.45; }
+    .stall-showcase {
+      display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 1rem; align-items: start;
+      padding: 0.9rem; border-radius: 12px;
+      background: rgba(212, 175, 55, 0.08); border: 1px solid rgba(212, 175, 55, 0.32);
+    }
+    @media (max-width: 560px) {
+      .stall-showcase { grid-template-columns: 1fr; }
+    }
+    .stall-photo-wrap {
+      display: block; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.14);
+      aspect-ratio: 3 / 4; max-height: 220px; width: 100%; background: #0b0b0e;
+    }
+    .stall-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .stall-details { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+    .stall-title { color: #ffffff; font-size: 1rem; font-weight: 700; line-height: 1.25; }
+    .stall-addr {
+      margin: 0; font-size: 0.82rem; color: #f4f4f6; line-height: 1.4; display: flex; align-items: flex-start; gap: 0.35rem;
+      i { color: var(--color-accent); margin-top: 0.2rem; flex-shrink: 0; }
+    }
+    .stall-note { margin: 0.15rem 0 0; font-size: 0.77rem; color: var(--color-muted-foreground); line-height: 1.45; strong { color: #ffffff; } }
+    .stall-gmaps-link {
+      display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.25rem;
+      font-size: 0.8rem; font-weight: 600; color: var(--color-accent); text-decoration: none;
     }
     .stall-info-label {
       display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; font-weight: 700;
@@ -687,17 +724,37 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     return [{ label: 'Cash on Delivery (COD)', value: 'cod' }, ...online];
   }
 
+  stallName(): string {
+    return this.cart.settings()?.pickup_stall_name || 'Dropline Stall #10 Mabini Shopping Center';
+  }
+
+  stallAddress(): string {
+    return this.cart.settings()?.pickup_stall_location || 'Olympian Lifestyle Center, 5 Upper Mabini St, Baguio, 2600 Benguet';
+  }
+
+  stallImageUrl(): string {
+    return this.cart.settings()?.pickup_stall_image || '/storage/stall/dropline-stall-10.jpg';
+  }
+
+  stallCoords(): { lat: number; lng: number } {
+    return {
+      lat: Number(this.cart.settings()?.pickup_stall_lat ?? 16.41409),
+      lng: Number(this.cart.settings()?.pickup_stall_lng ?? 120.59646),
+    };
+  }
+
   selectFulfillment(type: 'delivery' | 'meetup' | 'stall_pickup'): void {
     this.form.fulfillment_type = type;
     if (type === 'stall_pickup') {
       if (this.form.payment_method === 'cod') {
         this.form.payment_method = 'pay_at_stall';
       }
+      this.showStallPinOnMap();
     } else {
       if (this.form.payment_method === 'pay_at_stall') {
         this.form.payment_method = 'cod';
       }
-      setTimeout(() => this.map?.invalidateSize(), 120);
+      this.restoreCustomerMap();
     }
   }
 
@@ -711,6 +768,7 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
 
   private map?: L.Map;
   private marker?: L.Marker;
+  private stallMarker?: L.Marker;
   private resizeObserver?: ResizeObserver;
   private geocodeTimer?: ReturnType<typeof setTimeout>;
   private geocodeAbort?: AbortController;
@@ -727,6 +785,7 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     }).addTo(this.map);
 
     this.map.on('click', (e: L.LeafletMouseEvent) => {
+      if (this.form.fulfillment_type === 'stall_pickup') return;
       this.manuallyPinned = true;
       this.matchedPlace.set(null);
       this.addressSuggestions.set([]);
@@ -970,6 +1029,57 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
       this.matchedPlace.set(null);
       void this.reverseGeocodeIfEmpty(pos.lat, pos.lng);
     });
+  }
+
+  private showStallPinOnMap(): void {
+    if (!this.map) return;
+    if (this.marker) {
+      this.marker.remove();
+      this.marker = undefined;
+    }
+    const { lat, lng } = this.stallCoords();
+    const stallIcon = L.divIcon({
+      className: 'gold-drop-pin',
+      html: `<svg class="gold-pin-svg" width="34" height="44" viewBox="0 0 32 42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M16 1C7.716 1 1 7.716 1 16C1 26.8 16 41 16 41C16 41 31 26.8 31 16C31 7.716 24.284 1 16 1Z" fill="#0f172a" stroke="#D4AF37" stroke-width="2.4"/>
+        <circle cx="16" cy="15.5" r="5.5" fill="#D4AF37"/>
+      </svg>`,
+      iconSize: [34, 44],
+      iconAnchor: [17, 43],
+      popupAnchor: [0, -38],
+    });
+
+    if (this.stallMarker) {
+      this.stallMarker.setLatLng([lat, lng]);
+    } else {
+      this.stallMarker = L.marker([lat, lng], { icon: stallIcon, draggable: false }).addTo(this.map);
+    }
+
+    this.stallMarker
+      .bindPopup(`<strong>${this.stallName()}</strong><br/><small>${this.stallAddress()}</small>`)
+      .openPopup();
+
+    setTimeout(() => {
+      this.map?.invalidateSize();
+      this.map?.flyTo([lat, lng], 17, { duration: 0.65 });
+    }, 80);
+  }
+
+  private restoreCustomerMap(): void {
+    if (!this.map) return;
+    if (this.stallMarker) {
+      this.stallMarker.remove();
+      this.stallMarker = undefined;
+    }
+    setTimeout(() => {
+      this.map?.invalidateSize();
+      if (this.form.latitude !== null && this.form.longitude !== null) {
+        this.setPin(this.form.latitude, this.form.longitude);
+        this.map?.flyTo([this.form.latitude, this.form.longitude], 15, { duration: 0.55 });
+      } else {
+        this.map?.flyTo([16.4023, 120.596], 14, { duration: 0.55 });
+      }
+    }, 80);
   }
 
   async onProofSelected(e: Event): Promise<void> {

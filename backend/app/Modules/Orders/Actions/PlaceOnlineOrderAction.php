@@ -73,13 +73,19 @@ class PlaceOnlineOrderAction
             ]);
         }
 
-        // Resolve address for stall pickup
+        // Resolve address & coordinates for stall pickup
         $resolvedAddress = trim((string) $deliveryAddress);
+        $resolvedLat = $latitude;
+        $resolvedLng = $longitude;
         if ($fulfillmentType === 'stall_pickup') {
-            $stallLocation = $this->settings->getString('pickup_stall_location', 'Baguio City Drop-off Stall');
+            $stallName = $this->settings->getString('pickup_stall_name', 'Dropline Stall #10 Mabini Shopping Center');
+            $stallLocation = $this->settings->getString('pickup_stall_location', 'Olympian Lifestyle Center, 5 Upper Mabini St, Baguio, 2600 Benguet');
+            $fullStall = "{$stallName} — {$stallLocation}";
             $resolvedAddress = $resolvedAddress !== ''
-                ? "{$stallLocation} ({$resolvedAddress})"
-                : $stallLocation;
+                ? "{$fullStall} ({$resolvedAddress})"
+                : $fullStall;
+            $resolvedLat = $this->settings->getDecimal('pickup_stall_lat', 16.41409);
+            $resolvedLng = $this->settings->getDecimal('pickup_stall_lng', 120.59646);
         } elseif ($resolvedAddress === '') {
             throw ValidationException::withMessages([
                 'delivery_address' => ['Please provide your delivery address or meet-up landmark.'],
@@ -115,8 +121,8 @@ class PlaceOnlineOrderAction
             $normalizedPhone,
             $birthdateDeclared,
             $resolvedAddress,
-            $latitude,
-            $longitude,
+            $resolvedLat,
+            $resolvedLng,
             $paymentMethod,
             $isPayOnHandoff,
             $fulfillmentType,
@@ -187,8 +193,8 @@ class PlaceOnlineOrderAction
                 'customer_phone' => $normalizedPhone,
                 'birthdate_declared' => $birthdateDeclared,
                 'delivery_address' => $resolvedAddress,
-                'latitude' => $latitude,
-                'longitude' => $longitude,
+                'latitude' => $resolvedLat,
+                'longitude' => $resolvedLng,
                 'status' => OrderStatus::PLACED->value,
                 'payment_status' => $paymentStatus,
                 'subtotal' => $subtotal,

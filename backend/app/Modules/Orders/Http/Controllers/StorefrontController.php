@@ -11,6 +11,7 @@ use App\Modules\Orders\Actions\UpdateOrderStatusAction;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Settings\Models\Location;
+use App\Modules\Settings\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -208,11 +209,22 @@ class StorefrontController extends Controller
         $latestPing = in_array($order->status, [OrderStatus::CONFIRMED->value, OrderStatus::OUT_FOR_DELIVERY->value], true)
             ? $order->deliveryLocations()->first()
             : null;
+        $settings = app(SettingsService::class);
+        $stallInfo = ($order->fulfillment_type ?? 'delivery') === 'stall_pickup'
+            ? [
+                'name' => $settings->getString('pickup_stall_name', 'Dropline Stall #10 Mabini Shopping Center'),
+                'address' => $settings->getString('pickup_stall_location', 'Olympian Lifestyle Center, 5 Upper Mabini St, Baguio, 2600 Benguet'),
+                'latitude' => $settings->getDecimal('pickup_stall_lat', 16.41409),
+                'longitude' => $settings->getDecimal('pickup_stall_lng', 120.59646),
+                'image_url' => $settings->getString('pickup_stall_image', '/storage/stall/dropline-stall-10.jpg'),
+            ]
+            : null;
 
         return [
             'order_number' => $order->order_number,
             'tracking_token' => $order->tracking_token,
             'fulfillment_type' => $order->fulfillment_type ?? 'delivery',
+            'pickup_stall' => $stallInfo,
             'status' => $order->status,
             'payment_status' => $order->payment_status,
             'customer_name' => $order->customer_name,
