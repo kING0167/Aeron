@@ -304,6 +304,13 @@ export class AdminApiService {
     return this.http.put<{ settings: StoreSettings }>(`${this.base}/settings`, { settings });
   }
 
+  uploadPaymentQr(method: 'gcash' | 'bank_transfer', file: File): Observable<{ message: string; url: string; settings: StoreSettings }> {
+    const fd = new FormData();
+    fd.append('method', method);
+    fd.append('qr_image', file);
+    return this.http.post<{ message: string; url: string; settings: StoreSettings }>(`${this.base}/settings/payment-qr`, fd);
+  }
+
   // AI Assistant
   getAiStatus(): Observable<{ configured_model: string; ollama: { online: boolean; models: string[]; error?: string } }> {
     return this.http.get<any>(`${this.base}/ai/status`);

@@ -5,7 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
-import { AdminApiService, StoreSettings } from 'shared';
+import { AdminApiService, compressImageIfNeeded, StoreSettings } from 'shared';
 
 @Component({
   selector: 'app-settings',
@@ -14,7 +14,7 @@ import { AdminApiService, StoreSettings } from 'shared';
     <div class="page-header">
       <div>
         <h1>Store Settings</h1>
-        <p>Configure delivery fees, order rules, operating hours, payment accounts, and Ollama AI model</p>
+        <p>Configure delivery fees, stall drop-off, payment QR codes, and Ollama AI model</p>
       </div>
       <p-button label="Save Settings" icon="pi pi-save" [loading]="saving()" (onClick)="save()" />
     </div>
@@ -50,19 +50,47 @@ import { AdminApiService, StoreSettings } from 'shared';
           </div>
         </p-card>
 
-        <p-card header="Payment Account Details (Shown at Checkout)">
-          <div class="form-stack">
-            <div class="field"><label>GCash Account</label><input pInputText [(ngModel)]="form.gcash_account" fluid /></div>
-            <div class="field"><label>Maya Account</label><input pInputText [(ngModel)]="form.maya_account" fluid /></div>
-            <div class="field"><label>Bank Transfer Account</label><input pInputText [(ngModel)]="form.bank_account" fluid /></div>
+        <p-card header="Payment QR Codes (Shown at Guest Checkout)">
+          <div class="qr-stack">
+            <div class="qr-item">
+              <div class="qr-meta">
+                <strong>GCash QR Code</strong>
+                <span class="muted">Shown automatically when a buyer selects GCash at checkout.</span>
+              </div>
+              @if (form.gcash_qr_url) {
+                <a [href]="form.gcash_qr_url" target="_blank" rel="noopener" class="qr-thumb-link" title="View full GCash QR">
+                  <img [src]="form.gcash_qr_url" alt="GCash Payment QR" class="qr-thumb" />
+                </a>
+              }
+              <div class="field">
+                <label for="gcashQrInput">Replace GCash QR Image</label>
+                <input id="gcashQrInput" type="file" accept="image/*" (change)="onQrSelected('gcash', $event)" [disabled]="uploadingQr() === 'gcash'" />
+              </div>
+            </div>
+
+            <div class="qr-item">
+              <div class="qr-meta">
+                <strong>Bank Transfer QR Code</strong>
+                <span class="muted">Shown automatically when a buyer selects Bank Transfer (GoTyme / InstaPay).</span>
+              </div>
+              @if (form.bank_qr_url) {
+                <a [href]="form.bank_qr_url" target="_blank" rel="noopener" class="qr-thumb-link" title="View full Bank Transfer QR">
+                  <img [src]="form.bank_qr_url" alt="Bank Transfer Payment QR" class="qr-thumb" />
+                </a>
+              }
+              <div class="field">
+                <label for="bankQrInput">Replace Bank Transfer QR Image</label>
+                <input id="bankQrInput" type="file" accept="image/*" (change)="onQrSelected('bank_transfer', $event)" [disabled]="uploadingQr() === 'bank_transfer'" />
+              </div>
+            </div>
           </div>
         </p-card>
 
         <p-card header="Private AI Assistant (Ollama)">
           <div class="form-stack">
             <div class="field">
-              <label>Ollama Model Name (RTX 4050: qwen3:4b or qwen3:8b)</label>
-              <input pInputText [(ngModel)]="form.ollama_model" placeholder="qwen3:4b" fluid />
+              <label>Ollama Model Name</label>
+              <input pInputText [(ngModel)]="form.ollama_model" placeholder="llama3.1:8b" fluid />
             </div>
           </div>
         </p-card>
@@ -74,6 +102,15 @@ import { AdminApiService, StoreSettings } from 'shared';
     .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 1.25rem; }
     .form-stack { display: flex; flex-direction: column; gap: 0.85rem; }
     .field { display: flex; flex-direction: column; gap: 0.3rem; label { font-size: 0.85rem; font-weight: 600; } }
+    .qr-stack { display: flex; flex-direction: column; gap: 1rem; }
+    .qr-item {
+      padding: 0.9rem; border: 1px solid var(--surface-border); border-radius: 10px; background: #f8fafc;
+      display: flex; flex-direction: column; gap: 0.65rem;
+    }
+    .qr-meta { display: flex; flex-direction: column; gap: 0.15rem; strong { font-size: 0.92rem; } }
+    .muted { font-size: 0.78rem; color: var(--text-secondary); }
+    .qr-thumb-link { display: inline-block; width: fit-content; border-radius: 8px; overflow: hidden; border: 1px solid #cbd5e1; background: #ffffff; }
+    .qr-thumb { display: block; max-height: 190px; max-width: 100%; object-fit: contain; }
   `,
 })
 export class SettingsComponent implements OnInit {
@@ -82,6 +119,7 @@ export class SettingsComponent implements OnInit {
 
   form: StoreSettings | null = null;
   readonly saving = signal(false);
+  readonly uploadingQr = signal<'gcash' | 'bank_transfer' | null>(null);
 
   ngOnInit(): void {
     this.api.getSettings().subscribe((res) => (this.form = { ...res.settings }));
@@ -101,5 +139,33 @@ export class SettingsComponent implements OnInit {
         this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed to save.' });
       },
     });
+  }
+
+  async onQrSelected(method: 'gcash' | 'bank_transfer', event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const raw = input.files?.[0] ?? null;
+    if (!raw) return;
+
+    this.uploadingQr.set(method);
+    try {
+      const { file } = await compressImageIfNeeded(raw, { maxBytes: 4 * 1024 * 1024, maxDimension: 1800 });
+      this.api.uploadPaymentQr(method, file).subscribe({
+        next: (res) => {
+          this.form = { ...res.settings };
+          this.uploadingQr.set(null);
+          this.toast.add({
+            severity: 'success',
+            summary: 'QR Updated',
+            detail: method === 'gcash' ? 'GCash QR code updated.' : 'Bank Transfer QR code updated.',
+          });
+        },
+        error: (err) => {
+          this.uploadingQr.set(null);
+          this.toast.add({ severity: 'error', summary: 'Upload Failed', detail: err.error?.message || 'Could not upload QR.' });
+        },
+      });
+    } catch {
+      this.uploadingQr.set(null);
+    }
   }
 }

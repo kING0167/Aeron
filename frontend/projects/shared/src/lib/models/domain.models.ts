@@ -291,9 +291,8 @@ export interface StoreSettings {
   operating_hours: string;
   return_window_days: number;
   default_low_stock_threshold?: number;
-  gcash_account: string;
-  maya_account: string;
-  bank_account: string;
+  gcash_qr_url?: string;
+  bank_qr_url?: string;
   ollama_model?: string;
 }
 

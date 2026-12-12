@@ -154,6 +154,7 @@ Route::prefix('v1')->group(function (): void {
         // Settings & Audit Logs
         Route::get('/settings', [SettingsController::class, 'index'])->middleware('permission:settings.manage');
         Route::put('/settings', [SettingsController::class, 'update'])->middleware('permission:settings.manage');
+        Route::post('/settings/payment-qr', [SettingsController::class, 'uploadPaymentQr'])->middleware('permission:settings.manage');
         Route::get('/audit-logs', [SettingsController::class, 'auditLogs'])->middleware('permission:audit.view');
 
         // Private AI Business Assistant

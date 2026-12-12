@@ -38,14 +38,17 @@ class SettingsController extends Controller
             'settings.owner_sms_phone' => ['sometimes', 'string', 'max:40'],
             'settings.delivery_fee' => ['sometimes', 'numeric', 'min:0'],
             'settings.free_delivery_threshold' => ['sometimes', 'numeric', 'min:0'],
+            'settings.pickup_stall_name' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'settings.pickup_stall_location' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'settings.pickup_stall_lat' => ['sometimes', 'numeric', 'between:-90,90'],
+            'settings.pickup_stall_lng' => ['sometimes', 'numeric', 'between:-180,180'],
             'settings.min_order_amount' => ['sometimes', 'numeric', 'min:0'],
             'settings.max_qty_per_item' => ['sometimes', 'integer', 'min:1', 'max:1000'],
             'settings.operating_hours' => ['sometimes', 'string', 'max:200'],
             'settings.return_window_days' => ['sometimes', 'integer', 'min:0', 'max:365'],
             'settings.default_low_stock_threshold' => ['sometimes', 'integer', 'min:0', 'max:1000'],
-            'settings.gcash_account' => ['sometimes', 'nullable', 'string', 'max:200'],
-            'settings.maya_account' => ['sometimes', 'nullable', 'string', 'max:200'],
-            'settings.bank_account' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'settings.gcash_qr_url' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'settings.bank_qr_url' => ['sometimes', 'nullable', 'string', 'max:500'],
             'settings.ollama_model' => ['sometimes', 'string', 'max:80'],
         ]);
 
@@ -55,6 +58,30 @@ class SettingsController extends Controller
         $auditLogger->log('settings.updated', 'settings', null, ['keys' => array_keys($filtered)]);
 
         return response()->json([
+            'settings' => $updated,
+        ]);
+    }
+
+    public function uploadPaymentQr(Request $request, SettingsService $settingsService, AuditLogger $auditLogger): JsonResponse
+    {
+        $data = $request->validate([
+            'method' => ['required', 'in:gcash,bank_transfer'],
+            'qr_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ]);
+
+        $path = $request->file('qr_image')->store('payment-qr', 'public');
+        $url = '/storage/'.ltrim($path, '/');
+        $key = $data['method'] === 'gcash' ? 'gcash_qr_url' : 'bank_qr_url';
+
+        $updated = $settingsService->updateMany([$key => $url]);
+        $auditLogger->log('settings.payment_qr_updated', 'settings', null, [
+            'method' => $data['method'],
+            'url' => $url,
+        ]);
+
+        return response()->json([
+            'message' => 'Payment QR updated.',
+            'url' => $url,
             'settings' => $updated,
         ]);
     }

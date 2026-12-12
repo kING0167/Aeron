@@ -28,9 +28,8 @@ class SettingsService
             'operating_hours' => ['value' => '10:00 AM - 9:00 PM Daily', 'type' => 'string', 'group' => 'store', 'is_public' => true],
             'return_window_days' => ['value' => '7', 'type' => 'integer', 'group' => 'orders', 'is_public' => true],
             'default_low_stock_threshold' => ['value' => '5', 'type' => 'integer', 'group' => 'inventory', 'is_public' => false],
-            'gcash_account' => ['value' => 'GCash: 0917-000-0000 (Store Owner)', 'type' => 'string', 'group' => 'payments', 'is_public' => true],
-            'maya_account' => ['value' => 'Maya: 0917-000-0000 (Store Owner)', 'type' => 'string', 'group' => 'payments', 'is_public' => true],
-            'bank_account' => ['value' => 'BPI: 0000-0000-00 (Store Owner)', 'type' => 'string', 'group' => 'payments', 'is_public' => true],
+            'gcash_qr_url' => ['value' => '/storage/payment-qr/gcash-qr.jpg', 'type' => 'string', 'group' => 'payments', 'is_public' => true],
+            'bank_qr_url' => ['value' => '/storage/payment-qr/bank-qr.jpg', 'type' => 'string', 'group' => 'payments', 'is_public' => true],
             'ollama_model' => ['value' => 'llama3.1:8b', 'type' => 'string', 'group' => 'ai', 'is_public' => false],
         ];
     }

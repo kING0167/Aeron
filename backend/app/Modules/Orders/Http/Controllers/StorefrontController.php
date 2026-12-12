@@ -76,7 +76,7 @@ class StorefrontController extends Controller
             'delivery_address' => ['nullable', 'string', 'max:500'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
-            'payment_method' => ['required', 'in:cod,pay_at_stall,gcash,maya,bank_transfer'],
+            'payment_method' => ['required', 'in:cod,pay_at_stall,gcash,bank_transfer'],
             'payment_reference' => ['nullable', 'string', 'max:100'],
             'proof_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'sms_opt_in' => ['sometimes', 'boolean'],

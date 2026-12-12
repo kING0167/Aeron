@@ -180,7 +180,7 @@ interface HeroSlide {
             <p class="hero-copy">
               {{
                 cur.product.description ||
-                  'Synced live with our Baguio City counter. Order via COD, GCash, or Maya with real-time rider tracking.'
+                  'Synced live with our Baguio City counter. Order via COD, GCash, or Bank Transfer with live tracking.'
               }}
             </p>
 

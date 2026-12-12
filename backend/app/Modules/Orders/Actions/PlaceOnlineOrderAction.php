@@ -69,7 +69,7 @@ class PlaceOnlineOrderAction
         $isPayOnHandoff = in_array($paymentMethod, ['cod', 'pay_at_stall'], true);
         if (! $isPayOnHandoff && ! $proofImage) {
             throw ValidationException::withMessages([
-                'proof_image' => ['Please upload a screenshot of your payment proof for GCash, Maya, or Bank Transfer.'],
+                'proof_image' => ['Please upload a screenshot of your payment proof for GCash or Bank Transfer.'],
             ]);
         }
 

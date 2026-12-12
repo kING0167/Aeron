@@ -304,11 +304,11 @@ import { CartService } from '../../services/cart.service';
                 <h2>Payment Method</h2>
                 <p>
                   @if (form.fulfillment_type === 'stall_pickup') {
-                    Pay online now (GCash, Maya, Bank) or pay cash directly at the drop-off stall when you pick up.
+                    Pay online now via GCash or Bank Transfer QR, or pay cash directly at Dropline Stall #10 when you pick up.
                   } @else if (form.fulfillment_type === 'meetup') {
-                    Pay cash on meet-up or upload a GCash, Maya, or bank transfer screenshot.
+                    Pay cash on meet-up or scan our GCash / Bank Transfer QR and upload your receipt.
                   } @else {
-                    Pay cash on delivery or upload a GCash, Maya, or bank transfer screenshot.
+                    Pay cash on delivery or scan our GCash / Bank Transfer QR and upload your receipt.
                   }
                 </p>
               </div>
@@ -328,19 +328,22 @@ import { CartService } from '../../services/cart.service';
 
             @if (form.payment_method !== 'cod' && form.payment_method !== 'pay_at_stall') {
               <div class="transfer-box">
-                <div class="transfer-label">Transfer Account Details</div>
-                @if (cart.settings(); as st) {
-                  <div class="transfer-account">
-                    {{
-                      form.payment_method === 'gcash'
-                        ? st.gcash_account
-                        : form.payment_method === 'maya'
-                          ? st.maya_account
-                          : st.bank_account
-                    }}
+                <div class="transfer-label">
+                  {{ form.payment_method === 'gcash' ? 'Scan GCash QR to Pay' : 'Scan Bank Transfer (GoTyme / InstaPay) QR to Pay' }}
+                </div>
+                <div class="qr-pay-panel">
+                  <a [href]="activePaymentQrUrl()" target="_blank" rel="noopener" class="qr-img-frame" title="Open full QR code">
+                    <img [src]="activePaymentQrUrl()" [alt]="form.payment_method === 'gcash' ? 'GCash QR Code' : 'Bank Transfer QR Code'" class="qr-pay-img" />
+                  </a>
+                  <div class="qr-pay-help">
+                    <strong>Amount to Transfer: <span class="tabular-nums">{{ effectiveTotal() | currency: 'PHP':'symbol':'1.2-2' }}</span></strong>
+                    <p>Scan this QR code or download it to upload directly inside your GCash or banking app, then attach your payment screenshot below.</p>
+                    <a [href]="activePaymentQrUrl()" [attr.download]="form.payment_method === 'gcash' ? 'aeron-gcash-qr.jpg' : 'aeron-bank-qr.jpg'" class="qr-download-link">
+                      <i class="pi pi-download" aria-hidden="true"></i> Save / Download QR
+                    </a>
                   </div>
-                }
-                <div class="grid-2" style="margin-top: 0.75rem">
+                </div>
+                <div class="grid-2" style="margin-top: 0.85rem">
                   <div class="field">
                     <label for="pref">Reference Number (optional)</label>
                     <input pInputText id="pref" [(ngModel)]="form.payment_reference" autocapitalize="none" placeholder="e.g., 1029384756" fluid />
@@ -676,6 +679,28 @@ import { CartService } from '../../services/cart.service';
       display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; font-weight: 700;
       text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-accent);
     }
+    .qr-pay-panel {
+      display: grid; grid-template-columns: 185px minmax(0, 1fr); gap: 1rem; align-items: center; margin-top: 0.5rem;
+    }
+    @media (max-width: 560px) {
+      .qr-pay-panel { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    }
+    .qr-img-frame {
+      display: block; border-radius: 12px; overflow: hidden; background: #ffffff; padding: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.22); max-width: 220px; width: 100%;
+    }
+    .qr-pay-img { display: block; width: 100%; height: auto; max-height: 260px; object-fit: contain; border-radius: 8px; }
+    .qr-pay-help {
+      display: flex; flex-direction: column; gap: 0.45rem;
+      strong { color: #ffffff; font-size: 0.96rem; }
+      p { margin: 0; font-size: 0.8rem; color: var(--color-secondary); line-height: 1.5; }
+    }
+    .qr-download-link {
+      display: inline-flex; align-items: center; gap: 0.4rem; width: fit-content;
+      padding: 0.42rem 0.8rem; border-radius: 8px;
+      border: 1px solid rgba(212, 175, 55, 0.45); background: rgba(212, 175, 55, 0.12);
+      color: var(--color-accent); font-size: 0.8rem; font-weight: 600; text-decoration: none;
+    }
   `,
 })
 export class CheckoutComponent implements AfterViewInit, OnDestroy {
@@ -711,9 +736,8 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
 
   activePaymentOptions(): Array<{ label: string; value: string }> {
     const online = [
-      { label: 'GCash (Pay Online — Upload Proof)', value: 'gcash' },
-      { label: 'Maya (Pay Online — Upload Proof)', value: 'maya' },
-      { label: 'Bank Transfer (Pay Online — Upload Proof)', value: 'bank_transfer' },
+      { label: 'GCash (Scan QR & Upload Proof)', value: 'gcash' },
+      { label: 'Bank Transfer — GoTyme / InstaPay (Scan QR & Upload Proof)', value: 'bank_transfer' },
     ];
     if (this.form.fulfillment_type === 'stall_pickup') {
       return [{ label: 'Pay at Stall Drop-off (Cash on Pickup)', value: 'pay_at_stall' }, ...online];
@@ -722,6 +746,14 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
       return [{ label: 'Cash on Meet-up', value: 'cod' }, ...online];
     }
     return [{ label: 'Cash on Delivery (COD)', value: 'cod' }, ...online];
+  }
+
+  activePaymentQrUrl(): string {
+    const st = this.cart.settings();
+    if (this.form.payment_method === 'gcash') {
+      return st?.gcash_qr_url || '/storage/payment-qr/gcash-qr.jpg';
+    }
+    return st?.bank_qr_url || '/storage/payment-qr/bank-qr.jpg';
   }
 
   stallName(): string {
