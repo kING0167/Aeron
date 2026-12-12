@@ -84,7 +84,14 @@ import { AdminApiService, Order, Payment } from 'shared';
         <ng-template #body let-o>
           <tr>
             <td><code>{{ o.order_number }}</code></td>
-            <td><p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" /></td>
+            <td>
+              <div class="tag-row">
+                <p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" />
+                @if (o.channel === 'online' && o.fulfillment_type && o.fulfillment_type !== 'delivery') {
+                  <p-tag [value]="fulfillmentLabel(o.fulfillment_type)" severity="warn" />
+                }
+              </div>
+            </td>
             <td>
               <strong>{{ o.customer_name || 'Walk-in' }}</strong>
               <div class="muted">{{ o.customer_phone || '' }}</div>
@@ -134,6 +141,9 @@ import { AdminApiService, Order, Payment } from 'shared';
           <div class="m-card-meta">
             <div class="tag-row">
               <p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" />
+              @if (o.channel === 'online' && o.fulfillment_type && o.fulfillment_type !== 'delivery') {
+                <p-tag [value]="fulfillmentLabel(o.fulfillment_type)" severity="warn" />
+              }
               <p-tag [value]="o.status" [severity]="statusSeverity(o.status)" />
               <p-tag [value]="o.payment_status" [severity]="paymentSeverity(o.payment_status)" />
             </div>
@@ -166,10 +176,13 @@ import { AdminApiService, Order, Payment } from 'shared';
               }
             </div>
             <div>
-              <div class="muted">Status / Payment</div>
+              <div class="muted">Fulfillment / Status / Payment</div>
               <div class="tag-row">
-                <p-tag [value]="o.status" [severity]="statusSeverity(o.status)" />
-                <p-tag [value]="o.payment_status" [severity]="paymentSeverity(o.payment_status)" />
+                @if (o.channel === 'online') {
+                  <p-tag [value]="fulfillmentLabel(o.fulfillment_type)" severity="warn" />
+                }
+                <p-tag [value]="o.status.replaceAll('_', ' ')" [severity]="statusSeverity(o.status)" />
+                <p-tag [value]="o.payment_status.replaceAll('_', ' ')" [severity]="paymentSeverity(o.payment_status)" />
               </div>
             </div>
           </div>
@@ -177,7 +190,15 @@ import { AdminApiService, Order, Payment } from 'shared';
           @if (o.delivery_address) {
             <div class="address-box">
               <div>
-                <div class="muted">Delivery Address</div>
+                <div class="muted">
+                  {{
+                    o.fulfillment_type === 'stall_pickup'
+                      ? 'Stall Drop-off Location'
+                      : o.fulfillment_type === 'meetup'
+                        ? 'Meet-up Landmark & Time'
+                        : 'Delivery Address'
+                  }}
+                </div>
                 <strong>{{ o.delivery_address }}</strong>
               </div>
               @if (o.latitude && o.longitude) {
@@ -270,7 +291,7 @@ import { AdminApiService, Order, Payment } from 'shared';
             @for (p of o.payments || []; track p.id) {
               <div class="payment-card">
                 <div>
-                  <strong>{{ p.method.toUpperCase() }}</strong> — <span class="mono">{{ p.amount | currency: 'PHP':'symbol':'1.2-2' }}</span>
+                  <strong>{{ p.method.replaceAll('_', ' ').toUpperCase() }}</strong> — <span class="mono">{{ p.amount | currency: 'PHP':'symbol':'1.2-2' }}</span>
                   <p-tag [value]="p.status" [severity]="paymentSeverity(p.status)" />
                   @if (p.reference_number) { <span class="muted">Ref: {{ p.reference_number }}</span> }
                 </div>
@@ -298,7 +319,19 @@ import { AdminApiService, Order, Payment } from 'shared';
               </div>
             }
             <div class="item-row total-row">
-              <span>Total (Delivery: {{ o.delivery_fee | currency: 'PHP':'symbol':'1.2-2' }})</span>
+              <div class="fee-total-meta">
+                <span>Total (Delivery: {{ +o.delivery_fee === 0 ? 'FREE' : (o.delivery_fee | currency: 'PHP':'symbol':'1.2-2') }})</span>
+                @if (o.channel === 'online' && +o.delivery_fee > 0 && (o.status === 'placed' || o.status === 'confirmed' || o.status === 'out_for_delivery' || o.status === 'ready_for_pickup')) {
+                  <p-button
+                    label="Waive Fee (₱0)"
+                    icon="pi pi-tag"
+                    size="small"
+                    severity="success"
+                    [outlined]="true"
+                    (onClick)="waiveDeliveryFee(o)"
+                  />
+                }
+              </div>
               <strong class="mono">{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong>
             </div>
           </div>
@@ -307,28 +340,50 @@ import { AdminApiService, Order, Payment } from 'shared';
             <div class="workflow-box">
               @if (o.status === 'placed') {
                 <p-button label="Accept & Confirm Order" icon="pi pi-check" (onClick)="changeStatus(o.id, 'confirmed')" />
-                <p-button
-                  label="Accept & Share Live Location"
-                  icon="pi pi-compass"
-                  severity="success"
-                  [outlined]="true"
-                  (onClick)="acceptAndShareLocation(o.id)"
-                />
+                @if (o.fulfillment_type !== 'stall_pickup') {
+                  <p-button
+                    label="Accept & Share Live Location"
+                    icon="pi pi-compass"
+                    severity="success"
+                    [outlined]="true"
+                    (onClick)="acceptAndShareLocation(o.id)"
+                  />
+                }
                 <p-button label="Reject / Cancel" icon="pi pi-times" severity="danger" [outlined]="true" (onClick)="changeStatus(o.id, 'cancelled', 'Rejected by store owner')" />
               }
               @if (o.status === 'confirmed') {
-                <p-button label="Out for Delivery (+SMS)" icon="pi pi-truck" (onClick)="changeStatus(o.id, 'out_for_delivery')" />
+                @if (o.fulfillment_type === 'stall_pickup') {
+                  <p-button label="Dropped at Stall — Ready for Pickup (+SMS)" icon="pi pi-shop" (onClick)="changeStatus(o.id, 'ready_for_pickup', 'Dropped at stall, ready for pickup')" />
+                  <p-button label="Out for Delivery" icon="pi pi-truck" severity="secondary" [outlined]="true" (onClick)="changeStatus(o.id, 'out_for_delivery')" />
+                } @else {
+                  <p-button label="Out for Delivery (+SMS)" icon="pi pi-truck" (onClick)="changeStatus(o.id, 'out_for_delivery')" />
+                  <p-button label="Dropped at Stall (Pickup)" icon="pi pi-shop" severity="secondary" [outlined]="true" (onClick)="changeStatus(o.id, 'ready_for_pickup', 'Dropped at stall, ready for pickup')" />
+                }
                 <p-button label="Cancel & Restock" icon="pi pi-times" severity="danger" [outlined]="true" (onClick)="changeStatus(o.id, 'cancelled', 'Cancelled by owner')" />
               }
-              @if (o.status === 'out_for_delivery') {
+              @if (o.status === 'out_for_delivery' || o.status === 'ready_for_pickup') {
                 <div class="deliver-row">
                   <div class="check-row">
                     <p-checkbox [(ngModel)]="idVerifiedCheck" [binary]="true" inputId="idVer" />
-                    <label for="idVer"><strong>Customer 18+ Valid ID Verified at Delivery (RA 11900)</strong></label>
+                    <label for="idVer">
+                      <strong>Customer 18+ Valid ID Verified at {{ o.status === 'ready_for_pickup' ? 'Stall Pickup' : 'Delivery / Handoff' }} (RA 11900)</strong>
+                    </label>
                   </div>
                   <div class="btn-row">
-                    <p-button label="Mark Delivered" icon="pi pi-check-circle" severity="success" [disabled]="!idVerifiedCheck" (onClick)="changeStatus(o.id, 'delivered', 'Delivered & ID verified', true)" />
-                    <p-button label="Failed Delivery (Restock)" icon="pi pi-ban" severity="warn" [outlined]="true" (onClick)="changeStatus(o.id, 'failed_delivery', 'No-show or underage')" />
+                    <p-button
+                      [label]="o.status === 'ready_for_pickup' ? 'Mark Picked Up' : 'Mark Delivered'"
+                      icon="pi pi-check-circle"
+                      severity="success"
+                      [disabled]="!idVerifiedCheck"
+                      (onClick)="changeStatus(o.id, 'delivered', o.status === 'ready_for_pickup' ? 'Picked up at stall & ID verified' : 'Delivered & ID verified', true)"
+                    />
+                    <p-button
+                      [label]="o.status === 'ready_for_pickup' ? 'Unclaimed (Restock)' : 'Failed Delivery (Restock)'"
+                      icon="pi pi-ban"
+                      severity="warn"
+                      [outlined]="true"
+                      (onClick)="changeStatus(o.id, 'failed_delivery', 'No-show or underage')"
+                    />
                   </div>
                 </div>
               }
@@ -421,8 +476,9 @@ import { AdminApiService, Order, Payment } from 'shared';
     .maps-link { color: #1e40af; font-weight: 600; text-decoration: none; white-space: nowrap; }
     .payment-card { border: 1px solid var(--surface-border); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0.5rem; }
     .proof-img { max-height: 180px; border-radius: 6px; border: 1px solid #cbd5e1; }
-    .item-row { display: flex; justify-content: space-between; padding: 0.35rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; }
+    .item-row { display: flex; justify-content: space-between; align-items: center; gap: 0.65rem; padding: 0.35rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; }
     .total-row { font-size: 1rem; border-bottom: none; padding-top: 0.5rem; }
+    .fee-total-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
     .deliver-row { display: flex; flex-direction: column; gap: 0.65rem; width: 100%; padding: 0.75rem; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; }
     .check-row { display: flex; align-items: center; gap: 0.5rem; }
     .field { display: flex; flex-direction: column; gap: 0.3rem; label { font-size: 0.84rem; font-weight: 600; } }
@@ -470,7 +526,8 @@ export class OrdersComponent implements OnInit, OnDestroy {
     { label: 'Placed', value: 'placed' },
     { label: 'Confirmed', value: 'confirmed' },
     { label: 'Out for Delivery', value: 'out_for_delivery' },
-    { label: 'Delivered', value: 'delivered' },
+    { label: 'Ready at Stall', value: 'ready_for_pickup' },
+    { label: 'Delivered / Picked Up', value: 'delivered' },
     { label: 'Completed (POS)', value: 'completed' },
     { label: 'Cancelled', value: 'cancelled' },
     { label: 'Failed Delivery', value: 'failed_delivery' },
@@ -576,6 +633,34 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   acceptAndShareLocation(orderId: number): void {
     this.changeStatus(orderId, 'confirmed', 'Accepted & live tracking started', false, true);
+  }
+
+  fulfillmentLabel(type?: string): string {
+    if (type === 'stall_pickup') return 'STALL PICKUP';
+    if (type === 'meetup') return 'MEET-UP';
+    return 'DELIVERY';
+  }
+
+  waiveDeliveryFee(order: Order): void {
+    this.confirm.confirm({
+      header: 'Waive Delivery Fee',
+      message: `Waive the ₱${Number(order.delivery_fee).toFixed(2)} delivery fee for ${order.order_number}? Order total will update to ₱${(Number(order.subtotal) - Number(order.discount || 0)).toFixed(2)}.`,
+      icon: 'pi pi-tag',
+      acceptLabel: 'Waive Fee (₱0)',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-success',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.waiveDeliveryFee(order.id).subscribe({
+          next: (res) => {
+            this.selectedOrder.set(res.data);
+            this.loadOrders();
+            this.toast.add({ severity: 'success', summary: 'Fee Waived', detail: res.message });
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not waive delivery fee.' }),
+        });
+      },
+    });
   }
 
   copyTrackingLink(order: Order): void {
@@ -756,6 +841,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
         return 'success';
       case 'confirmed':
       case 'out_for_delivery':
+      case 'ready_for_pickup':
         return 'info';
       case 'placed':
         return 'warn';

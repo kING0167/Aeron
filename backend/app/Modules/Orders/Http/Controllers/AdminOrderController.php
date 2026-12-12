@@ -14,6 +14,7 @@ use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Models\DeliveryLocation;
 use App\Modules\Orders\Models\DeviceReturn;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderStatusHistory;
 use App\Modules\Orders\Models\Payment;
 use App\Modules\Settings\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
@@ -64,7 +65,7 @@ class AdminOrderController extends Controller
         UpdateOrderStatusAction $updateOrderStatus,
     ): JsonResponse {
         $data = $request->validate([
-            'status' => ['required', 'in:confirmed,out_for_delivery,delivered,failed_delivery,cancelled'],
+            'status' => ['required', 'in:confirmed,out_for_delivery,ready_for_pickup,delivered,failed_delivery,cancelled'],
             'note' => ['nullable', 'string', 'max:500'],
             'id_verified' => ['sometimes', 'boolean'],
         ]);
@@ -164,6 +165,64 @@ class AdminOrderController extends Controller
         return response()->json(['message' => 'Live location sharing stopped.']);
     }
 
+    public function waiveDeliveryFee(Order $order, AuditLogger $auditLogger): JsonResponse
+    {
+        if (! in_array($order->status, [OrderStatus::PLACED->value, OrderStatus::CONFIRMED->value, OrderStatus::OUT_FOR_DELIVERY->value, OrderStatus::READY_FOR_PICKUP->value], true)) {
+            return response()->json([
+                'message' => 'Delivery fee can only be waived on active orders.',
+            ], 422);
+        }
+
+        if ((float) $order->delivery_fee <= 0) {
+            return response()->json([
+                'message' => 'This order already has ₱0 delivery fee.',
+            ], 422);
+        }
+
+        $previousFee = (float) $order->delivery_fee;
+
+        DB::transaction(function () use ($order, $previousFee, $auditLogger): void {
+            $newTotal = max(0.0, round((float) $order->subtotal - (float) $order->discount, 2));
+            $order->delivery_fee = 0;
+            $order->total = $newTotal;
+            $order->save();
+
+            // Update any pending cash/COD/pay-at-stall payment amount so handoff matches new total
+            foreach ($order->payments()->get() as $payment) {
+                if (in_array($payment->method, ['cod', 'pay_at_stall'], true) && $payment->status !== 'paid') {
+                    $payment->update(['amount' => $newTotal]);
+                }
+            }
+
+            OrderStatusHistory::query()->create([
+                'order_id' => $order->id,
+                'from_status' => $order->status,
+                'to_status' => $order->status,
+                'note' => sprintf('Delivery fee (PHP %.2f) waived by store (along-the-way / free delivery).', $previousFee),
+                'changed_by' => auth()->id(),
+                'created_at' => now(),
+            ]);
+
+            $auditLogger->log('orders.delivery_fee_waived', Order::class, $order->id, [
+                'order_number' => $order->order_number,
+                'previous_fee' => $previousFee,
+                'new_total' => $newTotal,
+            ]);
+        });
+
+        return response()->json([
+            'message' => 'Delivery fee waived (₱0.00).',
+            'data' => $order->fresh([
+                'items.variant.product:id,name,is_device',
+                'payments.verifier:id,name',
+                'statusHistory.changer:id,name',
+                'customer',
+                'returns.items',
+                'returns.replacementOrder',
+            ]),
+        ]);
+    }
+
     public function destroy(
         Order $order,
         ReleaseStockReservationAction $releaseReservation,
@@ -191,7 +250,7 @@ class AdminOrderController extends Controller
                         );
                     }
                 }
-            } elseif (in_array($order->status, [OrderStatus::CONFIRMED->value, OrderStatus::OUT_FOR_DELIVERY->value], true)) {
+            } elseif (in_array($order->status, [OrderStatus::CONFIRMED->value, OrderStatus::OUT_FOR_DELIVERY->value, OrderStatus::READY_FOR_PICKUP->value], true)) {
                 foreach ($order->items as $item) {
                     $hasInventory = Inventory::query()
                         ->where('variant_id', $item->variant_id)

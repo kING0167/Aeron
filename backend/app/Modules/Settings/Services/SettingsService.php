@@ -18,6 +18,7 @@ class SettingsService
             'owner_sms_phone' => ['value' => '09170000000', 'type' => 'string', 'group' => 'notifications', 'is_public' => false],
             'delivery_fee' => ['value' => '60.00', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],
             'free_delivery_threshold' => ['value' => '1500.00', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],
+            'pickup_stall_location' => ['value' => 'Baguio City Drop-off Stall (message us for exact stall #)', 'type' => 'string', 'group' => 'delivery', 'is_public' => true],
             'min_order_amount' => ['value' => '300.00', 'type' => 'decimal', 'group' => 'orders', 'is_public' => true],
             'max_qty_per_item' => ['value' => '10', 'type' => 'integer', 'group' => 'orders', 'is_public' => true],
             'operating_hours' => ['value' => '10:00 AM - 9:00 PM Daily', 'type' => 'string', 'group' => 'store', 'is_public' => true],

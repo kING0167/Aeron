@@ -74,116 +74,207 @@ import { CartService } from '../../services/cart.service';
 
           <section class="step-card">
             <div class="step-title">
-              <span class="step-icon"><i class="pi pi-map-marker" aria-hidden="true"></i></span>
+              <span class="step-icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
               <div>
-                <h2>Delivery Address &amp; Map Pin</h2>
-                <p>Type your address or a nearby landmark and the map pin will move automatically, or drag/tap the map.</p>
+                <h2>How Would You Like to Receive Your Order?</h2>
+                <p>Choose doorstep delivery, a free meet-up along the way, or pickup at our drop-off stall.</p>
               </div>
             </div>
 
-            <div class="field">
-              <div class="label-row">
-                <label for="caddr">Complete Address &amp; Landmarks *</label>
-                @if (geocoding()) {
-                  <span class="geo-badge searching"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Locating...</span>
-                } @else if (matchedPlace()) {
-                  <span class="geo-badge matched"><i class="pi pi-check" aria-hidden="true"></i> Map synced</span>
-                }
-              </div>
-              <textarea
-                pTextarea
-                id="caddr"
-                [(ngModel)]="form.delivery_address"
-                (ngModelChange)="onAddressInput($event)"
-                rows="3"
-                [autoResize]="true"
-                placeholder="House #, Street, Barangay, or landmark (e.g., Session Road, Bakakeng)"
-                fluid
-              ></textarea>
-
-              @if (addressSuggestions().length > 0) {
-                <div class="suggestions-list" role="listbox" aria-label="Matching map locations">
-                  <div class="suggestions-head">
-                    <span>Matching places — tap to snap pin</span>
-                    <button type="button" class="dismiss-btn" (click)="addressSuggestions.set([])">Hide</button>
-                  </div>
-                  @for (s of addressSuggestions(); track s.place_id) {
-                    <button type="button" class="suggestion-item" (click)="selectSuggestion(s)">
-                      <i class="pi pi-map-marker" aria-hidden="true"></i>
-                      <span class="suggestion-text">
-                        <strong>{{ s.shortName }}</strong>
-                        <small>{{ s.display_name }}</small>
-                      </span>
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-
-            <div class="map-toolbar">
-              <span class="pin-status">
-                @if (form.latitude && form.longitude) {
-                  <i class="pi pi-check-circle ok" aria-hidden="true"></i>
-                  <span>
-                    @if (matchedPlace()) {
-                      <strong class="matched-name">{{ matchedPlace() }}</strong> · Drag pin to fine-tune
-                    } @else {
-                      <span class="tabular-nums">Pinned ({{ form.latitude.toFixed(4) }}, {{ form.longitude.toFixed(4) }})</span> · Drag to adjust
-                    }
+            <div class="fulfillment-grid" role="radiogroup" aria-label="Fulfillment method">
+              <button
+                type="button"
+                class="fulfill-opt"
+                [class.active]="form.fulfillment_type === 'delivery'"
+                (click)="selectFulfillment('delivery')"
+              >
+                <div class="fulfill-top">
+                  <i class="pi pi-truck" aria-hidden="true"></i>
+                  <span class="fee-tag">
+                    {{ cart.deliveryFee() === 0 ? 'FREE' : (cart.deliveryFee() | currency: 'PHP':'symbol':'1.0-0') }}
                   </span>
-                } @else {
-                  <i class="pi pi-map-marker" aria-hidden="true"></i>
-                  <span>Type a landmark above or tap the map to drop your pin</span>
-                }
+                </div>
+                <strong>Delivery</strong>
+                <small>Doorstep rider delivery with live tracking</small>
+              </button>
+
+              <button
+                type="button"
+                class="fulfill-opt"
+                [class.active]="form.fulfillment_type === 'meetup'"
+                (click)="selectFulfillment('meetup')"
+              >
+                <div class="fulfill-top">
+                  <i class="pi pi-directions" aria-hidden="true"></i>
+                  <span class="fee-tag free">FREE</span>
+                </div>
+                <strong>Meet-up</strong>
+                <small>Along the way handoff (₱0 delivery fee)</small>
+              </button>
+
+              <button
+                type="button"
+                class="fulfill-opt"
+                [class.active]="form.fulfillment_type === 'stall_pickup'"
+                (click)="selectFulfillment('stall_pickup')"
+              >
+                <div class="fulfill-top">
+                  <i class="pi pi-shop" aria-hidden="true"></i>
+                  <span class="fee-tag free">FREE</span>
+                </div>
+                <strong>Stall Drop-off</strong>
+                <small>Pay online or pay cash at the stall</small>
+              </button>
+            </div>
+          </section>
+
+          <section class="step-card">
+            <div class="step-title">
+              <span class="step-icon">
+                <i [class]="form.fulfillment_type === 'stall_pickup' ? 'pi pi-shop' : 'pi pi-map-marker'" aria-hidden="true"></i>
               </span>
-              <div class="map-btns">
-                @if (form.delivery_address.trim().length >= 3) {
-                  <p-button
-                    label="Find on Map"
-                    icon="pi pi-search"
-                    size="small"
-                    severity="secondary"
-                    [outlined]="true"
-                    [loading]="geocoding()"
-                    (onClick)="searchAddressNow()"
-                  />
+              <div>
+                @if (form.fulfillment_type === 'stall_pickup') {
+                  <h2>Stall Drop-off &amp; Pickup Details</h2>
+                  <p>We will drop your order at the stall and notify you once it is ready for pickup.</p>
+                } @else if (form.fulfillment_type === 'meetup') {
+                  <h2>Meet-up Landmark &amp; Pin</h2>
+                  <p>Enter your preferred landmark and time so we can coordinate an along-the-way handoff.</p>
+                } @else {
+                  <h2>Delivery Address &amp; Map Pin</h2>
+                  <p>Type your address or a nearby landmark and the map pin will move automatically, or drag/tap the map.</p>
                 }
-                <p-button
-                  label="Use My Current Location"
-                  icon="pi pi-compass"
-                  size="small"
-                  [outlined]="true"
-                  [loading]="locating()"
-                  (onClick)="useMyLocation()"
+              </div>
+            </div>
+
+            @if (form.fulfillment_type === 'stall_pickup') {
+              <div class="stall-info-box">
+                <div class="stall-info-label"><i class="pi pi-map-marker" aria-hidden="true"></i> Pickup Stall Location</div>
+                <strong>{{ cart.settings()?.pickup_stall_location || 'Baguio City Drop-off Stall' }}</strong>
+                <p>Wait for your status to change to <strong>Ready for Pickup</strong> before heading to the stall. Bring a valid 18+ ID.</p>
+              </div>
+
+              <div class="field">
+                <label for="caddr">Preferred Pickup Time / Note (optional)</label>
+                <input
+                  pInputText
+                  id="caddr"
+                  [(ngModel)]="form.delivery_address"
+                  placeholder="e.g., Will pick up today around 4:00 PM"
+                  fluid
                 />
               </div>
-            </div>
+            } @else {
+              <div class="field">
+                <div class="label-row">
+                  <label for="caddr">
+                    {{ form.fulfillment_type === 'meetup' ? 'Meet-up Landmark & Preferred Time *' : 'Complete Address & Landmarks *' }}
+                  </label>
+                  @if (geocoding()) {
+                    <span class="geo-badge searching"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Locating...</span>
+                  } @else if (matchedPlace()) {
+                    <span class="geo-badge matched"><i class="pi pi-check" aria-hidden="true"></i> Map synced</span>
+                  }
+                </div>
+                <textarea
+                  pTextarea
+                  id="caddr"
+                  [(ngModel)]="form.delivery_address"
+                  (ngModelChange)="onAddressInput($event)"
+                  rows="3"
+                  [autoResize]="true"
+                  [placeholder]="
+                    form.fulfillment_type === 'meetup'
+                      ? 'e.g., Session Road / Burnham Park around 1:30 PM'
+                      : 'House #, Street, Barangay, or landmark (e.g., Session Road, Bakakeng)'
+                  "
+                  fluid
+                ></textarea>
 
-            @if (locationHint(); as hint) {
-              <div class="geo-hint" role="status">
-                <div class="geo-hint-top">
-                  <i class="pi pi-info-circle" aria-hidden="true"></i>
-                  <div class="geo-hint-body">
-                    <strong>{{ hint.title }}</strong>
-                    <p>{{ hint.detail }}</p>
-                    @if (hint.showSettingsTip) {
-                      <details class="settings-tip">
-                        <summary>How to turn GPS back on (optional)</summary>
-                        <p>
-                          <strong>iPhone Safari:</strong> Tap the icon on the left of the address bar → <em>Website Settings</em> → <em>Location</em> → <em>Allow</em>.<br />
-                          <strong>Android Chrome:</strong> Tap the tune/lock icon beside the address bar → <em>Permissions</em> → <em>Location</em> → <em>Allow</em>.
-                        </p>
-                      </details>
+                @if (addressSuggestions().length > 0) {
+                  <div class="suggestions-list" role="listbox" aria-label="Matching map locations">
+                    <div class="suggestions-head">
+                      <span>Matching places — tap to snap pin</span>
+                      <button type="button" class="dismiss-btn" (click)="addressSuggestions.set([])">Hide</button>
+                    </div>
+                    @for (s of addressSuggestions(); track s.place_id) {
+                      <button type="button" class="suggestion-item" (click)="selectSuggestion(s)">
+                        <i class="pi pi-map-marker" aria-hidden="true"></i>
+                        <span class="suggestion-text">
+                          <strong>{{ s.shortName }}</strong>
+                          <small>{{ s.display_name }}</small>
+                        </span>
+                      </button>
                     }
                   </div>
-                  <button type="button" class="hint-close" aria-label="Dismiss tip" (click)="locationHint.set(null)">
-                    <i class="pi pi-times" aria-hidden="true"></i>
-                  </button>
+                }
+              </div>
+
+              <div class="map-toolbar">
+                <span class="pin-status">
+                  @if (form.latitude && form.longitude) {
+                    <i class="pi pi-check-circle ok" aria-hidden="true"></i>
+                    <span>
+                      @if (matchedPlace()) {
+                        <strong class="matched-name">{{ matchedPlace() }}</strong> · Drag pin to fine-tune
+                      } @else {
+                        <span class="tabular-nums">Pinned ({{ form.latitude.toFixed(4) }}, {{ form.longitude.toFixed(4) }})</span> · Drag to adjust
+                      }
+                    </span>
+                  } @else {
+                    <i class="pi pi-map-marker" aria-hidden="true"></i>
+                    <span>Type a landmark above or tap the map to drop your pin</span>
+                  }
+                </span>
+                <div class="map-btns">
+                  @if (form.delivery_address.trim().length >= 3) {
+                    <p-button
+                      label="Find on Map"
+                      icon="pi pi-search"
+                      size="small"
+                      severity="secondary"
+                      [outlined]="true"
+                      [loading]="geocoding()"
+                      (onClick)="searchAddressNow()"
+                    />
+                  }
+                  <p-button
+                    label="Use My Current Location"
+                    icon="pi pi-compass"
+                    size="small"
+                    [outlined]="true"
+                    [loading]="locating()"
+                    (onClick)="useMyLocation()"
+                  />
                 </div>
               </div>
+
+              @if (locationHint(); as hint) {
+                <div class="geo-hint" role="status">
+                  <div class="geo-hint-top">
+                    <i class="pi pi-info-circle" aria-hidden="true"></i>
+                    <div class="geo-hint-body">
+                      <strong>{{ hint.title }}</strong>
+                      <p>{{ hint.detail }}</p>
+                      @if (hint.showSettingsTip) {
+                        <details class="settings-tip">
+                          <summary>How to turn GPS back on (optional)</summary>
+                          <p>
+                            <strong>iPhone Safari:</strong> Tap the icon on the left of the address bar → <em>Website Settings</em> → <em>Location</em> → <em>Allow</em>.<br />
+                            <strong>Android Chrome:</strong> Tap the tune/lock icon beside the address bar → <em>Permissions</em> → <em>Location</em> → <em>Allow</em>.
+                          </p>
+                        </details>
+                      }
+                    </div>
+                    <button type="button" class="hint-close" aria-label="Dismiss tip" (click)="locationHint.set(null)">
+                      <i class="pi pi-times" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+              }
             }
 
-            <div #mapEl class="map-box"></div>
+            <div #mapEl class="map-box" [style.display]="form.fulfillment_type === 'stall_pickup' ? 'none' : 'block'"></div>
           </section>
 
           <section class="step-card">
@@ -191,7 +282,15 @@ import { CartService } from '../../services/cart.service';
               <span class="step-icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
               <div>
                 <h2>Payment Method</h2>
-                <p>Pay cash on delivery or upload a GCash, Maya, or bank transfer screenshot.</p>
+                <p>
+                  @if (form.fulfillment_type === 'stall_pickup') {
+                    Pay online now (GCash, Maya, Bank) or pay cash directly at the drop-off stall when you pick up.
+                  } @else if (form.fulfillment_type === 'meetup') {
+                    Pay cash on meet-up or upload a GCash, Maya, or bank transfer screenshot.
+                  } @else {
+                    Pay cash on delivery or upload a GCash, Maya, or bank transfer screenshot.
+                  }
+                </p>
               </div>
             </div>
 
@@ -199,7 +298,7 @@ import { CartService } from '../../services/cart.service';
               <label for="pmethod">Select Payment Method *</label>
               <p-select
                 inputId="pmethod"
-                [options]="paymentOptions"
+                [options]="activePaymentOptions()"
                 [(ngModel)]="form.payment_method"
                 optionLabel="label"
                 optionValue="value"
@@ -207,7 +306,7 @@ import { CartService } from '../../services/cart.service';
               />
             </div>
 
-            @if (form.payment_method !== 'cod') {
+            @if (form.payment_method !== 'cod' && form.payment_method !== 'pay_at_stall') {
               <div class="transfer-box">
                 <div class="transfer-label">Transfer Account Details</div>
                 @if (cart.settings(); as st) {
@@ -252,7 +351,14 @@ import { CartService } from '../../services/cart.service';
           <h2>Order Summary</h2>
 
           @if (cart.settings(); as st) {
-            @if (st.free_delivery_threshold > 0 && cart.subtotal() < st.free_delivery_threshold) {
+            @if (form.fulfillment_type !== 'delivery') {
+              <div class="free-ship-note unlocked">
+                <i class="pi pi-check-circle" aria-hidden="true"></i>
+                <span>
+                  {{ form.fulfillment_type === 'stall_pickup' ? '₱0 fee — Stall Drop-off Pickup' : '₱0 fee — Along-the-Way Meet-up' }}
+                </span>
+              </div>
+            } @else if (st.free_delivery_threshold > 0 && cart.subtotal() < st.free_delivery_threshold) {
               <div class="free-ship-note">
                 <i class="pi pi-truck" aria-hidden="true"></i>
                 <span>
@@ -299,12 +405,12 @@ import { CartService } from '../../services/cart.service';
             <div class="t-row">
               <span>Delivery Fee</span>
               <span class="tabular-nums">
-                {{ cart.deliveryFee() === 0 ? 'FREE' : (cart.deliveryFee() | currency: 'PHP':'symbol':'1.2-2') }}
+                {{ effectiveDeliveryFee() === 0 ? 'FREE' : (effectiveDeliveryFee() | currency: 'PHP':'symbol':'1.2-2') }}
               </span>
             </div>
             <div class="t-row grand">
               <span>Total</span>
-              <span class="tabular-nums">{{ cart.total() | currency: 'PHP':'symbol':'1.2-2' }}</span>
+              <span class="tabular-nums">{{ effectiveTotal() | currency: 'PHP':'symbol':'1.2-2' }}</span>
             </div>
           </div>
 
@@ -493,6 +599,46 @@ import { CartService } from '../../services/cart.service';
     .t-row { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--color-secondary); &.grand { margin-top: 0.35rem; padding-top: 0.55rem; border-top: 1px solid var(--color-border); font-size: 1.15rem; font-weight: 700; color: #ffffff; } }
     ::ng-deep .place-btn { min-height: 46px !important; background: var(--color-accent) !important; border-color: var(--color-accent) !important; color: #08080a !important; font-weight: 700 !important; }
     .id-reminder { margin: 0; font-size: 0.78rem; color: var(--color-muted-foreground); display: flex; align-items: center; gap: 0.45rem; i { color: var(--color-accent); } }
+
+    .fulfillment-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem;
+    }
+    @media (max-width: 620px) {
+      .fulfillment-grid { grid-template-columns: 1fr; }
+    }
+    .fulfill-opt {
+      text-align: left; padding: 0.85rem 0.9rem; border-radius: 12px;
+      background: var(--color-surface-subtle); border: 1px solid var(--color-border-strong);
+      color: var(--color-secondary); display: flex; flex-direction: column; gap: 0.3rem;
+      cursor: pointer; transition: border-color 150ms ease, background-color 150ms ease;
+      strong { font-size: 0.92rem; color: #ffffff; }
+      small { font-size: 0.74rem; color: var(--color-muted-foreground); line-height: 1.35; }
+      &.active {
+        border-color: var(--color-accent);
+        background: rgba(212, 175, 55, 0.11);
+        .fulfill-top i { color: var(--color-accent); }
+      }
+    }
+    .fulfill-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.15rem;
+      i { font-size: 1rem; color: var(--color-muted-foreground); }
+    }
+    .fee-tag {
+      font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; padding: 0.14rem 0.45rem;
+      border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #e4e4e7;
+      &.free { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    }
+    .stall-info-box {
+      padding: 0.9rem 1rem; border-radius: 10px;
+      background: rgba(212, 175, 55, 0.08); border: 1px solid rgba(212, 175, 55, 0.3);
+      display: flex; flex-direction: column; gap: 0.3rem;
+      strong { color: #ffffff; font-size: 0.95rem; }
+      p { margin: 0; font-size: 0.78rem; color: var(--color-secondary); line-height: 1.45; }
+    }
+    .stall-info-label {
+      display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-accent);
+    }
   `,
 })
 export class CheckoutComponent implements AfterViewInit, OnDestroy {
@@ -515,6 +661,7 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     customer_name: '',
     customer_phone: '',
     birthdate_declared: '',
+    fulfillment_type: 'delivery' as 'delivery' | 'meetup' | 'stall_pickup',
     delivery_address: '',
     latitude: null as number | null,
     longitude: null as number | null,
@@ -525,12 +672,42 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
   };
   proofFile: File | null = null;
 
-  readonly paymentOptions = [
-    { label: 'Cash on Delivery (COD)', value: 'cod' },
-    { label: 'GCash (Upload Proof Screenshot)', value: 'gcash' },
-    { label: 'Maya (Upload Proof Screenshot)', value: 'maya' },
-    { label: 'Bank Transfer (Upload Proof Screenshot)', value: 'bank_transfer' },
-  ];
+  activePaymentOptions(): Array<{ label: string; value: string }> {
+    const online = [
+      { label: 'GCash (Pay Online — Upload Proof)', value: 'gcash' },
+      { label: 'Maya (Pay Online — Upload Proof)', value: 'maya' },
+      { label: 'Bank Transfer (Pay Online — Upload Proof)', value: 'bank_transfer' },
+    ];
+    if (this.form.fulfillment_type === 'stall_pickup') {
+      return [{ label: 'Pay at Stall Drop-off (Cash on Pickup)', value: 'pay_at_stall' }, ...online];
+    }
+    if (this.form.fulfillment_type === 'meetup') {
+      return [{ label: 'Cash on Meet-up', value: 'cod' }, ...online];
+    }
+    return [{ label: 'Cash on Delivery (COD)', value: 'cod' }, ...online];
+  }
+
+  selectFulfillment(type: 'delivery' | 'meetup' | 'stall_pickup'): void {
+    this.form.fulfillment_type = type;
+    if (type === 'stall_pickup') {
+      if (this.form.payment_method === 'cod') {
+        this.form.payment_method = 'pay_at_stall';
+      }
+    } else {
+      if (this.form.payment_method === 'pay_at_stall') {
+        this.form.payment_method = 'cod';
+      }
+      setTimeout(() => this.map?.invalidateSize(), 120);
+    }
+  }
+
+  effectiveDeliveryFee(): number {
+    return this.form.fulfillment_type === 'delivery' ? this.cart.deliveryFee() : 0;
+  }
+
+  effectiveTotal(): number {
+    return this.cart.subtotal() + this.effectiveDeliveryFee();
+  }
 
   private map?: L.Map;
   private marker?: L.Marker;
@@ -814,9 +991,14 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     fd.append('customer_name', this.form.customer_name);
     fd.append('customer_phone', this.form.customer_phone);
     fd.append('birthdate_declared', this.form.birthdate_declared);
+    fd.append('fulfillment_type', this.form.fulfillment_type);
     fd.append('delivery_address', this.form.delivery_address);
-    if (this.form.latitude !== null) fd.append('latitude', String(this.form.latitude));
-    if (this.form.longitude !== null) fd.append('longitude', String(this.form.longitude));
+    if (this.form.fulfillment_type !== 'stall_pickup' && this.form.latitude !== null) {
+      fd.append('latitude', String(this.form.latitude));
+    }
+    if (this.form.fulfillment_type !== 'stall_pickup' && this.form.longitude !== null) {
+      fd.append('longitude', String(this.form.longitude));
+    }
     fd.append('payment_method', this.form.payment_method);
     if (this.form.payment_reference) fd.append('payment_reference', this.form.payment_reference);
     if (this.form.notes) fd.append('notes', this.form.notes);

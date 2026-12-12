@@ -35,6 +35,10 @@ import { AdminApiService, StoreSettings } from 'shared';
           <div class="form-stack">
             <div class="field"><label>Flat Delivery Fee (PHP)</label><p-inputnumber [(ngModel)]="form.delivery_fee" mode="currency" currency="PHP" fluid /></div>
             <div class="field"><label>Free Delivery Above (PHP)</label><p-inputnumber [(ngModel)]="form.free_delivery_threshold" mode="currency" currency="PHP" fluid /></div>
+            <div class="field">
+              <label>Drop-off Stall Location (Shown at Stall Pickup Checkout)</label>
+              <input pInputText [(ngModel)]="form.pickup_stall_location" placeholder="e.g., Stall #12, Session Road / Town Center, Baguio City" fluid />
+            </div>
             <div class="field"><label>Minimum Order Amount (PHP)</label><p-inputnumber [(ngModel)]="form.min_order_amount" mode="currency" currency="PHP" fluid /></div>
             <div class="field"><label>Max Quantity Per Item Per Order</label><p-inputnumber [(ngModel)]="form.max_qty_per_item" [min]="1" fluid /></div>
             <div class="field"><label>Defective Device Return Window (Days)</label><p-inputnumber [(ngModel)]="form.return_window_days" [min]="0" fluid /></div>

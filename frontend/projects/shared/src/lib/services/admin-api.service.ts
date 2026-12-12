@@ -240,6 +240,10 @@ export class AdminApiService {
     return this.http.post<{ data: Order }>(`${this.base}/orders/${orderId}/status`, body);
   }
 
+  waiveDeliveryFee(orderId: number): Observable<{ message: string; data: Order }> {
+    return this.http.post<{ message: string; data: Order }>(`${this.base}/orders/${orderId}/waive-delivery-fee`, {});
+  }
+
   verifyPayment(paymentId: number, approved: boolean, notes?: string): Observable<any> {
     return this.http.post(`${this.base}/payments/${paymentId}/verify`, { approved, notes });
   }

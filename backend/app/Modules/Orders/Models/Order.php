@@ -16,6 +16,7 @@ class Order extends Model
         'order_number',
         'tracking_token',
         'channel',
+        'fulfillment_type',
         'location_id',
         'customer_id',
         'replaces_order_id',

@@ -165,6 +165,7 @@ export interface Order {
   order_number: string;
   tracking_token: string;
   channel: 'online' | 'pos';
+  fulfillment_type?: 'delivery' | 'meetup' | 'stall_pickup';
   customer_id?: number | null;
   replaces_order_id?: number | null;
   customer_name?: string | null;
@@ -280,6 +281,7 @@ export interface StoreSettings {
   owner_sms_phone?: string;
   delivery_fee: number;
   free_delivery_threshold: number;
+  pickup_stall_location?: string;
   min_order_amount: number;
   max_qty_per_item: number;
   operating_hours: string;

@@ -67,6 +67,20 @@ class SmsNotificationService
         return $this->queueSms($order->customer_phone, 'out_for_delivery', $msg, $order);
     }
 
+    public function notifyCustomerReadyForPickup(Order $order): ?SmsLog
+    {
+        if (! $order->customer_phone) {
+            return null;
+        }
+
+        $storefrontUrl = rtrim((string) env('FRONTEND_STOREFRONT_URL', 'http://localhost:4200'), '/');
+        $trackUrl = "{$storefrontUrl}/track/{$order->tracking_token}";
+        $stall = $order->delivery_address ?: $this->settings->getString('pickup_stall_location', 'our drop-off stall');
+        $msg = "Your order {$order->order_number} is dropped off and ready for pickup at {$stall}. Please bring a valid 18+ ID. Track: {$trackUrl}";
+
+        return $this->queueSms($order->customer_phone, 'ready_for_pickup', $msg, $order);
+    }
+
     public function notifyCustomerOrderCancelled(Order $order, ?string $reason = null): ?SmsLog
     {
         if (! $order->customer_phone) {

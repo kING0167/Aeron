@@ -252,3 +252,75 @@ it('deletes orders cleanly and releases reserved or in-flight stock', function (
     $this->deleteJson("/api/v1/admin/sms/logs/{$smsLog->id}")->assertOk();
     $this->assertDatabaseMissing('sms_logs', ['id' => $smsLog->id]);
 });
+
+it('supports stall drop-off (pay at stall or online), free meet-up, ready_for_pickup, and waiving delivery fees', function (): void {
+    [$variant, , $owner] = createProductWithStock($this, stock: 10, price: 400, cost: 200);
+
+    // 1. Stall drop-off with Pay at Stall (no proof image required, ₱0 fee, optional address auto-filled from setting)
+    $stallOrder = $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Stall Buyer',
+        'customer_phone' => '09172223333',
+        'birthdate_declared' => '1999-03-10',
+        'fulfillment_type' => 'stall_pickup',
+        'delivery_address' => 'Around 4PM',
+        'payment_method' => 'pay_at_stall',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
+    ])->assertCreated()->json('data');
+
+    expect($stallOrder['fulfillment_type'])->toBe('stall_pickup');
+    expect((float) $stallOrder['delivery_fee'])->toBe(0.0);
+    expect((float) $stallOrder['total'])->toBe(400.0);
+    expect($stallOrder['payments'][0]['method'])->toBe('pay_at_stall');
+
+    Sanctum::actingAs($owner);
+    $this->postJson("/api/v1/admin/orders/{$stallOrder['id']}/status", ['status' => 'confirmed'])->assertOk();
+    $this->postJson("/api/v1/admin/orders/{$stallOrder['id']}/status", ['status' => 'ready_for_pickup'])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'ready_for_pickup');
+    $this->assertDatabaseHas('sms_logs', ['trigger_type' => 'ready_for_pickup']);
+
+    // Mark picked up with 18+ ID -> marks pay_at_stall payment as paid
+    $this->postJson("/api/v1/admin/orders/{$stallOrder['id']}/status", [
+        'status' => 'delivered',
+        'id_verified' => true,
+    ])->assertOk()
+        ->assertJsonPath('data.status', 'delivered')
+        ->assertJsonPath('data.payment_status', 'paid');
+
+    // 2. Meet-up order has ₱0 delivery fee
+    $meetupOrder = $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Meetup Buyer',
+        'customer_phone' => '09172224444',
+        'birthdate_declared' => '1999-03-10',
+        'fulfillment_type' => 'meetup',
+        'delivery_address' => 'Session Road around 1:30 PM',
+        'payment_method' => 'cod',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
+    ])->assertCreated()->json('data');
+
+    expect($meetupOrder['fulfillment_type'])->toBe('meetup');
+    expect((float) $meetupOrder['delivery_fee'])->toBe(0.0);
+
+    // 3. Standard delivery order gets ₱60 fee, then admin waives it to ₱0
+    $deliveryOrder = $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Route Buyer',
+        'customer_phone' => '09172225555',
+        'birthdate_declared' => '1999-03-10',
+        'fulfillment_type' => 'delivery',
+        'delivery_address' => 'Bakakeng, Baguio City',
+        'payment_method' => 'cod',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
+    ])->assertCreated()->json('data');
+
+    expect((float) $deliveryOrder['delivery_fee'])->toBe(60.0);
+    expect((float) $deliveryOrder['total'])->toBe(460.0);
+
+    Sanctum::actingAs($owner);
+    $waived = $this->postJson("/api/v1/admin/orders/{$deliveryOrder['id']}/waive-delivery-fee")
+        ->assertOk()
+        ->json('data');
+
+    expect((float) $waived['delivery_fee'])->toBe(0.0);
+    expect((float) $waived['total'])->toBe(400.0);
+    expect((float) $waived['payments'][0]['amount'])->toBe(400.0);
+});

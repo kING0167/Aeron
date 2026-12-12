@@ -37,11 +37,12 @@ class PlaceOnlineOrderAction
         string $customerName,
         string $customerPhone,
         string $birthdateDeclared,
-        string $deliveryAddress,
+        ?string $deliveryAddress,
         ?float $latitude,
         ?float $longitude,
         string $paymentMethod,
         array $items,
+        string $fulfillmentType = 'delivery',
         bool $smsOptIn = false,
         ?UploadedFile $proofImage = null,
         ?string $paymentReference = null,
@@ -64,10 +65,24 @@ class PlaceOnlineOrderAction
             ]);
         }
 
-        // 3. Payment proof requirement for non-COD
-        if ($paymentMethod !== 'cod' && ! $proofImage) {
+        // 3. Payment proof requirement for online transfers (GCash / Maya / Bank)
+        $isPayOnHandoff = in_array($paymentMethod, ['cod', 'pay_at_stall'], true);
+        if (! $isPayOnHandoff && ! $proofImage) {
             throw ValidationException::withMessages([
                 'proof_image' => ['Please upload a screenshot of your payment proof for GCash, Maya, or Bank Transfer.'],
+            ]);
+        }
+
+        // Resolve address for stall pickup
+        $resolvedAddress = trim((string) $deliveryAddress);
+        if ($fulfillmentType === 'stall_pickup') {
+            $stallLocation = $this->settings->getString('pickup_stall_location', 'Baguio City Drop-off Stall');
+            $resolvedAddress = $resolvedAddress !== ''
+                ? "{$stallLocation} ({$resolvedAddress})"
+                : $stallLocation;
+        } elseif ($resolvedAddress === '') {
+            throw ValidationException::withMessages([
+                'delivery_address' => ['Please provide your delivery address or meet-up landmark.'],
             ]);
         }
 
@@ -99,10 +114,12 @@ class PlaceOnlineOrderAction
             $customerName,
             $normalizedPhone,
             $birthdateDeclared,
-            $deliveryAddress,
+            $resolvedAddress,
             $latitude,
             $longitude,
             $paymentMethod,
+            $isPayOnHandoff,
+            $fulfillmentType,
             $consolidated,
             $smsOptIn,
             $proofPath,
@@ -151,11 +168,11 @@ class PlaceOnlineOrderAction
                 ]);
             }
 
-            $deliveryFee = ($freeDeliveryThreshold > 0 && $subtotal >= $freeDeliveryThreshold)
+            $deliveryFee = ($fulfillmentType !== 'delivery' || ($freeDeliveryThreshold > 0 && $subtotal >= $freeDeliveryThreshold))
                 ? 0.0
                 : $deliveryFeeSetting;
             $total = round($subtotal + $deliveryFee, 2);
-            $paymentStatus = $paymentMethod === 'cod'
+            $paymentStatus = $isPayOnHandoff
                 ? PaymentStatus::UNPAID->value
                 : PaymentStatus::FOR_VERIFICATION->value;
 
@@ -163,12 +180,13 @@ class PlaceOnlineOrderAction
                 'order_number' => 'ORD-'.now()->format('YmdHis').'-'.strtoupper(Str::random(4)),
                 'tracking_token' => Str::random(32),
                 'channel' => 'online',
+                'fulfillment_type' => $fulfillmentType,
                 'location_id' => $locationId,
                 'customer_id' => $customer->id,
                 'customer_name' => trim($customerName),
                 'customer_phone' => $normalizedPhone,
                 'birthdate_declared' => $birthdateDeclared,
-                'delivery_address' => trim($deliveryAddress),
+                'delivery_address' => $resolvedAddress,
                 'latitude' => $latitude,
                 'longitude' => $longitude,
                 'status' => OrderStatus::PLACED->value,
@@ -202,7 +220,7 @@ class PlaceOnlineOrderAction
                 'amount' => $total,
                 'reference_number' => $paymentReference,
                 'proof_image_path' => $proofPath,
-                'status' => $paymentMethod === 'cod' ? 'pending' : PaymentStatus::FOR_VERIFICATION->value,
+                'status' => $isPayOnHandoff ? 'pending' : PaymentStatus::FOR_VERIFICATION->value,
             ]);
 
             OrderStatusHistory::query()->create([

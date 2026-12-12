@@ -49,19 +49,30 @@ import { StorefrontApiService } from 'shared';
               <div class="muted">Placed {{ o.created_at | date: 'medium' }}</div>
             </div>
             <div class="order-badges">
-              <p-tag [value]="o.status.replace('_', ' ').toUpperCase()" [severity]="statusSeverity(o.status)" />
-              <p-tag [value]="'PAYMENT: ' + o.payment_status.toUpperCase()" severity="secondary" />
+              <p-tag [value]="fulfillmentLabel(o.fulfillment_type)" severity="info" />
+              <p-tag [value]="o.status.replaceAll('_', ' ').toUpperCase()" [severity]="statusSeverity(o.status)" />
+              <p-tag [value]="'PAYMENT: ' + o.payment_status.replaceAll('_', ' ').toUpperCase()" severity="secondary" />
             </div>
           </div>
 
           @if (o.status !== 'cancelled' && o.status !== 'failed_delivery') {
             <div class="stepper">
-              @for (step of progressSteps; track step.key; let i = $index) {
-                <div class="step" [class.done]="stepIndex(o.status) >= i" [class.current]="stepIndex(o.status) === i">
+              @for (step of stepsForOrder(o); track step.key; let i = $index) {
+                <div class="step" [class.done]="stepIndex(o) >= i" [class.current]="stepIndex(o) === i">
                   <div class="step-dot"><i [class]="step.icon" aria-hidden="true"></i></div>
                   <span>{{ step.label }}</span>
                 </div>
               }
+            </div>
+          }
+
+          @if (o.status === 'ready_for_pickup') {
+            <div class="pickup-ready-banner">
+              <i class="pi pi-shop" aria-hidden="true"></i>
+              <div>
+                <strong>Dropped Off &amp; Ready for Pickup!</strong>
+                <p>{{ o.delivery_address }} — Please bring a valid 18+ ID when claiming your order.</p>
+              </div>
             </div>
           }
 
@@ -72,7 +83,7 @@ import { StorefrontApiService } from 'shared';
             </div>
           }
 
-          @if (o.status === 'confirmed' || o.status === 'out_for_delivery') {
+          @if ((o.status === 'confirmed' || o.status === 'out_for_delivery') && o.fulfillment_type !== 'stall_pickup') {
             <div class="live-map-card">
               <div class="live-head">
                 <div class="live-head-left">
@@ -202,6 +213,15 @@ import { StorefrontApiService } from 'shared';
       font-size: 0.84rem; color: #fca5a5;
     }
 
+    .pickup-ready-banner {
+      display: flex; align-items: flex-start; gap: 0.75rem;
+      padding: 0.95rem 1.05rem; border-radius: 10px;
+      background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); color: #a7f3d0;
+      i { font-size: 1.25rem; color: #34d399; margin-top: 0.1rem; }
+      strong { display: block; color: #ffffff; font-size: 0.94rem; margin-bottom: 0.15rem; }
+      p { margin: 0; font-size: 0.82rem; color: #d1fae5; }
+    }
+
     .live-map-card { border: 1px solid var(--color-border-strong); border-radius: 12px; overflow: hidden; background: var(--color-surface-subtle); }
     .live-head { padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; border-bottom: 1px solid var(--color-border); }
     .live-head-left, .live-head-right { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
@@ -266,6 +286,13 @@ export class TrackComponent implements OnInit, OnDestroy {
     { key: 'delivered', label: 'Delivered', icon: 'pi pi-home' },
   ];
 
+  readonly pickupSteps = [
+    { key: 'placed', label: 'Placed', icon: 'pi pi-shopping-bag' },
+    { key: 'confirmed', label: 'Confirmed', icon: 'pi pi-check' },
+    { key: 'ready_for_pickup', label: 'At Stall', icon: 'pi pi-shop' },
+    { key: 'delivered', label: 'Picked Up', icon: 'pi pi-check-circle' },
+  ];
+
   lookupOrderNumber = '';
   lookupPhone = '';
 
@@ -290,8 +317,20 @@ export class TrackComponent implements OnInit, OnDestroy {
     this.map?.remove();
   }
 
-  stepIndex(status: string): number {
-    return this.progressSteps.findIndex((s) => s.key === status);
+  stepsForOrder(o: any) {
+    return o?.fulfillment_type === 'stall_pickup' || o?.status === 'ready_for_pickup'
+      ? this.pickupSteps
+      : this.progressSteps;
+  }
+
+  fulfillmentLabel(type?: string): string {
+    if (type === 'stall_pickup') return 'STALL PICKUP';
+    if (type === 'meetup') return 'MEET-UP';
+    return 'DELIVERY';
+  }
+
+  stepIndex(o: any): number {
+    return this.stepsForOrder(o).findIndex((s) => s.key === o?.status);
   }
 
   statusSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
@@ -300,6 +339,7 @@ export class TrackComponent implements OnInit, OnDestroy {
         return 'success';
       case 'confirmed':
       case 'out_for_delivery':
+      case 'ready_for_pickup':
         return 'info';
       case 'placed':
         return 'warn';

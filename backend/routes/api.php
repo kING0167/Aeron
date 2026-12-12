@@ -133,6 +133,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->middleware('permission:orders.view');
         Route::delete('/orders/{order}', [AdminOrderController::class, 'destroy'])->middleware('permission:orders.process');
         Route::post('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->middleware('permission:orders.process');
+        Route::post('/orders/{order}/waive-delivery-fee', [AdminOrderController::class, 'waiveDeliveryFee'])->middleware('permission:orders.process');
         Route::post('/orders/{order}/location', [AdminOrderController::class, 'recordDeliveryLocation'])->middleware('permission:orders.process');
         Route::delete('/orders/{order}/location', [AdminOrderController::class, 'clearDeliveryLocation'])->middleware('permission:orders.process');
         Route::post('/orders/{order}/returns', [AdminOrderController::class, 'processReturn'])->middleware('permission:orders.returns');
