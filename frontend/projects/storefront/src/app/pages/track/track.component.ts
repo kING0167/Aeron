@@ -1,11 +1,10 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, ElementRef, inject, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
@@ -13,86 +12,266 @@ import { StorefrontApiService } from 'shared';
 
 @Component({
   selector: 'app-track',
-  imports: [CurrencyPipe, DatePipe, FormsModule, CardModule, ButtonModule, InputTextModule, TagModule, MessageModule],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, ButtonModule, InputTextModule, TagModule, MessageModule],
   template: `
-    <h2>Order Tracking & Receipt</h2>
+    <div class="track-wrap">
+      <div class="track-head">
+        <a routerLink="/" class="back-link"><i class="pi pi-arrow-left"></i> Back to Catalog</a>
+        <h1>Order Tracking &amp; Receipt</h1>
+      </div>
 
-    @if (!order()) {
-      <p-card header="Look Up Your Order">
-        <div class="lookup-form">
+      @if (!order()) {
+        <section class="lookup-card animate-in">
+          <h2>Look Up Your Order</h2>
+          <p class="muted">Enter your order number and the mobile number used during guest checkout.</p>
           @if (errorMsg()) {
             <p-message severity="error" [text]="errorMsg()!" />
           }
-          <input pInputText [(ngModel)]="lookupOrderNumber" placeholder="Order Number (e.g., ORD-2026...)" fluid />
-          <input pInputText [(ngModel)]="lookupPhone" placeholder="Mobile Number used at checkout" fluid />
-          <p-button label="Track Order" icon="pi pi-search" (onClick)="lookup()" />
-        </div>
-      </p-card>
-    } @else {
-      @let o = order()!;
-      <div class="track-stack">
-        <p-card [header]="'Order ' + o.order_number" [subheader]="'Placed ' + (o.created_at | date: 'medium')">
-          <div class="top-tags">
-            <p-tag [value]="'STATUS: ' + o.status.toUpperCase()" severity="info" />
-            <p-tag [value]="'PAYMENT: ' + o.payment_status.toUpperCase()" severity="success" />
-            @if (o.can_cancel) {
-              <p-button label="Cancel Order" icon="pi pi-times" severity="danger" [outlined]="true" size="small" (onClick)="cancelOrder()" />
-            }
+          <div class="field">
+            <label for="onum">Order Number</label>
+            <input pInputText id="onum" [(ngModel)]="lookupOrderNumber" placeholder="ORD-2026..." fluid />
+          </div>
+          <div class="field">
+            <label for="ophone">Mobile Number</label>
+            <input pInputText id="ophone" [(ngModel)]="lookupPhone" placeholder="0917XXXXXXX" fluid />
+          </div>
+          <p-button label="Track Order" icon="pi pi-search" (onClick)="lookup()" fluid />
+        </section>
+      } @else {
+        @let o = order()!;
+        <section class="order-card animate-in">
+          <div class="order-top">
+            <div>
+              <span class="order-overline">ORDER NUMBER</span>
+              <h2 class="order-num">{{ o.order_number }}</h2>
+              <div class="muted">Placed {{ o.created_at | date: 'medium' }}</div>
+            </div>
+            <div class="order-badges">
+              <p-tag [value]="o.status.replace('_', ' ').toUpperCase()" [severity]="statusSeverity(o.status)" />
+              <p-tag [value]="'PAYMENT: ' + o.payment_status.toUpperCase()" severity="secondary" />
+            </div>
           </div>
 
+          <!-- Visual Progress Stepper -->
+          @if (o.status !== 'cancelled' && o.status !== 'failed_delivery') {
+            <div class="stepper">
+              @for (step of progressSteps; track step.key; let i = $index) {
+                <div class="step" [class.done]="stepIndex(o.status) >= i" [class.current]="stepIndex(o.status) === i">
+                  <div class="step-dot"><i [class]="step.icon"></i></div>
+                  <span>{{ step.label }}</span>
+                </div>
+              }
+            </div>
+          }
+
+          @if (o.can_cancel) {
+            <div class="cancel-banner">
+              <span>Need to change your order? You can cancel before the store confirms it.</span>
+              <p-button label="Cancel Order" icon="pi pi-times" severity="danger" [outlined]="true" size="small" (onClick)="cancelOrder()" />
+            </div>
+          }
+
           @if (o.status === 'out_for_delivery') {
-            <div class="live-map-section">
-              <h4>Live Delivery Map</h4>
-              <p class="muted">
-                @if (riderUpdatedAt()) {
-                  Delivery rider location updated at {{ riderUpdatedAt() | date: 'mediumTime' }}
-                } @else {
-                  Waiting for delivery rider GPS signal...
-                }
-              </p>
+            <div class="live-map-card">
+              <div class="live-head">
+                <span class="live-pill"><span class="pulse"></span> LIVE RIDER TRACKING</span>
+                <span class="muted">
+                  @if (riderUpdatedAt()) {
+                    Updated {{ riderUpdatedAt() | date: 'mediumTime' }}
+                  } @else {
+                    Awaiting GPS signal...
+                  }
+                </span>
+              </div>
               <div #liveMap class="live-map"></div>
             </div>
           }
 
-          <div class="receipt-section">
-            <h4>Order Receipt</h4>
+          <div class="receipt-box">
+            <h3>Order Receipt</h3>
             @for (item of o.items || []; track item.id) {
-              <div class="row">
-                <span>{{ item.quantity }}× {{ item.product_name_snapshot }} ({{ item.flavor_snapshot }})</span>
-                <strong>{{ item.line_total | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+              <div class="r-row">
+                <span>{{ item.quantity }}× {{ item.product_name_snapshot }} <span class="muted">({{ item.flavor_snapshot }})</span></span>
+                <strong class="tabular-nums">{{ item.line_total | currency: 'PHP':'symbol':'1.2-2' }}</strong>
               </div>
             }
-            <hr />
-            <div class="row"><span>Subtotal</span><span>{{ o.subtotal | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
-            <div class="row"><span>Delivery Fee</span><span>{{ o.delivery_fee | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
-            <div class="row grand"><span>Total</span><span>{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
+            <div class="r-divider"></div>
+            <div class="r-row"><span>Subtotal</span><span class="tabular-nums">{{ o.subtotal | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
+            <div class="r-row"><span>Delivery Fee</span><span class="tabular-nums">{{ o.delivery_fee | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
+            <div class="r-row grand"><span>Total</span><span class="tabular-nums">{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
           </div>
 
-          <div class="history-section">
-            <h4>Status Timeline</h4>
+          <div class="timeline-box">
+            <h3>Status History</h3>
             @for (h of o.status_history || []; track h.id) {
-              <div class="hist-row">
-                <strong>{{ h.to_status }}</strong>
-                <span class="muted">{{ h.created_at | date: 'short' }}</span>
-                @if (h.note) { <span class="muted">— {{ h.note }}</span> }
+              <div class="tl-row">
+                <span class="tl-dot"></span>
+                <div>
+                  <strong>{{ h.to_status.replace('_', ' ') }}</strong>
+                  <span class="muted"> · {{ h.created_at | date: 'short' }}</span>
+                  @if (h.note) {
+                    <div class="muted">{{ h.note }}</div>
+                  }
+                </div>
               </div>
             }
           </div>
-        </p-card>
-      </div>
-    }
+        </section>
+      }
+    </div>
   `,
   styles: `
-    h2 { margin-top: 0; }
-    .lookup-form { display: flex; flex-direction: column; gap: 0.75rem; max-width: 440px; }
-    .track-stack { max-width: 720px; }
-    .top-tags { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
-    .live-map-section { margin: 1rem 0; h4 { margin: 0 0 0.25rem; } }
-    .live-map { height: 280px; border-radius: 8px; border: 1px solid #cbd5e1; margin-top: 0.5rem; }
-    .receipt-section, .history-section { margin-top: 1.25rem; h4 { margin: 0 0 0.5rem; } }
-    .row { display: flex; justify-content: space-between; padding: 0.3rem 0; font-size: 0.92rem; &.grand { font-size: 1.05rem; font-weight: 700; } }
-    .hist-row { display: flex; gap: 0.5rem; flex-wrap: wrap; padding: 0.3rem 0; font-size: 0.88rem; border-bottom: 1px solid #f1f5f9; }
-    .muted { font-size: 0.82rem; color: #64748b; }
+    .track-wrap { max-width: 780px; margin: 0 auto; }
+    .track-head { margin-bottom: 1.5rem; h1 { margin: 0.35rem 0 0; font-size: 2.2rem; } }
+    .back-link { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.84rem; font-weight: 600; color: var(--color-muted-foreground); text-decoration: none; &:hover { color: var(--color-primary); } }
+
+    .lookup-card,
+    .order-card {
+      background: #ffffff;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 1.75rem;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .lookup-card { max-width: 480px; h2 { margin: 0; font-size: 1.65rem; } }
+    .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.82rem; font-weight: 600; } }
+    .muted { font-size: 0.82rem; color: var(--color-muted-foreground); }
+
+    .order-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
+    .order-overline { font-size: 0.7rem; letter-spacing: 0.12em; color: #a16207; font-weight: 700; }
+    .order-num { margin: 0.15rem 0; font-family: var(--font-body); font-size: 1.35rem; font-weight: 700; }
+    .order-badges { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+      padding: 1rem;
+      background: #fafaf9;
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+    }
+
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.4rem;
+      font-size: 0.76rem;
+      color: #a8a29e;
+      font-weight: 600;
+
+      &.done {
+        color: #1c1917;
+        .step-dot { background: #1c1917; color: #eab308; border-color: #1c1917; }
+      }
+
+      &.current .step-dot {
+        box-shadow: 0 0 0 4px rgba(161, 98, 7, 0.22);
+      }
+    }
+
+    .step-dot {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 2px solid #d6d3d1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+    }
+
+    .cancel-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.8rem 1rem;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      color: #991b1b;
+    }
+
+    .live-map-card {
+      border: 1px solid #d6d3d1;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fafaf9;
+    }
+
+    .live-head {
+      padding: 0.75rem 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #065f46;
+    }
+
+    .pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #10b981;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25);
+    }
+
+    .live-map { height: 290px; }
+
+    .receipt-box,
+    .timeline-box {
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--color-border);
+      h3 { margin: 0 0 0.75rem; font-size: 1.35rem; }
+    }
+
+    .r-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.35rem 0;
+      font-size: 0.9rem;
+      &.grand { font-size: 1.1rem; font-weight: 700; padding-top: 0.6rem; }
+    }
+
+    .r-divider { height: 1px; background: var(--color-border); margin: 0.5rem 0; }
+
+    .tl-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 0.45rem 0;
+      font-size: 0.86rem;
+    }
+
+    .tl-dot {
+      width: 9px;
+      height: 9px;
+      margin-top: 6px;
+      border-radius: 999px;
+      background: #a16207;
+      flex-shrink: 0;
+    }
   `,
 })
 export class TrackComponent implements OnInit, OnDestroy {
@@ -105,6 +284,13 @@ export class TrackComponent implements OnInit, OnDestroy {
   readonly order = signal<any | null>(null);
   readonly errorMsg = signal<string | null>(null);
   readonly riderUpdatedAt = signal<string | null>(null);
+
+  readonly progressSteps = [
+    { key: 'placed', label: 'Placed', icon: 'pi pi-shopping-bag' },
+    { key: 'confirmed', label: 'Confirmed', icon: 'pi pi-check' },
+    { key: 'out_for_delivery', label: 'On The Way', icon: 'pi pi-truck' },
+    { key: 'delivered', label: 'Delivered', icon: 'pi pi-home' },
+  ];
 
   lookupOrderNumber = '';
   lookupPhone = '';
@@ -124,6 +310,27 @@ export class TrackComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.pollHandle) clearInterval(this.pollHandle);
     this.map?.remove();
+  }
+
+  stepIndex(status: string): number {
+    return this.progressSteps.findIndex((s) => s.key === status);
+  }
+
+  statusSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
+    switch (status) {
+      case 'delivered':
+        return 'success';
+      case 'confirmed':
+      case 'out_for_delivery':
+        return 'info';
+      case 'placed':
+        return 'warn';
+      case 'cancelled':
+      case 'failed_delivery':
+        return 'danger';
+      default:
+        return 'secondary';
+    }
   }
 
   lookup(): void {
@@ -155,7 +362,8 @@ export class TrackComponent implements OnInit, OnDestroy {
         this.order.set(res.data);
         this.toast.add({ severity: 'info', summary: 'Cancelled', detail: 'Your order has been cancelled.' });
       },
-      error: (err) => this.toast.add({ severity: 'error', summary: 'Cannot Cancel', detail: err.error?.message || 'Failed.' }),
+      error: (err) =>
+        this.toast.add({ severity: 'error', summary: 'Cannot Cancel', detail: err.error?.message || 'Failed.' }),
     });
   }
 
@@ -179,7 +387,7 @@ export class TrackComponent implements OnInit, OnDestroy {
             radius: 10,
             color: '#0284c7',
             fillColor: '#38bdf8',
-            fillOpacity: 0.9,
+            fillOpacity: 0.92,
           })
             .bindPopup('Delivery Rider')
             .addTo(this.map);
@@ -204,9 +412,9 @@ export class TrackComponent implements OnInit, OnDestroy {
     if (order.latitude && order.longitude) {
       this.destMarker = L.circleMarker([order.latitude, order.longitude], {
         radius: 9,
-        color: '#059669',
-        fillColor: '#10b981',
-        fillOpacity: 0.85,
+        color: '#a16207',
+        fillColor: '#eab308',
+        fillOpacity: 0.9,
       })
         .bindPopup('Your Delivery Pin')
         .addTo(this.map);

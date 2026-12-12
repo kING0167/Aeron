@@ -3,7 +3,6 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
@@ -11,26 +10,40 @@ import { AuthService } from 'shared';
 
 @Component({
   selector: 'app-login',
-  imports: [
-    ReactiveFormsModule,
-    CardModule,
-    InputTextModule,
-    PasswordModule,
-    ButtonModule,
-    MessageModule,
-  ],
+  imports: [ReactiveFormsModule, InputTextModule, PasswordModule, ButtonModule, MessageModule],
   template: `
-    <div class="login-page">
-      <div class="login-container">
-        <div class="brand-header">
-          <div class="brand-icon">
-            <i class="pi pi-shop"></i>
+    <div class="login-shell">
+      <aside class="brand-panel">
+        <div class="brand-top">
+          <div class="logo-mark">VH</div>
+          <div>
+            <div class="logo-title">Vape Hub Ops</div>
+            <div class="logo-sub">Retail · POS · Inventory · AI</div>
           </div>
-          <h1>Vape System Admin</h1>
-          <p>Sign in to manage inventory, POS, orders, and reports</p>
         </div>
 
-        <p-card styleClass="login-card">
+        <div class="brand-copy">
+          <h1>Unified Store Operations Console</h1>
+          <p>
+            Real-time stock ledger synced across your physical counter POS, online storefront,
+            delivery tracking, and local AI business assistant.
+          </p>
+        </div>
+
+        <div class="feature-pills">
+          <div class="f-pill"><i class="pi pi-warehouse"></i> Locked Stock Ledger</div>
+          <div class="f-pill"><i class="pi pi-calculator"></i> Split-Payment POS</div>
+          <div class="f-pill"><i class="pi pi-sparkles"></i> Local Ollama AI</div>
+        </div>
+      </aside>
+
+      <main class="form-panel">
+        <div class="form-card">
+          <div class="form-head">
+            <h2>Owner Sign In</h2>
+            <p>Enter your credentials to access the dashboard</p>
+          </div>
+
           <form [formGroup]="form" (ngSubmit)="onSubmit()" class="login-form">
             @if (errorMessage()) {
               <p-message severity="error" [text]="errorMessage()!" />
@@ -64,64 +77,112 @@ import { AuthService } from 'shared';
 
             <p-button
               type="submit"
-              label="Sign In"
-              icon="pi pi-sign-in"
+              label="Sign In to Console"
+              icon="pi pi-arrow-right"
+              iconPos="right"
               [loading]="submitting()"
               [disabled]="form.invalid || submitting()"
               fluid
             />
           </form>
-        </p-card>
 
-        <p class="footer-note">Authorized store personnel only.</p>
-      </div>
+          <p class="footer-note">Authorized store personnel only · Protected by Sanctum RBAC</p>
+        </div>
+      </main>
     </div>
   `,
   styles: `
-    .login-page {
+    .login-shell {
       min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+    }
+
+    @media (max-width: 860px) {
+      .login-shell { grid-template-columns: 1fr; }
+      .brand-panel { display: none; }
+    }
+
+    .brand-panel {
+      background: radial-gradient(circle at 15% 15%, #1e3a8a 0%, #0b1120 68%);
+      color: #f8fafc;
+      padding: 3rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .brand-top {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .logo-mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 1.05rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .logo-title { font-weight: 700; font-size: 1.1rem; }
+    .logo-sub { font-size: 0.78rem; color: #94a3b8; }
+
+    .brand-copy {
+      max-width: 460px;
+      h1 { margin: 0 0 0.85rem; font-size: 2.35rem; line-height: 1.15; letter-spacing: -0.02em; }
+      p { margin: 0; color: #cbd5e1; font-size: 0.96rem; line-height: 1.65; }
+    }
+
+    .feature-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+
+    .f-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      font-size: 0.8rem;
+      color: #e2e8f0;
+      i { color: #60a5fa; }
+    }
+
+    .form-panel {
+      background: var(--surface-ground);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 1.5rem;
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      padding: 2rem 1.5rem;
     }
 
-    .login-container {
+    .form-card {
       width: 100%;
       max-width: 420px;
+      background: #ffffff;
+      border: 1px solid var(--surface-border);
+      border-radius: var(--radius-lg);
+      padding: 2.25rem;
+      box-shadow: var(--shadow-md);
     }
 
-    .brand-header {
-      text-align: center;
-      color: #f8fafc;
+    .form-head {
       margin-bottom: 1.5rem;
-
-      .brand-icon {
-        width: 56px;
-        height: 56px;
-        margin: 0 auto 0.75rem;
-        border-radius: 14px;
-        background: rgba(16, 185, 129, 0.16);
-        border: 1px solid rgba(16, 185, 129, 0.35);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #34d399;
-        font-size: 1.5rem;
-      }
-
-      h1 {
-        margin: 0 0 0.25rem;
-        font-size: 1.5rem;
-        font-weight: 700;
-      }
-
-      p {
-        margin: 0;
-        color: #94a3b8;
-        font-size: 0.9rem;
-      }
+      h2 { margin: 0 0 0.25rem; font-size: 1.5rem; color: var(--text-primary); }
+      p { margin: 0; font-size: 0.88rem; color: var(--text-secondary); }
     }
 
     .login-form {
@@ -134,19 +195,14 @@ import { AuthService } from 'shared';
       display: flex;
       flex-direction: column;
       gap: 0.4rem;
-
-      label {
-        font-size: 0.875rem;
-        font-weight: 600;
-        color: #334155;
-      }
+      label { font-size: 0.84rem; font-weight: 600; color: #334155; }
     }
 
     .footer-note {
       text-align: center;
-      margin-top: 1rem;
+      margin: 1.35rem 0 0;
+      font-size: 0.78rem;
       color: #64748b;
-      font-size: 0.8rem;
     }
   `,
 })
@@ -164,9 +220,7 @@ export class LoginComponent {
   });
 
   onSubmit(): void {
-    if (this.form.invalid || this.submitting()) {
-      return;
-    }
+    if (this.form.invalid || this.submitting()) return;
 
     this.submitting.set(true);
     this.errorMessage.set(null);

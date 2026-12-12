@@ -3,12 +3,10 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { AdminApiService, InventoryRecord, Order, PosShift } from 'shared';
 
@@ -26,116 +24,145 @@ interface CartLine {
     CurrencyPipe,
     DatePipe,
     FormsModule,
-    CardModule,
     ButtonModule,
     InputTextModule,
     InputNumberModule,
     SelectModule,
     DialogModule,
     TagModule,
-    TableModule,
   ],
   template: `
-    <div class="pos-header">
-      <div>
-        <h2>In-Store POS</h2>
+    <!-- Shift Status Bar -->
+    <section class="shift-banner" [class.open]="!!shift()">
+      <div class="shift-left">
+        <div class="shift-title-row">
+          <h1>In-Store POS Terminal</h1>
+          @if (shift()) {
+            <span class="shift-badge open"><span class="dot"></span> SHIFT OPEN</span>
+          } @else {
+            <span class="shift-badge closed">SHIFT CLOSED</span>
+          }
+        </div>
         @if (shift(); as s) {
-          <div class="shift-meta">
-            <p-tag value="SHIFT OPEN" severity="success" />
-            <span>Opened: {{ s.opened_at | date: 'shortTime' }}</span>
-            <span>Opening: {{ s.opening_cash | currency: 'PHP':'symbol':'1.2-2' }}</span>
+          <div class="shift-metrics">
+            <span>Opened {{ s.opened_at | date: 'shortTime' }}</span>
+            <span>Opening <strong class="mono">{{ s.opening_cash | currency: 'PHP':'symbol':'1.2-2' }}</strong></span>
             @if (shiftSummary(); as sum) {
-              <span>Sales: <strong>{{ sum.total_sales | currency: 'PHP':'symbol':'1.2-2' }}</strong> ({{ sum.orders_count }})</span>
-              <span>Expected Cash: <strong>{{ sum.expected_cash | currency: 'PHP':'symbol':'1.2-2' }}</strong></span>
+              <span>Sales <strong class="mono">{{ sum.total_sales | currency: 'PHP':'symbol':'1.2-2' }}</strong> ({{ sum.orders_count }})</span>
+              <span>Expected Drawer <strong class="mono">{{ sum.expected_cash | currency: 'PHP':'symbol':'1.2-2' }}</strong></span>
             }
           </div>
         } @else {
-          <p-tag value="NO ACTIVE SHIFT" severity="warn" />
+          <p class="shift-sub">Open a cash-drawer shift to start ringing up counter sales.</p>
         }
       </div>
-      <div class="actions">
+
+      <div>
         @if (!shift()) {
           <p-button label="Open Shift" icon="pi pi-play" (onClick)="openShiftDialog = true" />
         } @else {
           <p-button label="Close Shift (EOD)" icon="pi pi-lock" severity="warn" (onClick)="prepareCloseShift()" />
         }
       </div>
-    </div>
+    </section>
 
     @if (shift()) {
       <div class="pos-layout">
-        <!-- Product picker -->
-        <p-card header="Products & Flavors">
-          <div class="search-bar">
-            <input pInputText [(ngModel)]="search" (input)="filterItems()" placeholder="Search product, flavor, or SKU..." fluid />
+        <!-- Product Picker -->
+        <section class="ops-panel picker-panel">
+          <div class="search-wrap">
+            <i class="pi pi-search"></i>
+            <input
+              pInputText
+              [(ngModel)]="search"
+              (input)="filterItems()"
+              placeholder="Search product, flavor, or SKU..."
+              fluid
+            />
           </div>
+
           <div class="product-grid">
             @for (row of filteredInventory(); track row.variant_id) {
               <button
                 type="button"
                 class="product-tile"
+                [class.low]="row.available > 0 && row.available <= (row.variant?.low_stock_threshold ?? 5)"
                 [disabled]="row.available <= 0"
                 (click)="addToCart(row)"
               >
+                <div class="tile-top">
+                  <span class="tile-sku mono">{{ row.variant?.sku }}</span>
+                  <span class="stock-pill mono" [class.empty]="row.available <= 0">
+                    {{ row.available }}
+                  </span>
+                </div>
                 <div class="tile-name">{{ row.variant?.product?.name }}</div>
                 <div class="tile-flavor">{{ row.variant?.flavor }}</div>
-                <div class="tile-bottom">
-                  <strong>{{ row.variant?.price | currency: 'PHP':'symbol':'1.2-2' }}</strong>
-                  <span class="stock-pill" [class.empty]="row.available <= 0">{{ row.available }} avail</span>
-                </div>
+                <div class="tile-price mono">{{ row.variant?.price | currency: 'PHP':'symbol':'1.2-2' }}</div>
               </button>
+            } @empty {
+              <p class="empty-msg">No matching products found.</p>
             }
           </div>
-        </p-card>
+        </section>
 
-        <!-- Cart & Checkout -->
-        <p-card header="Current Sale">
+        <!-- Sale Cart Rail -->
+        <aside class="ops-panel cart-panel">
+          <div class="cart-head">
+            <h2>Current Sale</h2>
+            @if (cart().length > 0) {
+              <button type="button" class="clear-link" (click)="clearCart()">Clear</button>
+            }
+          </div>
+
           @if (cart().length === 0) {
-            <p class="empty-cart">Tap products on the left to add them to this sale.</p>
+            <div class="empty-cart">
+              <i class="pi pi-shopping-cart"></i>
+              <p>Tap items on the left to add them to the counter ticket.</p>
+            </div>
           } @else {
             <div class="cart-lines">
               @for (line of cart(); track line.variant_id) {
                 <div class="cart-row">
                   <div class="cart-label">
                     <strong>{{ line.label }}</strong>
-                    <div class="muted">{{ line.price | currency: 'PHP':'symbol':'1.2-2' }} each</div>
+                    <div class="muted mono">{{ line.price | currency: 'PHP':'symbol':'1.2-2' }} ea</div>
                   </div>
-                  <div class="qty-controls">
-                    <p-button icon="pi pi-minus" [text]="true" size="small" (onClick)="changeQty(line.variant_id, -1)" />
-                    <span>{{ line.quantity }}</span>
-                    <p-button icon="pi pi-plus" [text]="true" size="small" (onClick)="changeQty(line.variant_id, 1)" />
+                  <div class="qty-stepper">
+                    <button type="button" (click)="changeQty(line.variant_id, -1)" aria-label="Decrease">
+                      <i class="pi pi-minus"></i>
+                    </button>
+                    <span class="mono">{{ line.quantity }}</span>
+                    <button type="button" (click)="changeQty(line.variant_id, 1)" aria-label="Increase">
+                      <i class="pi pi-plus"></i>
+                    </button>
                   </div>
-                  <strong>{{ line.price * line.quantity | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+                  <strong class="mono line-sub">{{ line.price * line.quantity | currency: 'PHP':'symbol':'1.2-2' }}</strong>
                 </div>
               }
             </div>
 
             <div class="section">
               <label>Manual Discount</label>
-              <div class="discount-row">
-                <p-select
-                  [options]="discountOptions"
-                  [(ngModel)]="discountType"
-                  optionLabel="label"
-                  optionValue="value"
-                />
+              <div class="grid-2">
+                <p-select [options]="discountOptions" [(ngModel)]="discountType" optionLabel="label" optionValue="value" fluid />
                 @if (discountType) {
-                  <p-inputnumber [(ngModel)]="discountValue" [min]="0" [placeholder]="discountType === 'percent' ? '%' : 'PHP'" />
+                  <p-inputnumber [(ngModel)]="discountValue" [min]="0" [placeholder]="discountType === 'percent' ? '%' : 'PHP'" fluid />
                 }
               </div>
             </div>
 
             <div class="totals-box">
-              <div class="t-row"><span>Subtotal</span><span>{{ subtotal() | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
+              <div class="t-row"><span>Subtotal</span><span class="mono">{{ subtotal() | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
               @if (discountAmount() > 0) {
-                <div class="t-row"><span>Discount</span><span>-{{ discountAmount() | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
+                <div class="t-row disc"><span>Discount</span><span class="mono">-{{ discountAmount() | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
               }
-              <div class="t-row grand"><span>Total</span><span>{{ grandTotal() | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
+              <div class="t-row grand"><span>Total Due</span><span class="mono">{{ grandTotal() | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
             </div>
 
             <div class="section">
-              <div class="pay-header">
-                <label>Payments (Split Allowed)</label>
+              <div class="pay-head">
+                <label>Tendered Payments (Split Allowed)</label>
                 <p-button label="+ Split" size="small" [text]="true" (onClick)="addPaymentRow()" />
               </div>
               @for (p of payments; track $index) {
@@ -147,31 +174,30 @@ interface CartLine {
                   }
                 </div>
               }
-              <div class="pay-summary">
-                <span>Paid: {{ totalPaid() | currency: 'PHP':'symbol':'1.2-2' }}</span>
-                @if (changeDue() > 0) {
-                  <strong>Change: {{ changeDue() | currency: 'PHP':'symbol':'1.2-2' }}</strong>
-                }
-              </div>
+              @if (changeDue() > 0) {
+                <div class="change-banner">
+                  <span>Change Due</span>
+                  <strong class="mono">{{ changeDue() | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+                </div>
+              }
             </div>
 
             <div class="section grid-2">
-              <input pInputText [(ngModel)]="customerName" placeholder="Customer name (optional)" />
-              <input pInputText [(ngModel)]="customerPhone" placeholder="Phone (optional)" />
+              <input pInputText [(ngModel)]="customerName" placeholder="Customer (optional)" fluid />
+              <input pInputText [(ngModel)]="customerPhone" placeholder="Phone (optional)" fluid />
             </div>
 
-            <div class="checkout-actions">
-              <p-button label="Clear" severity="secondary" [outlined]="true" (onClick)="clearCart()" />
-              <p-button
-                label="Complete Sale"
-                icon="pi pi-check"
-                [loading]="submitting()"
-                [disabled]="totalPaid() + 0.001 < grandTotal() || submitting()"
-                (onClick)="completeSale()"
-              />
-            </div>
+            <p-button
+              label="Complete Sale & Print Receipt"
+              icon="pi pi-check"
+              [loading]="submitting()"
+              [disabled]="totalPaid() + 0.001 < grandTotal() || submitting()"
+              (onClick)="completeSale()"
+              styleClass="complete-btn"
+              fluid
+            />
           }
-        </p-card>
+        </aside>
       </div>
     }
 
@@ -194,10 +220,13 @@ interface CartLine {
     </p-dialog>
 
     <!-- Close Shift Dialog -->
-    <p-dialog [(visible)]="closeShiftDialog" header="End-of-Day Shift Closing" [modal]="true" [style]="{ width: '420px' }">
+    <p-dialog [(visible)]="closeShiftDialog" header="End-of-Day Cash Count" [modal]="true" [style]="{ width: '420px' }">
       <div class="form-stack">
         @if (shiftSummary(); as sum) {
-          <div class="t-row"><span>Expected Cash in Drawer</span><strong>{{ sum.expected_cash | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
+          <div class="expected-box">
+            <span>Expected Cash in Drawer</span>
+            <strong class="mono">{{ sum.expected_cash | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+          </div>
         }
         <div class="field">
           <label>Actual Counted Cash (PHP)</label>
@@ -214,62 +243,152 @@ interface CartLine {
       </ng-template>
     </p-dialog>
 
-    <!-- On-Screen Receipt Dialog -->
-    <p-dialog [(visible)]="receiptDialog" header="Order Receipt" [modal]="true" [style]="{ width: '420px' }">
+    <!-- Thermal-Style Receipt Modal -->
+    <p-dialog [(visible)]="receiptDialog" header="Counter Receipt" [modal]="true" [style]="{ width: '400px' }">
       @if (lastReceipt(); as r) {
-        <div class="receipt">
+        <div class="receipt mono">
           <div class="receipt-head">
-            <strong>{{ r.order_number }}</strong>
+            <strong>VAPE HUB PH</strong>
+            <div>{{ r.order_number }}</div>
             <div class="muted">{{ r.created_at | date: 'medium' }}</div>
           </div>
+          <div class="r-dash"></div>
           @for (i of r.items || []; track i.id) {
             <div class="t-row">
               <span>{{ i.quantity }}× {{ i.product_name_snapshot }} ({{ i.flavor_snapshot }})</span>
               <span>{{ i.line_total | currency: 'PHP':'symbol':'1.2-2' }}</span>
             </div>
           }
-          <hr />
+          <div class="r-dash"></div>
           <div class="t-row"><span>Subtotal</span><span>{{ r.subtotal | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
           @if (+r.discount > 0) {
             <div class="t-row"><span>Discount</span><span>-{{ r.discount | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
           }
-          <div class="t-row grand"><span>Total Paid</span><span>{{ r.total | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
+          <div class="t-row grand"><span>TOTAL PAID</span><span>{{ r.total | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
         </div>
       }
       <ng-template #footer>
-        <p-button label="Done" icon="pi pi-check" (onClick)="receiptDialog = false" />
+        <p-button label="New Sale" icon="pi pi-check" (onClick)="receiptDialog = false" fluid />
       </ng-template>
     </p-dialog>
   `,
   styles: `
-    .pos-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h2 { margin: 0 0 0.35rem; } }
-    .shift-meta { display: flex; gap: 0.9rem; align-items: center; flex-wrap: wrap; font-size: 0.88rem; color: var(--text-secondary); }
-    .pos-layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.25rem; align-items: start; }
-    @media (max-width: 960px) { .pos-layout { grid-template-columns: 1fr; } }
-    .search-bar { margin-bottom: 0.85rem; }
-    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 0.65rem; max-height: 62vh; overflow-y: auto; }
-    .product-tile { border: 1px solid #e2e8f0; background: #fff; border-radius: 10px; padding: 0.75rem; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 0.3rem; transition: border-color 0.15s; &:hover:not(:disabled) { border-color: #10b981; background: #f0fdf4; } &:disabled { opacity: 0.45; cursor: not-allowed; } }
-    .tile-name { font-weight: 600; font-size: 0.9rem; color: #0f172a; }
-    .tile-flavor { font-size: 0.82rem; color: #475569; }
-    .tile-bottom { margin-top: auto; display: flex; justify-content: space-between; align-items: center; padding-top: 0.4rem; }
-    .stock-pill { font-size: 0.75rem; padding: 0.1rem 0.4rem; border-radius: 999px; background: #e2e8f0; color: #334155; &.empty { background: #fee2e2; color: #b91c1c; } }
-    .empty-cart { color: var(--text-secondary); text-align: center; padding: 2rem 0; }
-    .cart-lines { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1rem; }
-    .cart-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid #f1f5f9; }
-    .cart-label { flex: 1; font-size: 0.88rem; }
-    .qty-controls { display: flex; align-items: center; gap: 0.25rem; }
-    .section { margin-top: 0.85rem; display: flex; flex-direction: column; gap: 0.4rem; label { font-size: 0.82rem; font-weight: 600; } }
-    .discount-row, .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-    .totals-box { margin-top: 0.85rem; padding: 0.75rem; background: #f8fafc; border-radius: 8px; display: flex; flex-direction: column; gap: 0.35rem; }
-    .t-row { display: flex; justify-content: space-between; font-size: 0.9rem; &.grand { font-size: 1.05rem; font-weight: 700; padding-top: 0.35rem; border-top: 1px solid #e2e8f0; } }
-    .pay-header, .pay-summary { display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; }
-    .pay-row { display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 0.4rem; align-items: center; }
-    .checkout-actions { display: flex; justify-content: space-between; margin-top: 1rem; }
-    .muted { font-size: 0.78rem; color: var(--text-secondary); }
+    .shift-banner {
+      background: #0b1120;
+      color: #f8fafc;
+      border-radius: var(--radius-md);
+      padding: 1.15rem 1.35rem;
+      margin-bottom: 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+
+      h1 { margin: 0; font-size: 1.3rem; }
+    }
+
+    .shift-title-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .shift-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      &.open { background: rgba(16, 185, 129, 0.18); color: #34d399; .dot { width: 6px; height: 6px; border-radius: 999px; background: #10b981; } }
+      &.closed { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    }
+
+    .shift-metrics { display: flex; gap: 1.15rem; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.84rem; color: #cbd5e1; strong { color: #ffffff; } }
+    .shift-sub { margin: 0.3rem 0 0; font-size: 0.84rem; color: #94a3b8; }
+
+    .pos-layout { display: grid; grid-template-columns: 1.45fr 1fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 1020px) { .pos-layout { grid-template-columns: 1fr; } }
+
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 1rem;
+      i { position: absolute; left: 0.85rem; color: #64748b; z-index: 1; }
+      input { padding-left: 2.35rem !important; }
+    }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 0.7rem;
+      max-height: 66vh;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+
+    .product-tile {
+      border: 1px solid var(--surface-border);
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 0.8rem;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+
+      &:hover:not(:disabled) {
+        border-color: #3b82f6;
+        background: #eff6ff;
+        box-shadow: var(--shadow-sm);
+      }
+
+      &.low { border-left: 3px solid #d97706; }
+      &:disabled { opacity: 0.42; cursor: not-allowed; }
+    }
+
+    .tile-top { display: flex; justify-content: space-between; align-items: center; gap: 0.35rem; margin-bottom: 0.2rem; }
+    .tile-sku { font-size: 0.68rem; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .stock-pill { font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 999px; background: #ecfdf5; color: #065f46; &.empty { background: #fee2e2; color: #991b1b; } }
+    .tile-name { font-weight: 700; font-size: 0.9rem; color: #0f172a; line-height: 1.25; }
+    .tile-flavor { font-size: 0.8rem; color: #475569; }
+    .tile-price { margin-top: auto; padding-top: 0.45rem; font-size: 0.96rem; font-weight: 700; color: #1e40af; }
+
+    .cart-panel { position: sticky; top: 80px; display: flex; flex-direction: column; gap: 0.85rem; }
+    .cart-head { display: flex; justify-content: space-between; align-items: center; h2 { margin: 0; font-size: 1.05rem; } }
+    .clear-link { background: none; border: none; color: #dc2626; font-size: 0.8rem; font-weight: 600; }
+
+    .empty-cart { text-align: center; padding: 2.5rem 1rem; color: var(--text-secondary); i { font-size: 1.8rem; color: #94a3b8; margin-bottom: 0.5rem; } p { margin: 0; font-size: 0.86rem; } }
+    .cart-lines { display: flex; flex-direction: column; gap: 0.6rem; }
+    .cart-row { display: flex; align-items: center; gap: 0.5rem; padding-bottom: 0.6rem; border-bottom: 1px solid #f1f5f9; }
+    .cart-label { flex: 1; font-size: 0.86rem; }
+    .line-sub { min-width: 78px; text-align: right; font-size: 0.88rem; }
+
+    .qty-stepper {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--surface-border);
+      border-radius: 7px;
+      overflow: hidden;
+      button { width: 28px; height: 28px; border: none; background: #f8fafc; &:hover { background: #e2e8f0; } }
+      span { min-width: 24px; text-align: center; font-size: 0.82rem; font-weight: 700; }
+    }
+
+    .section { display: flex; flex-direction: column; gap: 0.4rem; label { font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; } }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .totals-box { background: #f8fafc; border: 1px solid var(--surface-border); border-radius: 10px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.35rem; }
+    .t-row { display: flex; justify-content: space-between; font-size: 0.88rem; &.disc { color: #d97706; } &.grand { font-size: 1.15rem; font-weight: 700; padding-top: 0.45rem; border-top: 1px solid #cbd5e1; color: #0f172a; } }
+    .pay-head { display: flex; justify-content: space-between; align-items: center; }
+    .pay-row { display: grid; grid-template-columns: 1fr 1.25fr auto; gap: 0.4rem; align-items: center; }
+    .change-banner { display: flex; justify-content: space-between; align-items: center; padding: 0.55rem 0.75rem; border-radius: 8px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 0.9rem; }
+    .expected-box { display: flex; justify-content: space-between; padding: 0.75rem; border-radius: 8px; background: #eff6ff; color: #1e3a8a; }
     .form-stack { display: flex; flex-direction: column; gap: 0.85rem; }
-    .field { display: flex; flex-direction: column; gap: 0.3rem; label { font-size: 0.85rem; font-weight: 600; } }
-    .receipt { display: flex; flex-direction: column; gap: 0.45rem; }
-    .receipt-head { text-align: center; margin-bottom: 0.5rem; }
+    .field { display: flex; flex-direction: column; gap: 0.3rem; label { font-size: 0.84rem; font-weight: 600; } }
+    .muted { font-size: 0.76rem; color: var(--text-secondary); }
+    .empty-msg { color: var(--text-secondary); grid-column: 1 / -1; text-align: center; padding: 2rem; }
+    .receipt { background: #fafaf9; border: 1px dashed #94a3b8; border-radius: 8px; padding: 1rem; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.82rem; }
+    .receipt-head { text-align: center; }
+    .r-dash { border-top: 1px dashed #cbd5e1; margin: 0.35rem 0; }
   `,
 })
 export class PosComponent implements OnInit {
@@ -322,7 +441,9 @@ export class PosComponent implements OnInit {
     return Math.round(sub * (Math.min(100, Number(this.discountValue)) / 100) * 100) / 100;
   });
 
-  readonly grandTotal = computed(() => Math.max(0, Math.round((this.subtotal() - this.discountAmount()) * 100) / 100));
+  readonly grandTotal = computed(() =>
+    Math.max(0, Math.round((this.subtotal() - this.discountAmount()) * 100) / 100),
+  );
 
   totalPaid(): number {
     return this.payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
@@ -455,11 +576,7 @@ export class PosComponent implements OnInit {
     this.api.closeShift(s.id, this.countedCash, this.shiftNotes || undefined).subscribe({
       next: (res) => {
         this.closeShiftDialog = false;
-        this.toast.add({
-          severity: 'info',
-          summary: 'Shift Closed',
-          detail: `Variance: PHP ${res.data.variance}`,
-        });
+        this.toast.add({ severity: 'info', summary: 'Shift Closed', detail: `Variance: PHP ${res.data.variance}` });
         this.loadState();
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed.' }),

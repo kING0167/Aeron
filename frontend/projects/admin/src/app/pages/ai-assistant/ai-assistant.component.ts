@@ -3,34 +3,34 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { TagModule } from 'primeng/tag';
 import { AdminApiService, AiAction, AiConversation } from 'shared';
 
 @Component({
   selector: 'app-ai-assistant',
-  imports: [DatePipe, JsonPipe, FormsModule, CardModule, ButtonModule, InputTextModule, TagModule],
+  imports: [DatePipe, JsonPipe, FormsModule, ButtonModule, InputTextModule, TagModule],
   template: `
-    <div class="page-header">
+    <div class="page-head">
       <div>
-        <h2>Private AI Business Assistant</h2>
-        <p>Local Ollama + Qwen tool-calling assistant. Sensitive actions always wait for your approval.</p>
+        <h1>Private AI Business Assistant</h1>
+        <p>Local Ollama tool-calling assistant. Sensitive actions always queue here for your explicit approval.</p>
       </div>
-      <div class="status-pill">
+      <div class="head-right">
         @if (status(); as st) {
-          <p-tag
-            [value]="st.ollama.online ? 'OLLAMA ONLINE · ' + st.configured_model : 'OLLAMA OFFLINE'"
-            [severity]="st.ollama.online ? 'success' : 'warn'"
-          />
+          <span class="ollama-pill" [class.online]="st.ollama.online">
+            <span class="dot"></span>
+            {{ st.ollama.online ? 'OLLAMA ONLINE · ' + st.configured_model : 'OLLAMA OFFLINE' }}
+          </span>
         }
         <p-button label="New Chat" icon="pi pi-plus" size="small" (onClick)="newConversation()" />
       </div>
     </div>
 
     <div class="ai-layout">
-      <!-- Conversations -->
-      <p-card header="Conversations">
+      <!-- Conversations Rail -->
+      <aside class="ops-panel conv-rail">
+        <div class="rail-title">Conversations</div>
         <div class="conv-list">
           @for (c of conversations(); track c.id) {
             <button
@@ -43,88 +43,165 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
               <span class="muted">{{ c.updated_at | date: 'short' }}</span>
             </button>
           } @empty {
-            <p class="muted">Click "New Chat" to start talking with your AI assistant.</p>
+            <p class="muted">Start a new chat to query stock, sales, or prepare business actions.</p>
           }
         </div>
-      </p-card>
+      </aside>
 
-      <!-- Chat Feed -->
-      <p-card [header]="activeConversation()?.title || 'Chat'">
-        <div class="quick-prompts">
-          @for (q of quickPrompts; track q) {
-            <p-button [label]="q" size="small" severity="secondary" [outlined]="true" (onClick)="useQuickPrompt(q)" />
-          }
+      <!-- Main Chat Canvas -->
+      <section class="ops-panel chat-panel">
+        <div class="chat-top">
+          <strong>{{ activeConversation()?.title || 'Business Assistant' }}</strong>
+          <div class="quick-prompts">
+            @for (q of quickPrompts; track q) {
+              <button type="button" class="prompt-chip" (click)="useQuickPrompt(q)">{{ q }}</button>
+            }
+          </div>
         </div>
 
         <div class="chat-feed">
           @for (m of activeConversation()?.messages || []; track m.id) {
             @if (m.role === 'user' || m.role === 'assistant') {
               <div class="bubble" [class.user]="m.role === 'user'" [class.assistant]="m.role === 'assistant'">
-                <div class="bubble-role">{{ m.role === 'user' ? 'You' : 'AI Assistant' }}</div>
-                <div class="bubble-text">{{ m.content || (m.tool_calls ? 'Calling business tools...' : '') }}</div>
+                <div class="bubble-role">{{ m.role === 'user' ? 'Owner' : 'AI Assistant' }}</div>
+                <div class="bubble-text">{{ m.content || (m.tool_calls ? 'Querying live Laravel endpoints...' : '') }}</div>
               </div>
             } @else if (m.role === 'tool') {
               <div class="tool-badge">
-                <i class="pi pi-wrench"></i> Tool executed: <code>{{ m.tool_name }}</code>
+                <i class="pi pi-wrench"></i>
+                <span>Tool executed:</span>
+                <code>{{ m.tool_name }}</code>
               </div>
             }
           } @empty {
-            <p class="muted" style="text-align: center; padding: 2rem 0">
-              Ask about live stock levels, low-stock alerts, daily/monthly sales & gross profit, or ask the AI to prepare a stock adjustment, price update, purchase, or SMS draft.
-            </p>
+            <div class="empty-chat">
+              <div class="ai-emblem"><i class="pi pi-sparkles"></i></div>
+              <h3>Ready to Help Run Your Shop</h3>
+              <p>
+                Ask for live flavor stock counts, low-stock alerts, daily/monthly sales &amp; gross profit,
+                or ask me to draft a stock adjustment, purchase order, price change, or opted-in SMS notice.
+              </p>
+            </div>
           }
         </div>
 
         <form (ngSubmit)="send()" class="chat-input">
-          <input pInputText [(ngModel)]="draft" name="draft" placeholder="Ask your business assistant..." fluid [disabled]="sending()" />
+          <input
+            pInputText
+            [(ngModel)]="draft"
+            name="draft"
+            placeholder="Ask about stock, sales, profit, or propose an action..."
+            fluid
+            [disabled]="sending()"
+          />
           <p-button type="submit" label="Send" icon="pi pi-send" [loading]="sending()" [disabled]="!draft.trim() || sending()" />
         </form>
-      </p-card>
+      </section>
 
-      <!-- Pending Approval Queue -->
-      <p-card header="Pending Approvals">
+      <!-- Pending Approvals Rail -->
+      <aside class="ops-panel approval-rail">
+        <div class="rail-head">
+          <span class="rail-title">Pending Approvals</span>
+          <span class="count-pill mono">{{ pendingActions().length }}</span>
+        </div>
+
         <div class="actions-stack">
           @for (a of pendingActions(); track a.id) {
             <div class="action-card">
               <div class="action-top">
                 <p-tag [value]="a.tool_name" severity="warn" />
-                <span class="muted">#{{ a.id }}</span>
+                <span class="muted mono">#{{ a.id }}</span>
               </div>
               <div class="action-summary"><strong>{{ a.summary }}</strong></div>
-              <pre class="payload-box">{{ a.payload | json }}</pre>
+              <pre class="payload-box mono">{{ a.payload | json }}</pre>
               <div class="action-btns">
-                <p-button label="Approve & Run" icon="pi pi-check" size="small" severity="success" (onClick)="approve(a.id)" />
+                <p-button label="Approve" icon="pi pi-check" size="small" severity="success" (onClick)="approve(a.id)" />
                 <p-button label="Reject" icon="pi pi-times" size="small" severity="danger" [outlined]="true" (onClick)="reject(a.id)" />
               </div>
             </div>
           } @empty {
-            <p class="muted">No pending actions awaiting approval.</p>
+            <div class="empty-approvals">
+              <i class="pi pi-shield"></i>
+              <p>No pending write actions. Proposals appear here for your approval before anything changes.</p>
+            </div>
           }
         </div>
-      </p-card>
+      </aside>
     </div>
   `,
   styles: `
-    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h2 { margin: 0; } p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9rem; } }
-    .status-pill { display: flex; gap: 0.6rem; align-items: center; }
-    .ai-layout { display: grid; grid-template-columns: 230px 1fr 310px; gap: 1rem; align-items: start; }
-    @media (max-width: 1100px) { .ai-layout { grid-template-columns: 1fr; } }
+    .page-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.45rem; } p { margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-secondary); } }
+    .head-right { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+    .ollama-pill {
+      display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.75rem; border-radius: 999px;
+      font-size: 0.74rem; font-weight: 700; font-family: var(--font-mono);
+      background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+      .dot { width: 7px; height: 7px; border-radius: 999px; background: #d97706; }
+      &.online { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; .dot { background: #10b981; } }
+    }
+
+    .ai-layout { display: grid; grid-template-columns: 235px 1fr 315px; gap: 1rem; align-items: start; }
+    @media (max-width: 1120px) { .ai-layout { grid-template-columns: 1fr; } }
+
+    .rail-title { font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); margin-bottom: 0.75rem; }
+    .rail-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; .rail-title { margin-bottom: 0; } }
+    .count-pill { padding: 0.12rem 0.5rem; border-radius: 999px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 0.76rem; font-weight: 700; }
+
     .conv-list { display: flex; flex-direction: column; gap: 0.4rem; }
-    .conv-item { text-align: left; padding: 0.6rem; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; cursor: pointer; display: flex; flex-direction: column; gap: 0.2rem; &.active { border-color: #10b981; background: #ecfdf5; } }
-    .quick-prompts { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.85rem; }
-    .chat-feed { min-height: 360px; max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.65rem; padding: 0.5rem 0; margin-bottom: 0.85rem; }
-    .bubble { padding: 0.7rem 0.9rem; border-radius: 10px; max-width: 88%; &.user { align-self: flex-end; background: #0f172a; color: #f8fafc; } &.assistant { align-self: flex-start; background: #f1f5f9; color: #0f172a; } }
-    .bubble-role { font-size: 0.72rem; opacity: 0.7; margin-bottom: 0.2rem; font-weight: 600; }
-    .bubble-text { white-space: pre-wrap; font-size: 0.9rem; line-height: 1.45; }
-    .tool-badge { font-size: 0.78rem; color: #475569; align-self: flex-start; padding: 0.2rem 0.5rem; background: #e2e8f0; border-radius: 6px; }
-    .chat-input { display: flex; gap: 0.5rem; }
+    .conv-item {
+      text-align: left; padding: 0.65rem 0.75rem; border: 1px solid var(--surface-border); border-radius: 9px;
+      background: #ffffff; display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.85rem;
+      transition: border-color 150ms ease, background 150ms ease;
+      &:hover { border-color: #93c5fd; }
+      &.active { border-color: #1e40af; background: #eff6ff; color: #1e3a8a; }
+    }
+
+    .chat-panel { display: flex; flex-direction: column; gap: 0.85rem; }
+    .chat-top { padding-bottom: 0.75rem; border-bottom: 1px solid var(--surface-border); display: flex; flex-direction: column; gap: 0.6rem; }
+    .quick-prompts { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .prompt-chip {
+      padding: 0.32rem 0.7rem; border-radius: 999px; border: 1px solid var(--surface-border);
+      background: #f8fafc; color: #334155; font-size: 0.78rem; font-weight: 500;
+      transition: border-color 150ms ease, background 150ms ease;
+      &:hover { border-color: #3b82f6; background: #eff6ff; color: #1e40af; }
+    }
+
+    .chat-feed { min-height: 390px; max-height: 58vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.65rem; padding: 0.25rem 0; }
+    .bubble {
+      padding: 0.75rem 1rem; border-radius: 12px; max-width: 86%;
+      &.user { align-self: flex-end; background: #1e40af; color: #ffffff; }
+      &.assistant { align-self: flex-start; background: #f8fafc; border: 1px solid var(--surface-border); color: var(--text-primary); }
+    }
+    .bubble-role { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.7; margin-bottom: 0.25rem; font-weight: 700; }
+    .bubble-text { white-space: pre-wrap; font-size: 0.88rem; line-height: 1.5; }
+
+    .tool-badge {
+      display: inline-flex; align-items: center; gap: 0.4rem; align-self: flex-start;
+      font-size: 0.76rem; color: #1e3a8a; padding: 0.25rem 0.6rem; background: #eff6ff;
+      border: 1px solid #bfdbfe; border-radius: 7px;
+    }
+
+    .empty-chat {
+      margin: auto; text-align: center; max-width: 420px; padding: 2rem 1rem;
+      h3 { margin: 0.6rem 0 0.35rem; font-size: 1.08rem; }
+      p { margin: 0; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.55; }
+    }
+
+    .ai-emblem {
+      width: 46px; height: 46px; margin: 0 auto; border-radius: 12px;
+      background: #eff6ff; color: #1e40af; display: inline-flex; align-items: center; justify-content: center; font-size: 1.25rem;
+    }
+
+    .chat-input { display: flex; gap: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--surface-border); }
+
     .actions-stack { display: flex; flex-direction: column; gap: 0.75rem; }
-    .action-card { border: 1px solid #fde68a; background: #fffbeb; border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+    .action-card { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 10px; padding: 0.8rem; display: flex; flex-direction: column; gap: 0.5rem; }
     .action-top { display: flex; justify-content: space-between; align-items: center; }
-    .action-summary { font-size: 0.9rem; }
-    .payload-box { margin: 0; font-size: 0.75rem; background: #fff; padding: 0.5rem; border-radius: 6px; border: 1px solid #e2e8f0; overflow-x: auto; }
-    .action-btns { display: flex; gap: 0.5rem; }
-    .muted { font-size: 0.8rem; color: var(--text-secondary); }
+    .action-summary { font-size: 0.86rem; color: #0f172a; }
+    .payload-box { margin: 0; font-size: 0.72rem; background: #ffffff; padding: 0.5rem; border-radius: 6px; border: 1px solid #e2e8f0; overflow-x: auto; }
+    .action-btns { display: flex; gap: 0.45rem; }
+    .empty-approvals { text-align: center; padding: 1.5rem 0.5rem; color: var(--text-secondary); font-size: 0.82rem; i { font-size: 1.4rem; color: #94a3b8; margin-bottom: 0.4rem; } p { margin: 0; } }
+    .muted { font-size: 0.78rem; color: var(--text-secondary); }
   `,
 })
 export class AiAssistantComponent implements OnInit {
@@ -199,7 +276,7 @@ export class AiAssistantComponent implements OnInit {
           this.toast.add({
             severity: 'error',
             summary: 'AI Error',
-            detail: err.error?.message || 'Ensure Ollama is running (ollama serve) with your configured Qwen model pulled.',
+            detail: err.error?.message || 'Ensure Ollama is running with your configured model.',
           });
         },
       });

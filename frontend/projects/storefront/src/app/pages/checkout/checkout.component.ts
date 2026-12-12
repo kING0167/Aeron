@@ -5,7 +5,6 @@ import { Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
@@ -20,7 +19,6 @@ import { CartService } from '../../services/cart.service';
     CurrencyPipe,
     FormsModule,
     RouterLink,
-    CardModule,
     ButtonModule,
     InputTextModule,
     TextareaModule,
@@ -29,147 +27,509 @@ import { CartService } from '../../services/cart.service';
     MessageModule,
   ],
   template: `
-    <h2>Guest Checkout</h2>
+    <div class="checkout-head">
+      <a routerLink="/" class="back-link"><i class="pi pi-arrow-left"></i> Continue Shopping</a>
+      <h1>Guest Checkout</h1>
+    </div>
 
     @if (cart.items().length === 0) {
-      <p-card>
-        <p>Your cart is empty.</p>
-        <a routerLink="/"><p-button label="Browse Products" icon="pi pi-arrow-left" /></a>
-      </p-card>
+      <div class="empty-card">
+        <i class="pi pi-shopping-bag empty-icon"></i>
+        <h2>Your bag is empty</h2>
+        <p>Add in-stock items from the catalog to proceed with delivery checkout.</p>
+        <a routerLink="/"><p-button label="Browse Catalog" icon="pi pi-arrow-left" /></a>
+      </div>
     } @else {
       <div class="checkout-grid">
-        <!-- Form -->
-        <p-card header="Delivery & Verification Details">
-          <div class="form-stack">
-            @if (errorMsg()) {
-              <p-message severity="error" [text]="errorMsg()!" />
-            }
+        <div class="steps-col">
+          @if (errorMsg()) {
+            <p-message severity="error" [text]="errorMsg()!" />
+          }
+
+          <!-- Step 1 -->
+          <section class="step-card">
+            <div class="step-title">
+              <span class="step-num">01</span>
+              <div>
+                <h2>Customer &amp; 18+ Verification</h2>
+                <p>No account required — we will call to confirm your order before dispatch.</p>
+              </div>
+            </div>
 
             <div class="grid-2">
               <div class="field">
-                <label>Full Name *</label>
-                <input pInputText [(ngModel)]="form.customer_name" placeholder="Juan Dela Cruz" fluid />
+                <label for="cname">Full Name *</label>
+                <input pInputText id="cname" [(ngModel)]="form.customer_name" placeholder="Juan Dela Cruz" fluid />
               </div>
               <div class="field">
-                <label>Mobile Number *</label>
-                <input pInputText [(ngModel)]="form.customer_phone" placeholder="0917XXXXXXX" fluid />
+                <label for="cphone">Mobile Number *</label>
+                <input pInputText id="cphone" [(ngModel)]="form.customer_phone" placeholder="0917XXXXXXX" fluid />
               </div>
             </div>
 
             <div class="field">
-              <label>Date of Birth (18+ Required under RA 11900) *</label>
-              <input type="date" [(ngModel)]="form.birthdate_declared" class="date-input" />
+              <label for="cdob">Date of Birth (18+ Required under RA 11900) *</label>
+              <input id="cdob" type="date" [(ngModel)]="form.birthdate_declared" class="date-input" />
             </div>
+          </section>
 
-            <div class="field">
-              <label>Complete Delivery Address & Landmarks *</label>
-              <textarea pTextarea [(ngModel)]="form.delivery_address" rows="2" placeholder="House/Unit, Street, Barangay, City" fluid></textarea>
-            </div>
-
-            <div class="field">
-              <div class="map-head">
-                <label>Pin Your Delivery Location (Click map or use GPS)</label>
-                <p-button label="Use My Current Location" icon="pi pi-compass" size="small" [outlined]="true" (onClick)="useMyLocation()" />
+          <!-- Step 2 -->
+          <section class="step-card">
+            <div class="step-title">
+              <span class="step-num">02</span>
+              <div>
+                <h2>Delivery Address &amp; Map Pin</h2>
+                <p>Click the map or use your current GPS location for accurate rider drop-off.</p>
               </div>
-              <div #mapEl class="map-box"></div>
-              @if (form.latitude && form.longitude) {
-                <small class="muted">Pinned: {{ form.latitude.toFixed(5) }}, {{ form.longitude.toFixed(5) }}</small>
-              }
             </div>
 
             <div class="field">
-              <label>Payment Method *</label>
-              <p-select [options]="paymentOptions" [(ngModel)]="form.payment_method" optionLabel="label" optionValue="value" fluid />
+              <label for="caddr">Complete Address &amp; Landmarks *</label>
+              <textarea
+                pTextarea
+                id="caddr"
+                [(ngModel)]="form.delivery_address"
+                rows="2"
+                placeholder="House/Unit, Street, Barangay, City, Landmark"
+                fluid
+              ></textarea>
+            </div>
+
+            <div class="map-toolbar">
+              <span class="pin-status">
+                @if (form.latitude && form.longitude) {
+                  <i class="pi pi-check-circle ok"></i>
+                  <span class="tabular-nums">Pinned: {{ form.latitude.toFixed(5) }}, {{ form.longitude.toFixed(5) }}</span>
+                } @else {
+                  <i class="pi pi-map-marker"></i>
+                  <span>Tap on the map to drop your pin</span>
+                }
+              </span>
+              <p-button
+                label="Use My Current Location"
+                icon="pi pi-compass"
+                size="small"
+                [outlined]="true"
+                (onClick)="useMyLocation()"
+              />
+            </div>
+
+            <div #mapEl class="map-box"></div>
+          </section>
+
+          <!-- Step 3 -->
+          <section class="step-card">
+            <div class="step-title">
+              <span class="step-num">03</span>
+              <div>
+                <h2>Payment Method</h2>
+                <p>Pay cash on delivery or upload a GCash, Maya, or bank transfer screenshot.</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="pmethod">Select Payment Method *</label>
+              <p-select
+                inputId="pmethod"
+                [options]="paymentOptions"
+                [(ngModel)]="form.payment_method"
+                optionLabel="label"
+                optionValue="value"
+                fluid
+              />
             </div>
 
             @if (form.payment_method !== 'cod') {
-              <div class="pay-info">
-                <strong>Send Payment To:</strong>
+              <div class="transfer-box">
+                <div class="transfer-label">Transfer Account Details</div>
                 @if (cart.settings(); as st) {
-                  <div>{{ form.payment_method === 'gcash' ? st.gcash_account : form.payment_method === 'maya' ? st.maya_account : st.bank_account }}</div>
+                  <div class="transfer-account">
+                    {{
+                      form.payment_method === 'gcash'
+                        ? st.gcash_account
+                        : form.payment_method === 'maya'
+                          ? st.maya_account
+                          : st.bank_account
+                    }}
+                  </div>
                 }
-                <div class="field" style="margin-top: 0.6rem">
-                  <label>Reference Number (optional)</label>
-                  <input pInputText [(ngModel)]="form.payment_reference" fluid />
-                </div>
-                <div class="field" style="margin-top: 0.6rem">
-                  <label>Upload Payment Screenshot Proof *</label>
-                  <input type="file" accept="image/*" (change)="onProofSelected($event)" />
+                <div class="grid-2" style="margin-top: 0.75rem">
+                  <div class="field">
+                    <label for="pref">Reference Number (optional)</label>
+                    <input pInputText id="pref" [(ngModel)]="form.payment_reference" placeholder="e.g., 1029384756" fluid />
+                  </div>
+                  <div class="field">
+                    <label for="pproof">Payment Screenshot Proof *</label>
+                    <input id="pproof" type="file" accept="image/*" (change)="onProofSelected($event)" class="file-input" />
+                  </div>
                 </div>
               </div>
             }
 
             <div class="field">
-              <label>Order Notes (optional)</label>
-              <input pInputText [(ngModel)]="form.notes" placeholder="Gate color, call upon arrival..." fluid />
+              <label for="cnotes">Delivery Notes (optional)</label>
+              <input pInputText id="cnotes" [(ngModel)]="form.notes" placeholder="Gate color, call upon arrival..." fluid />
             </div>
 
-            <div class="check-row">
+            <div class="consent-row">
               <p-checkbox [(ngModel)]="form.sms_opt_in" [binary]="true" inputId="smsOpt" />
-              <label for="smsOpt">I consent to receive factual SMS alerts when new stocks arrive (optional, can opt out anytime).</label>
+              <label for="smsOpt">
+                I consent to receive factual SMS alerts when new stocks arrive (optional, can opt out anytime).
+              </label>
             </div>
-          </div>
-        </p-card>
+          </section>
+        </div>
 
-        <!-- Summary -->
-        <p-card header="Order Summary">
-          <div class="summary-stack">
+        <!-- Sticky Summary Sidebar -->
+        <aside class="summary-card">
+          <h2>Order Summary</h2>
+
+          @if (cart.settings(); as st) {
+            @if (st.free_delivery_threshold > 0 && cart.subtotal() < st.free_delivery_threshold) {
+              <div class="free-ship-note">
+                <i class="pi pi-truck"></i>
+                <span>
+                  Add
+                  <strong class="tabular-nums">{{
+                    st.free_delivery_threshold - cart.subtotal() | currency: 'PHP':'symbol':'1.2-2'
+                  }}</strong>
+                  more for free delivery.
+                </span>
+              </div>
+            } @else if (st.free_delivery_threshold > 0) {
+              <div class="free-ship-note unlocked">
+                <i class="pi pi-check-circle"></i>
+                <span>Free city delivery unlocked!</span>
+              </div>
+            }
+          }
+
+          <div class="bag-items">
             @for (item of cart.items(); track item.variant_id) {
-              <div class="sum-row">
-                <div>
+              <div class="bag-row">
+                <div class="bag-item-meta">
                   <strong>{{ item.product_name }}</strong>
                   <div class="muted">{{ item.flavor }} · {{ item.price | currency: 'PHP':'symbol':'1.2-2' }}</div>
                 </div>
-                <div class="qty-btns">
-                  <p-button icon="pi pi-minus" [text]="true" size="small" (onClick)="cart.updateQty(item.variant_id, -1)" />
-                  <span>{{ item.quantity }}</span>
-                  <p-button icon="pi pi-plus" [text]="true" size="small" (onClick)="cart.updateQty(item.variant_id, 1)" />
+                <div class="qty-stepper">
+                  <button type="button" (click)="cart.updateQty(item.variant_id, -1)" aria-label="Decrease quantity">
+                    <i class="pi pi-minus"></i>
+                  </button>
+                  <span class="tabular-nums">{{ item.quantity }}</span>
+                  <button type="button" (click)="cart.updateQty(item.variant_id, 1)" aria-label="Increase quantity">
+                    <i class="pi pi-plus"></i>
+                  </button>
                 </div>
               </div>
             }
+          </div>
 
-            <hr />
-            <div class="t-row"><span>Subtotal</span><span>{{ cart.subtotal() | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
+          <div class="totals-section">
+            <div class="t-row">
+              <span>Subtotal</span>
+              <span class="tabular-nums">{{ cart.subtotal() | currency: 'PHP':'symbol':'1.2-2' }}</span>
+            </div>
             <div class="t-row">
               <span>Delivery Fee</span>
-              <span>{{ cart.deliveryFee() === 0 ? 'FREE' : (cart.deliveryFee() | currency: 'PHP':'symbol':'1.2-2') }}</span>
+              <span class="tabular-nums">
+                {{ cart.deliveryFee() === 0 ? 'FREE' : (cart.deliveryFee() | currency: 'PHP':'symbol':'1.2-2') }}
+              </span>
             </div>
-            <div class="t-row grand"><span>Total</span><span>{{ cart.total() | currency: 'PHP':'symbol':'1.2-2' }}</span></div>
-
-            @if (!cart.meetsMinOrder() && cart.settings()) {
-              <p-message severity="warn" [text]="'Minimum order is PHP ' + cart.settings()!.min_order_amount" />
-            }
-
-            <p-button
-              label="Place Order"
-              icon="pi pi-check"
-              [loading]="submitting()"
-              [disabled]="!cart.meetsMinOrder() || submitting()"
-              (onClick)="placeOrder()"
-              fluid
-            />
-            <small class="muted">Store owner will call/message you to confirm before dispatch. Valid 18+ ID required on delivery.</small>
+            <div class="t-row grand">
+              <span>Total</span>
+              <span class="tabular-nums">{{ cart.total() | currency: 'PHP':'symbol':'1.2-2' }}</span>
+            </div>
           </div>
-        </p-card>
+
+          @if (!cart.meetsMinOrder() && cart.settings()) {
+            <p-message severity="warn" [text]="'Minimum order is PHP ' + cart.settings()!.min_order_amount" />
+          }
+
+          <p-button
+            label="Place Order"
+            icon="pi pi-check"
+            [loading]="submitting()"
+            [disabled]="!cart.meetsMinOrder() || submitting()"
+            (onClick)="placeOrder()"
+            fluid
+          />
+
+          <p class="id-reminder">
+            <i class="pi pi-shield"></i>
+            Valid 18+ ID checked at delivery. You can cancel anytime before confirmation.
+          </p>
+        </aside>
       </div>
     }
   `,
   styles: `
-    h2 { margin-top: 0; }
-    .checkout-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.25rem; align-items: start; }
-    @media (max-width: 900px) { .checkout-grid { grid-template-columns: 1fr; } }
-    .form-stack, .summary-stack { display: flex; flex-direction: column; gap: 0.9rem; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-    .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.85rem; font-weight: 600; } }
-    .date-input { padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit; }
-    .map-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    .map-box { height: 240px; border-radius: 8px; border: 1px solid #cbd5e1; z-index: 1; }
-    .pay-info { padding: 0.75rem; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; font-size: 0.9rem; }
-    .check-row { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.85rem; }
-    .sum-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-    .qty-btns { display: flex; align-items: center; gap: 0.25rem; }
-    .t-row { display: flex; justify-content: space-between; font-size: 0.92rem; &.grand { font-size: 1.1rem; font-weight: 700; } }
-    .muted { font-size: 0.8rem; color: #64748b; }
+    .checkout-head {
+      margin-bottom: 1.5rem;
+      h1 { margin: 0.35rem 0 0; font-size: 2.2rem; }
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--color-muted-foreground);
+      text-decoration: none;
+      &:hover { color: var(--color-primary); }
+    }
+
+    .empty-card {
+      background: #ffffff;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 3rem 1.5rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+      h2 { margin: 0; font-size: 1.8rem; }
+      p { margin: 0; color: var(--color-muted-foreground); }
+    }
+
+    .empty-icon { font-size: 2rem; color: #a16207; }
+
+    .checkout-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .checkout-grid { grid-template-columns: 1fr; }
+    }
+
+    .steps-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .step-card,
+    .summary-card {
+      background: #ffffff;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 1.4rem;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .summary-card {
+      position: sticky;
+      top: 84px;
+      h2 { margin: 0; font-size: 1.65rem; }
+    }
+
+    .step-title {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.85rem;
+      h2 { margin: 0; font-size: 1.45rem; line-height: 1.15; }
+      p { margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--color-muted-foreground); }
+    }
+
+    .step-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: #1c1917;
+      color: #eab308;
+      font-weight: 700;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+    }
+
+    @media (max-width: 560px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      label { font-size: 0.82rem; font-weight: 600; color: #292524; }
+    }
+
+    .date-input,
+    .file-input {
+      padding: 0.6rem 0.8rem;
+      border: 1px solid #d6d3d1;
+      border-radius: 8px;
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      background: #ffffff;
+    }
+
+    .map-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .pin-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.82rem;
+      color: var(--color-muted-foreground);
+      .ok { color: #059669; }
+    }
+
+    .map-box {
+      height: 250px;
+      border-radius: 10px;
+      border: 1px solid var(--color-border-strong);
+      z-index: 1;
+    }
+
+    .transfer-box {
+      padding: 1rem;
+      border-radius: 10px;
+      background: #fefce8;
+      border: 1px solid #fde047;
+    }
+
+    .transfer-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+      color: #854d0e;
+    }
+
+    .transfer-account {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #1c1917;
+      margin-top: 0.2rem;
+    }
+
+    .consent-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.55rem;
+      font-size: 0.82rem;
+      color: var(--color-muted-foreground);
+    }
+
+    .free-ship-note {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: 9px;
+      background: #fafaf9;
+      border: 1px solid var(--color-border);
+      font-size: 0.82rem;
+      color: #44403c;
+      &.unlocked {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #065f46;
+      }
+    }
+
+    .bag-items {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .bag-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--color-border);
+      &:last-child { border-bottom: none; padding-bottom: 0; }
+    }
+
+    .bag-item-meta {
+      font-size: 0.88rem;
+      .muted { font-size: 0.78rem; color: var(--color-muted-foreground); }
+    }
+
+    .qty-stepper {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--color-border-strong);
+      border-radius: 8px;
+      overflow: hidden;
+
+      button {
+        width: 32px;
+        height: 32px;
+        border: none;
+        background: var(--color-surface-subtle);
+        color: #1c1917;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        &:hover { background: #e7e5e4; }
+      }
+
+      span {
+        min-width: 28px;
+        text-align: center;
+        font-size: 0.85rem;
+        font-weight: 600;
+      }
+    }
+
+    .totals-section {
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--color-border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .t-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      color: #44403c;
+      &.grand {
+        margin-top: 0.35rem;
+        padding-top: 0.55rem;
+        border-top: 1px solid var(--color-border);
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #0c0a09;
+      }
+    }
+
+    .id-reminder {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--color-muted-foreground);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      i { color: #a16207; }
+    }
   `,
 })
 export class CheckoutComponent implements AfterViewInit, OnDestroy {
@@ -199,9 +559,9 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
 
   readonly paymentOptions = [
     { label: 'Cash on Delivery (COD)', value: 'cod' },
-    { label: 'GCash (Upload Proof)', value: 'gcash' },
-    { label: 'Maya (Upload Proof)', value: 'maya' },
-    { label: 'Bank Transfer (Upload Proof)', value: 'bank_transfer' },
+    { label: 'GCash (Upload Proof Screenshot)', value: 'gcash' },
+    { label: 'Maya (Upload Proof Screenshot)', value: 'maya' },
+    { label: 'Bank Transfer (Upload Proof Screenshot)', value: 'bank_transfer' },
   ];
 
   private map?: L.Map;
@@ -230,7 +590,12 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
         this.setPin(pos.coords.latitude, pos.coords.longitude);
         this.map?.setView([pos.coords.latitude, pos.coords.longitude], 15);
       },
-      () => this.toast.add({ severity: 'warn', summary: 'Location Denied', detail: 'Click directly on the map to pin your address.' }),
+      () =>
+        this.toast.add({
+          severity: 'warn',
+          summary: 'Location Permission',
+          detail: 'Click directly on the map to place your delivery pin.',
+        }),
     );
   }
 
@@ -239,7 +604,12 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     this.form.longitude = lng;
     if (this.map) {
       if (this.marker) this.marker.remove();
-      this.marker = L.circleMarker([lat, lng], { radius: 9, color: '#059669', fillColor: '#10b981', fillOpacity: 0.85 }).addTo(this.map);
+      this.marker = L.circleMarker([lat, lng], {
+        radius: 9,
+        color: '#a16207',
+        fillColor: '#eab308',
+        fillOpacity: 0.9,
+      }).addTo(this.map);
     }
   }
 
@@ -273,7 +643,11 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
       next: (res) => {
         this.submitting.set(false);
         this.cart.clear();
-        this.toast.add({ severity: 'success', summary: 'Order Placed!', detail: `Order ${res.data.order_number} received.` });
+        this.toast.add({
+          severity: 'success',
+          summary: 'Order Placed',
+          detail: `Order ${res.data.order_number} received.`,
+        });
         void this.router.navigate(['/track', res.tracking_token]);
       },
       error: (err) => {
