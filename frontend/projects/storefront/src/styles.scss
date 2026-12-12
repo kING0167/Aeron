@@ -2,28 +2,29 @@
 @import 'leaflet/dist/leaflet.css';
 
 :root {
-  --color-primary: #1c1917;
-  --color-on-primary: #ffffff;
-  --color-secondary: #44403c;
-  --color-accent: #a16207;
-  --color-accent-hover: #854d0e;
-  --color-background: #fafaf9;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f5f5f4;
-  --color-foreground: #0c0a09;
-  --color-muted-foreground: #57534e;
-  --color-border: #e7e5e4;
-  --color-border-strong: #d6d3d1;
-  --color-success: #059669;
-  --color-destructive: #dc2626;
-  --font-heading: 'Cormorant Garamond', Georgia, serif;
-  --font-body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --color-background: #08080a;
+  --color-surface: #111114;
+  --color-surface-elevated: #16161b;
+  --color-surface-subtle: #1c1c22;
+  --color-foreground: #f4f4f6;
+  --color-secondary: #c4c4cc;
+  --color-muted-foreground: #8b8b96;
+  --color-accent: #d4af37;
+  --color-accent-hover: #e5c158;
+  --color-accent-soft: rgba(212, 175, 55, 0.14);
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --color-success: #10b981;
+  --color-destructive: #ef4444;
+  --font-heading: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --radius-sm: 8px;
   --radius-md: 14px;
-  --radius-lg: 18px;
-  --shadow-float: 0 14px 32px rgba(12, 10, 9, 0.18);
+  --radius-lg: 20px;
+  --shadow-float: 0 20px 50px rgba(0, 0, 0, 0.65);
 }
 
 *,
@@ -36,6 +37,7 @@ html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
+  color-scheme: dark;
 }
 
 html,
@@ -54,8 +56,8 @@ body {
 }
 
 ::selection {
-  background: rgba(161, 98, 7, 0.22);
-  color: var(--color-foreground);
+  background: rgba(212, 175, 55, 0.28);
+  color: #ffffff;
 }
 
 h1,
@@ -63,11 +65,13 @@ h2,
 h3,
 .font-display {
   font-family: var(--font-heading);
-  letter-spacing: -0.015em;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
+.mono,
 .tabular-nums {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -85,7 +89,6 @@ button,
   -webkit-touch-callout: none;
 }
 
-/* Tactile press feedback on all buttons (instant pointer-down feel) */
 button:not(:disabled),
 .p-button:not(:disabled) {
   transition: transform 120ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
@@ -96,7 +99,6 @@ button:not(:disabled):active,
   transform: scale(0.97);
 }
 
-/* Prevent iOS Safari input auto-zoom on touch devices without disabling zoom */
 @media (pointer: coarse) {
   input,
   textarea,
@@ -113,6 +115,7 @@ button:not(:disabled):active,
 
 .p-button {
   min-height: 42px;
+  font-weight: 600;
 }
 
 :focus-visible {
@@ -125,21 +128,30 @@ a {
 }
 
 .p-card {
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   box-shadow: none;
   border-radius: var(--radius-md);
 }
 
 .p-dialog {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
   overflow: hidden;
   box-shadow: var(--shadow-float);
 }
 
+/* Dark Leaflet map polish */
+.leaflet-container {
+  background: #0e0e12;
+  font-family: var(--font-body);
+}
+
 @keyframes subtleEnter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -148,7 +160,7 @@ a {
 }
 
 .animate-enter {
-  animation: subtleEnter 240ms var(--ease-out) both;
+  animation: subtleEnter 280ms var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

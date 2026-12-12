@@ -12,9 +12,9 @@ class SettingsService
     public static function defaults(): array
     {
         return [
-            'store_name' => ['value' => 'Vape Hub PH', 'type' => 'string', 'group' => 'store', 'is_public' => true],
+            'store_name' => ['value' => 'AERON', 'type' => 'string', 'group' => 'store', 'is_public' => true],
             'store_phone' => ['value' => '09170000000', 'type' => 'string', 'group' => 'store', 'is_public' => true],
-            'store_address' => ['value' => 'Main City Store', 'type' => 'string', 'group' => 'store', 'is_public' => true],
+            'store_address' => ['value' => 'Baguio City Store', 'type' => 'string', 'group' => 'store', 'is_public' => true],
             'owner_sms_phone' => ['value' => '09170000000', 'type' => 'string', 'group' => 'notifications', 'is_public' => false],
             'delivery_fee' => ['value' => '60.00', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],
             'free_delivery_threshold' => ['value' => '1500.00', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],

@@ -13,20 +13,38 @@ import { providePrimeNG } from 'primeng/config';
 import { provideApiBaseUrl } from 'shared';
 import { routes } from './app.routes';
 
-const StorefrontLuxuryPreset = definePreset(Aura, {
+const AeronDarkPreset = definePreset(Aura, {
   semantic: {
     primary: {
-      50: '#fefce8',
-      100: '#fef9c3',
-      200: '#fef08a',
-      300: '#fde047',
-      400: '#eab308',
-      500: '#a16207',
-      600: '#854d0e',
-      700: '#713f12',
-      800: '#422006',
-      900: '#291504',
-      950: '#1c1917',
+      50: '#fdfaf0',
+      100: '#faf0cc',
+      200: '#f3de94',
+      300: '#e8c75c',
+      400: '#d4af37',
+      500: '#c9a227',
+      600: '#a8831a',
+      700: '#856515',
+      800: '#634b12',
+      900: '#42320d',
+      950: '#241b06',
+    },
+    colorScheme: {
+      dark: {
+        surface: {
+          0: '#ffffff',
+          50: '#f4f4f6',
+          100: '#e4e4e7',
+          200: '#d4d4d8',
+          300: '#a1a1aa',
+          400: '#71717a',
+          500: '#52525b',
+          600: '#3f3f46',
+          700: '#27272a',
+          800: '#18181d',
+          900: '#111114',
+          950: '#08080a',
+        },
+      },
     },
   },
 });
@@ -42,9 +60,9 @@ export const appConfig: ApplicationConfig = {
     MessageService,
     providePrimeNG({
       theme: {
-        preset: StorefrontLuxuryPreset,
+        preset: AeronDarkPreset,
         options: {
-          darkModeSelector: '.dark-mode',
+          darkModeSelector: '.aeron-dark',
         },
       },
     }),
