@@ -513,10 +513,17 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   copyTrackingLink(order: Order): void {
     if (!order.tracking_token) return;
-    const url = `${window.location.protocol}//${window.location.hostname}:4200/track/${order.tracking_token}`;
+    const isTunnel = window.location.hostname.endsWith('.trycloudflare.com');
+    const url = isTunnel
+      ? `/track/${order.tracking_token}`
+      : `${window.location.protocol}//${window.location.hostname}:4200/track/${order.tracking_token}`;
     if (navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(url).then(() => {
-        this.toast.add({ severity: 'info', summary: 'Tracking Link Copied', detail: url });
+        this.toast.add({
+          severity: 'info',
+          summary: isTunnel ? 'Tracking Path Copied' : 'Tracking Link Copied',
+          detail: isTunnel ? `Append ${url} to your Storefront tunnel URL` : url,
+        });
       });
     } else {
       this.toast.add({ severity: 'info', summary: 'Customer Tracking URL', detail: url });

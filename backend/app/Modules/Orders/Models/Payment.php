@@ -47,6 +47,6 @@ class Payment extends Model
             return null;
         }
 
-        return url(Storage::url($this->proof_image_path));
+        return Storage::url($this->proof_image_path);
     }
 }

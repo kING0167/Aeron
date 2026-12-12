@@ -49,6 +49,6 @@ class Product extends Model
             return null;
         }
 
-        return url(Storage::url($this->image_path));
+        return Storage::url($this->image_path);
     }
 }
