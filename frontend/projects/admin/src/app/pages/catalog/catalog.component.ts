@@ -162,7 +162,7 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
     </p-dialog>
 
     <!-- New Product Dialog -->
-    <p-dialog [(visible)]="productDialog" header="New Product & Flavors" [modal]="true" [style]="{ width: '680px' }">
+    <p-dialog [(visible)]="productDialog" header="New Product & Flavors" [modal]="true" [style]="{ width: '780px' }">
       <div class="form-stack">
         <div class="grid-2">
           <div class="field">
@@ -198,14 +198,25 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
             <strong>Flavor Variants *</strong>
             <p-button label="Add Flavor" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="addDraftVariant()" />
           </div>
+          <div class="variant-row variant-col-heads">
+            <span>Flavor / Option</span>
+            <span>Selling Price</span>
+            <span>Cost Price</span>
+            <span>Initial Stock</span>
+            <span>Low-Stock Alert</span>
+            <span></span>
+          </div>
           @for (v of prodForm.variants; track $index) {
             <div class="variant-row">
               <input pInputText [(ngModel)]="v.flavor" placeholder="Flavor / Color" />
               <p-inputnumber [(ngModel)]="v.price" mode="currency" currency="PHP" placeholder="Price" />
               <p-inputnumber [(ngModel)]="v.cost_price" mode="currency" currency="PHP" placeholder="Cost" />
-              <p-inputnumber [(ngModel)]="v.low_stock_threshold" [min]="0" placeholder="Min" />
+              <p-inputnumber [(ngModel)]="v.initial_stock" [min]="0" placeholder="0" />
+              <p-inputnumber [(ngModel)]="v.low_stock_threshold" [min]="0" placeholder="5" />
               @if (prodForm.variants.length > 1) {
                 <p-button icon="pi pi-times" severity="danger" [text]="true" (onClick)="prodForm.variants.splice($index, 1)" />
+              } @else {
+                <span></span>
               }
             </div>
           }
@@ -265,7 +276,8 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
     .check-row { display: flex; align-items: center; gap: 0.5rem; }
     .variants-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
     .variants-header { display: flex; justify-content: space-between; align-items: center; }
-    .variant-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr 0.7fr auto; gap: 0.4rem; align-items: center; }
+    .variant-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr 0.75fr 0.75fr auto; gap: 0.4rem; align-items: center; }
+    .variant-col-heads { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); }
   `,
 })
 export class CatalogComponent implements OnInit {
@@ -289,7 +301,7 @@ export class CatalogComponent implements OnInit {
     brand: '',
     description: '',
     is_device: false,
-    variants: [{ flavor: 'Original', price: 350, cost_price: 180, low_stock_threshold: 5 }],
+    variants: [{ flavor: 'Original', price: 350, cost_price: 180, initial_stock: 0, low_stock_threshold: 5 }],
   };
 
   variantDialog = false;
@@ -360,13 +372,13 @@ export class CatalogComponent implements OnInit {
       brand: '',
       description: '',
       is_device: false,
-      variants: [{ flavor: 'Menthol', price: 350, cost_price: 180, low_stock_threshold: 5 }],
+      variants: [{ flavor: 'Menthol', price: 350, cost_price: 180, initial_stock: 0, low_stock_threshold: 5 }],
     };
     this.productDialog = true;
   }
 
   addDraftVariant(): void {
-    this.prodForm.variants.push({ flavor: '', price: 350, cost_price: 180, low_stock_threshold: 5 });
+    this.prodForm.variants.push({ flavor: '', price: 350, cost_price: 180, initial_stock: 0, low_stock_threshold: 5 });
   }
 
   onProductImageSelected(event: Event): void {
@@ -387,6 +399,7 @@ export class CatalogComponent implements OnInit {
       fd.append(`variants[${idx}][flavor]`, v.flavor);
       fd.append(`variants[${idx}][price]`, String(v.price));
       fd.append(`variants[${idx}][cost_price]`, String(v.cost_price));
+      fd.append(`variants[${idx}][initial_stock]`, String(v.initial_stock ?? 0));
       fd.append(`variants[${idx}][low_stock_threshold]`, String(v.low_stock_threshold));
     });
 

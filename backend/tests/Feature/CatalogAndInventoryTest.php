@@ -98,4 +98,15 @@ it('creates categories, products with flavor variants, receives supplier purchas
     ])->assertOk()
         ->assertJsonPath('settings.delivery_fee', 75)
         ->assertJsonPath('settings.min_order_amount', 400);
+
+    // Creating a product with initial_stock immediately records opening stock movement and makes it available
+    $seededProduct = $this->postJson('/api/v1/admin/products', [
+        'category_id' => $cat['id'],
+        'name' => 'Ready To Sell Pod',
+        'variants' => [
+            ['flavor' => 'Grape Ice', 'price' => 325, 'cost_price' => 155, 'initial_stock' => 12, 'low_stock_threshold' => 2],
+        ],
+    ])->assertCreated()->json('data');
+
+    expect($seededProduct['variants'][0]['inventory']['on_hand'])->toBe(12);
 });

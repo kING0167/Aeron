@@ -5,6 +5,8 @@ namespace App\Modules\Catalog\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Inventory\Actions\RecordStockMovementAction;
+use App\Modules\Inventory\Enums\StockMovementType;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Settings\Models\Location;
 use App\Modules\Settings\Services\AuditLogger;
@@ -58,7 +60,12 @@ class ProductController extends Controller
         return response()->json(['data' => $product]);
     }
 
-    public function store(Request $request, SettingsService $settings, AuditLogger $auditLogger): JsonResponse
+    public function store(
+        Request $request,
+        SettingsService $settings,
+        AuditLogger $auditLogger,
+        RecordStockMovementAction $recordStockMovement,
+    ): JsonResponse
     {
         $data = $request->validate([
             'category_id' => ['required', 'integer', 'exists:categories,id'],
@@ -73,6 +80,7 @@ class ProductController extends Controller
             'variants.*.sku' => ['nullable', 'string', 'max:64', 'distinct'],
             'variants.*.price' => ['required', 'numeric', 'min:0'],
             'variants.*.cost_price' => ['sometimes', 'numeric', 'min:0'],
+            'variants.*.initial_stock' => ['sometimes', 'integer', 'min:0'],
             'variants.*.low_stock_threshold' => ['sometimes', 'integer', 'min:0'],
             'variants.*.is_active' => ['sometimes', 'boolean'],
         ]);
@@ -85,7 +93,7 @@ class ProductController extends Controller
             $imagePath = $request->file('image')->store('products', 'public');
         }
 
-        $product = DB::transaction(function () use ($data, $imagePath, $locationId, $defaultThreshold): Product {
+        $product = DB::transaction(function () use ($data, $imagePath, $locationId, $defaultThreshold, $recordStockMovement): Product {
             $baseSlug = Str::slug($data['name']);
             $slug = $baseSlug;
             $counter = 1;
@@ -124,6 +132,20 @@ class ProductController extends Controller
                     ['variant_id' => $variant->id, 'location_id' => $locationId],
                     ['on_hand' => 0, 'reserved' => 0],
                 );
+
+                $initialStock = (int) ($variantInput['initial_stock'] ?? 0);
+                if ($initialStock > 0) {
+                    $recordStockMovement->execute(
+                        variantId: $variant->id,
+                        type: StockMovementType::ADJUSTMENT,
+                        quantity: $initialStock,
+                        locationId: $locationId,
+                        unitCost: (float) $variant->cost_price,
+                        referenceType: ProductVariant::class,
+                        referenceId: $variant->id,
+                        reason: 'Initial opening stock',
+                    );
+                }
             }
 
             return $product;
