@@ -11,6 +11,7 @@ import {
 } from '../models/auth.models';
 
 const TOKEN_STORAGE_KEY = 'vape_system_token';
+const REMEMBERED_EMAIL_KEY = 'vape_system_remembered_email';
 
 @Injectable({
   providedIn: 'root',
@@ -29,13 +30,54 @@ export class AuthService {
   readonly isAuthenticated = computed(() => Boolean(this._token() && this._user()));
 
   login(payload: LoginPayload): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(`${this.apiBaseUrl}/auth/login`, payload).pipe(
+    const remember = Boolean(payload.remember);
+    const body: LoginPayload = {
+      ...payload,
+      remember,
+      device_name: payload.device_name || this.detectDeviceName(),
+    };
+
+    return this.http.post<LoginResponse>(`${this.apiBaseUrl}/auth/login`, body).pipe(
       tap((response) => {
-        this.storeToken(response.token);
+        this.storeToken(response.token, remember, payload.email);
         this._user.set(response.user);
         this._initialized.set(true);
       }),
     );
+  }
+
+  getRememberedEmail(): string {
+    try {
+      return localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  detectDeviceName(): string {
+    if (typeof navigator === 'undefined') return 'admin-web';
+    const ua = navigator.userAgent;
+    const os = /iPhone|iPad|iPod/i.test(ua)
+      ? 'iOS'
+      : /Android/i.test(ua)
+        ? 'Android'
+        : /Windows/i.test(ua)
+          ? 'Windows'
+          : /Mac OS X/i.test(ua)
+            ? 'macOS'
+            : /Linux/i.test(ua)
+              ? 'Linux'
+              : 'Device';
+    const browser = /Edg\//i.test(ua)
+      ? 'Edge'
+      : /Chrome\//i.test(ua) && !/Edg\//i.test(ua)
+        ? 'Chrome'
+        : /Safari\//i.test(ua) && !/Chrome\//i.test(ua)
+          ? 'Safari'
+          : /Firefox\//i.test(ua)
+            ? 'Firefox'
+            : 'Browser';
+    return `${browser} on ${os}`;
   }
 
   loadCurrentUser(): Observable<AuthUser | null> {
@@ -90,15 +132,26 @@ export class AuthService {
     this._initialized.set(true);
     try {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     } catch {
       // Ignore storage access errors in restricted environments
     }
   }
 
-  private storeToken(token: string): void {
+  private storeToken(token: string, remember: boolean, email?: string): void {
     this._token.set(token);
     try {
-      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      if (remember) {
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+        sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+        if (email) {
+          localStorage.setItem(REMEMBERED_EMAIL_KEY, email.trim().toLowerCase());
+        }
+      } else {
+        sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+      }
     } catch {
       // Ignore storage access errors in restricted environments
     }
@@ -106,7 +159,7 @@ export class AuthService {
 
   private readStoredToken(): string | null {
     try {
-      return localStorage.getItem(TOKEN_STORAGE_KEY);
+      return sessionStorage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY);
     } catch {
       return null;
     }

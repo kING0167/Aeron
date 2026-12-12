@@ -13,7 +13,7 @@ beforeEach(function (): void {
 
 function createProductWithStock($test, int $stock = 10, float $price = 400, float $cost = 200, bool $isDevice = true): array
 {
-    $owner = User::query()->where('email', 'owner@vapesystem.local')->firstOrFail();
+    $owner = User::query()->where('email', 'bulongkingsly@gmail.com')->firstOrFail();
     Sanctum::actingAs($owner);
 
     $cat = $test->postJson('/api/v1/admin/categories', ['name' => 'Devices '.uniqid()])->assertCreated()->json('data');

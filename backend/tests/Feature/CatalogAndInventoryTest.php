@@ -6,7 +6,7 @@ use Laravel\Sanctum\Sanctum;
 
 beforeEach(function (): void {
     $this->seed(DatabaseSeeder::class);
-    $owner = User::query()->where('email', 'owner@vapesystem.local')->firstOrFail();
+    $owner = User::query()->where('email', 'bulongkingsly@gmail.com')->firstOrFail();
     Sanctum::actingAs($owner);
 });
 

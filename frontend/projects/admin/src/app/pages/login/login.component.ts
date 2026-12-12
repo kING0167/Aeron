@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
@@ -10,7 +11,7 @@ import { AuthService } from 'shared';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, InputTextModule, PasswordModule, ButtonModule, MessageModule],
+  imports: [ReactiveFormsModule, InputTextModule, PasswordModule, CheckboxModule, ButtonModule, MessageModule],
   template: `
     <div class="login-shell">
       <aside class="brand-panel">
@@ -75,6 +76,14 @@ import { AuthService } from 'shared';
                 autocomplete="current-password"
                 fluid
               />
+            </div>
+
+            <div class="remember-row">
+              <p-checkbox inputId="rememberDevice" formControlName="remember" [binary]="true" />
+              <label for="rememberDevice">
+                <span>Remember this device</span>
+                <small>Keep me signed in on this browser for 30 days</small>
+              </label>
             </div>
 
             <p-button
@@ -148,6 +157,14 @@ import { AuthService } from 'shared';
 
     .login-form { display: flex; flex-direction: column; gap: 1.1rem; }
     .field { display: flex; flex-direction: column; gap: 0.4rem; label { font-size: 0.84rem; font-weight: 600; color: #334155; } }
+    .remember-row {
+      display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.25rem 0;
+      label {
+        display: flex; flex-direction: column; gap: 0.1rem; cursor: pointer; user-select: none;
+        span { font-size: 0.86rem; font-weight: 600; color: #1e293b; line-height: 1.25; }
+        small { font-size: 0.75rem; color: #64748b; line-height: 1.3; }
+      }
+    }
     .footer-note { text-align: center; margin: 1.35rem 0 0; font-size: 0.78rem; color: #64748b; }
   `,
 })
@@ -159,9 +176,12 @@ export class LoginComponent {
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
+  private readonly rememberedEmail = this.authService.getRememberedEmail();
+
   readonly form = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    email: [this.rememberedEmail, [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
+    remember: [Boolean(this.rememberedEmail)],
   });
 
   onSubmit(): void {
@@ -170,8 +190,8 @@ export class LoginComponent {
     this.submitting.set(true);
     this.errorMessage.set(null);
 
-    const { email, password } = this.form.getRawValue();
-    this.authService.login({ email, password, device_name: 'admin-web' }).subscribe({
+    const { email, password, remember } = this.form.getRawValue();
+    this.authService.login({ email, password, remember }).subscribe({
       next: () => {
         this.submitting.set(false);
         void this.router.navigate(['/']);
