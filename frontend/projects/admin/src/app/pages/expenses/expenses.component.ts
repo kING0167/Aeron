@@ -91,8 +91,14 @@ import { AdminApiService, Expense, ExpenseCategory } from 'shared';
       />
 
       <div class="date-pair">
-        <input type="date" [(ngModel)]="fromDate" class="date-input" aria-label="From date" />
-        <input type="date" [(ngModel)]="toDate" class="date-input" aria-label="To date" />
+        <label class="date-field">
+          <span>From</span>
+          <input type="date" [(ngModel)]="fromDate" class="date-input" aria-label="From date" />
+        </label>
+        <label class="date-field">
+          <span>To</span>
+          <input type="date" [(ngModel)]="toDate" class="date-input" aria-label="To date" />
+        </label>
       </div>
 
       <div class="filter-btns">
@@ -271,10 +277,29 @@ import { AdminApiService, Expense, ExpenseCategory } from 'shared';
       color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     }
     :host ::ng-deep .exp-select { min-width: 185px; }
-    .date-pair { display: flex; gap: 0.45rem; align-items: center; }
+    .date-pair { display: flex; gap: 0.5rem; align-items: flex-end; min-width: 0; }
+    .date-field {
+      display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; flex: 1;
+      span { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
+    }
     .date-input {
-      padding: 0.55rem 0.7rem; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit;
-      font-size: 0.86rem; background: #ffffff; color: var(--text-primary); min-height: 40px;
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      padding: 0.52rem 0.65rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.86rem;
+      background: #ffffff;
+      color: var(--text-primary);
+      color-scheme: light;
+      min-height: 40px;
+      text-align: left;
     }
     .full-date { width: 100%; }
     .filter-btns { display: flex; align-items: center; gap: 0.4rem; }
@@ -283,10 +308,14 @@ import { AdminApiService, Expense, ExpenseCategory } from 'shared';
       .toolbar { flex-direction: column; align-items: stretch; gap: 0.65rem; padding: 0.8rem; }
       .search-wrap { flex: none; width: 100%; }
       :host ::ng-deep .exp-select { width: 100%; min-width: 0; }
-      .date-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-      .date-input { width: 100%; min-height: 44px; font-size: 16px; }
+      .date-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; width: 100%; }
+      .date-field { overflow: hidden; }
+      .date-input { width: 100%; min-height: 44px; font-size: 16px; padding: 0.5rem 0.65rem; }
       .filter-btns { width: 100%; justify-content: space-between; }
-      :host ::ng-deep .act-btn { flex: 1; min-height: 44px; }
+      :host ::ng-deep .act-btn { min-height: 44px; padding-inline: 1.15rem; }
+    }
+    @media (max-width: 560px) {
+      .date-pair { grid-template-columns: minmax(0, 1fr); }
     }
 
     .row-acts { display: flex; align-items: center; gap: 0.25rem; }

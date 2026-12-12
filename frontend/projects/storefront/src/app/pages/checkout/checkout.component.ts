@@ -559,9 +559,18 @@ import { CartService } from '../../services/cart.service';
     }
 
     .date-input, .file-input {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
       min-height: 44px; padding: 0.55rem 0.8rem; border: 1px solid var(--color-border-strong); border-radius: 8px;
       font-family: var(--font-body); font-size: 0.9rem; background: var(--color-surface-subtle); color: #f4f4f6; width: 100%;
+      color-scheme: dark;
+      text-align: left;
     }
+    .date-input::-webkit-date-and-time-value { text-align: left; }
 
     .map-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
     .map-btns { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
@@ -737,7 +746,7 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
   activePaymentOptions(): Array<{ label: string; value: string }> {
     const online = [
       { label: 'GCash (Scan QR & Upload Proof)', value: 'gcash' },
-      { label: 'Bank Transfer — GoTyme / InstaPay (Scan QR & Upload Proof)', value: 'bank_transfer' },
+      { label: 'Bank Transfer (Scan QR & Upload Proof)', value: 'bank_transfer' },
     ];
     if (this.form.fulfillment_type === 'stall_pickup') {
       return [{ label: 'Pay at Stall Drop-off (Cash on Pickup)', value: 'pay_at_stall' }, ...online];

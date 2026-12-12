@@ -41,11 +41,19 @@ import { AdminApiService, SmsLog } from 'shared';
       </p-tablist>
       <p-tabpanels>
         <p-tabpanel value="0">
-          <div class="toolbar">
-            <p-select [options]="periodOptions" [(ngModel)]="period" optionLabel="label" optionValue="value" (onChange)="loadReport()" />
-            <input type="date" [(ngModel)]="fromDate" class="date-input" />
-            <input type="date" [(ngModel)]="toDate" class="date-input" />
-            <p-button label="Run Report" icon="pi pi-chart-line" (onClick)="loadReport()" />
+          <div class="toolbar ops-panel">
+            <p-select [options]="periodOptions" [(ngModel)]="period" optionLabel="label" optionValue="value" (onChange)="loadReport()" styleClass="period-select" />
+            <div class="date-pair">
+              <label class="date-field">
+                <span>From</span>
+                <input type="date" [(ngModel)]="fromDate" class="date-input" aria-label="From date" />
+              </label>
+              <label class="date-field">
+                <span>To</span>
+                <input type="date" [(ngModel)]="toDate" class="date-input" aria-label="To date" />
+              </label>
+            </div>
+            <p-button label="Run Report" icon="pi pi-chart-line" (onClick)="loadReport()" styleClass="run-btn" />
           </div>
 
           @if (report(); as r) {
@@ -237,8 +245,44 @@ import { AdminApiService, SmsLog } from 'shared';
   `,
   styles: `
     .page-header { margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
-    .toolbar, .broadcast-box { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
-    .date-input { padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit; }
+    .toolbar, .broadcast-box { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: 1rem; }
+    .toolbar.ops-panel { padding: 0.75rem 1rem; }
+    :host ::ng-deep .period-select { min-width: 150px; }
+    .date-pair { display: flex; gap: 0.5rem; align-items: flex-end; min-width: 0; }
+    .date-field {
+      display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; flex: 1;
+      span { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
+    }
+    .date-input {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      padding: 0.52rem 0.65rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.86rem;
+      background: #ffffff;
+      color: var(--text-primary);
+      color-scheme: light;
+      min-height: 40px;
+      text-align: left;
+    }
+    @media (max-width: 720px) {
+      .toolbar.ops-panel { flex-direction: column; align-items: stretch; gap: 0.65rem; padding: 0.8rem; }
+      :host ::ng-deep .period-select { width: 100%; min-width: 0; }
+      .date-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; width: 100%; }
+      .date-field { overflow: hidden; }
+      .date-input { width: 100%; min-height: 44px; font-size: 16px; padding: 0.5rem 0.65rem; }
+      :host ::ng-deep .run-btn { width: 100%; min-height: 44px; }
+    }
+    @media (max-width: 560px) {
+      .date-pair { grid-template-columns: minmax(0, 1fr); }
+    }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
     .kpi { font-size: 1.45rem; font-weight: 700; }
     .profit { color: #16a34a; }

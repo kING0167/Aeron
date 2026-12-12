@@ -109,6 +109,23 @@ textarea::placeholder {
   opacity: 1;
 }
 
+/* Fix iOS Safari native <input type="date"> intrinsic width overflow & gray pill rendering */
+input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  background-color: #ffffff;
+  color: var(--text-primary);
+  color-scheme: light;
+  text-align: left;
+}
+
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 /* Improved disabled primary button legibility */
 .p-button:disabled {
   opacity: 0.58;
