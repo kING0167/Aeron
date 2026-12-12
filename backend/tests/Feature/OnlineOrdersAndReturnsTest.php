@@ -246,4 +246,9 @@ it('deletes orders cleanly and releases reserved or in-flight stock', function (
         ->assertOk()
         ->assertJsonPath('data.0.on_hand', 5)
         ->assertJsonPath('data.0.available', 5);
+
+    // 3) Delete an SMS notification log created by checkout
+    $smsLog = \App\Modules\Notifications\Models\SmsLog::query()->firstOrFail();
+    $this->deleteJson("/api/v1/admin/sms/logs/{$smsLog->id}")->assertOk();
+    $this->assertDatabaseMissing('sms_logs', ['id' => $smsLog->id]);
 });

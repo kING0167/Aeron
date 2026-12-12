@@ -263,6 +263,10 @@ export class AdminApiService {
     return this.http.post<{ message: string; queued_count: number }>(`${this.base}/sms/broadcast-new-stock`, { message });
   }
 
+  deleteSmsLog(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/sms/logs/${id}`);
+  }
+
   getSettings(): Observable<{ settings: StoreSettings; locations: any[] }> {
     return this.http.get<{ settings: StoreSettings; locations: any[] }>(`${this.base}/settings`);
   }

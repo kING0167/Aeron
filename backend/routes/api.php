@@ -139,6 +139,7 @@ Route::prefix('v1')->group(function (): void {
         // SMS Notifications
         Route::get('/sms/logs', [SmsLogController::class, 'index'])->middleware('permission:notifications.manage');
         Route::post('/sms/broadcast-new-stock', [SmsLogController::class, 'broadcastNewStock'])->middleware('permission:notifications.manage');
+        Route::delete('/sms/logs/{smsLog}', [SmsLogController::class, 'destroy'])->middleware('permission:notifications.manage');
 
         // Settings & Audit Logs
         Route::get('/settings', [SettingsController::class, 'index'])->middleware('permission:settings.manage');

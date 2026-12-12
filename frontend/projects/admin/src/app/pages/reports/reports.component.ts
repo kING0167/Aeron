@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -159,7 +159,7 @@ import { AdminApiService, SmsLog } from 'shared';
           <div class="desktop-table">
             <p-table [value]="smsLogs()" styleClass="p-datatable-sm">
               <ng-template #header>
-                <tr><th>Date</th><th>Phone</th><th>Trigger</th><th>Message</th><th>Status</th></tr>
+                <tr><th>Date</th><th>Phone</th><th>Trigger</th><th>Message</th><th>Status</th><th style="width: 72px">Action</th></tr>
               </ng-template>
               <ng-template #body let-s>
                 <tr>
@@ -168,10 +168,20 @@ import { AdminApiService, SmsLog } from 'shared';
                   <td><p-tag [value]="s.trigger_type" severity="info" /></td>
                   <td>{{ s.message }}</td>
                   <td><p-tag [value]="s.status" [severity]="s.status === 'failed' ? 'danger' : 'success'" /></td>
+                  <td>
+                    <p-button
+                      icon="pi pi-trash"
+                      severity="danger"
+                      [text]="true"
+                      size="small"
+                      [ariaLabel]="'Delete SMS log ' + s.id"
+                      (onClick)="deleteSmsLog(s)"
+                    />
+                  </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="empty-cell">No SMS notifications sent yet.</td></tr>
+                <tr><td colspan="6" class="empty-cell">No SMS notifications sent yet.</td></tr>
               </ng-template>
             </p-table>
           </div>
@@ -187,6 +197,9 @@ import { AdminApiService, SmsLog } from 'shared';
                 <div class="m-card-meta">
                   <p-tag [value]="s.trigger_type" severity="info" />
                   <span class="muted">{{ s.created_at | date: 'short' }}</span>
+                </div>
+                <div class="m-card-actions">
+                  <p-button label="Delete Log" icon="pi pi-trash" size="small" severity="danger" [text]="true" (onClick)="deleteSmsLog(s)" />
                 </div>
               </div>
             } @empty {
@@ -218,6 +231,7 @@ import { AdminApiService, SmsLog } from 'shared';
 export class ReportsComponent implements OnInit {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
 
   readonly report = signal<any>(null);
   readonly bestSellers = signal<any[]>([]);
@@ -258,6 +272,27 @@ export class ReportsComponent implements OnInit {
         this.loadSms();
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed.' }),
+    });
+  }
+
+  deleteSmsLog(log: SmsLog): void {
+    this.confirm.confirm({
+      header: 'Delete SMS Log',
+      message: `Permanently delete this ${log.trigger_type} SMS notification log for ${log.recipient_phone}?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.deleteSmsLog(log.id).subscribe({
+          next: (res) => {
+            this.toast.add({ severity: 'info', summary: 'Deleted', detail: res.message });
+            this.loadSms();
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete SMS log.' }),
+        });
+      },
     });
   }
 }

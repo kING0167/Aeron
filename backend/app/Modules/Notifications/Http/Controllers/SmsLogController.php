@@ -5,6 +5,7 @@ namespace App\Modules\Notifications\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Notifications\Models\SmsLog;
 use App\Modules\Notifications\Services\SmsNotificationService;
+use App\Modules\Settings\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -33,5 +34,18 @@ class SmsLogController extends Controller
             'message' => "Queued {$queued} marketing SMS message(s) to opted-in customers.",
             'queued_count' => $queued,
         ]);
+    }
+
+    public function destroy(SmsLog $smsLog, AuditLogger $auditLogger): JsonResponse
+    {
+        $auditLogger->log('sms.log_deleted', SmsLog::class, $smsLog->id, [
+            'recipient_phone' => $smsLog->recipient_phone,
+            'trigger_type' => $smsLog->trigger_type,
+            'status' => $smsLog->status,
+        ]);
+
+        $smsLog->delete();
+
+        return response()->json(['message' => 'SMS notification log deleted.']);
     }
 }
