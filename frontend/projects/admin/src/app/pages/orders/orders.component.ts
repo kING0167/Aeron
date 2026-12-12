@@ -56,11 +56,15 @@ import { AdminApiService, Order, Payment } from 'shared';
       </div>
     }
 
-    <div class="toolbar">
-      <p-select [options]="channelOptions" [(ngModel)]="channelFilter" optionLabel="label" optionValue="value" (onChange)="loadOrders()" />
-      <p-select [options]="statusOptions" [(ngModel)]="statusFilter" optionLabel="label" optionValue="value" (onChange)="loadOrders()" />
-      <input pInputText [(ngModel)]="search" (keyup.enter)="loadOrders()" placeholder="Order #, customer name, phone..." class="search-input" aria-label="Search orders" />
-      <p-button label="Filter" icon="pi pi-search" (onClick)="loadOrders()" />
+    <div class="toolbar ops-panel">
+      <div class="filter-selects">
+        <p-select [options]="channelOptions" [(ngModel)]="channelFilter" optionLabel="label" optionValue="value" (onChange)="loadOrders()" styleClass="order-select" />
+        <p-select [options]="statusOptions" [(ngModel)]="statusFilter" optionLabel="label" optionValue="value" (onChange)="loadOrders()" styleClass="order-select" />
+      </div>
+      <div class="search-action-row">
+        <input pInputText [(ngModel)]="search" (keyup.enter)="loadOrders()" placeholder="Order #, customer name, phone..." class="search-input" aria-label="Search orders" fluid />
+        <p-button label="Filter" icon="pi pi-search" (onClick)="loadOrders()" styleClass="filter-btn" />
+      </div>
     </div>
 
     <div class="desktop-table">
@@ -106,7 +110,12 @@ import { AdminApiService, Order, Payment } from 'shared';
           <div class="m-card-head">
             <div>
               <code>{{ o.order_number }}</code>
-              <div><strong>{{ o.customer_name || 'Walk-in' }}</strong> <span class="muted">{{ o.customer_phone || '' }}</span></div>
+              <div>
+                <strong>{{ o.customer_name || 'Walk-in' }}</strong>
+                @if (o.customer_phone) {
+                  <span class="muted"> · {{ o.customer_phone }}</span>
+                }
+              </div>
             </div>
             <strong class="mono">{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong>
           </div>
@@ -349,8 +358,17 @@ import { AdminApiService, Order, Payment } from 'shared';
   `,
   styles: `
     .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
-    .toolbar { display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
-    .search-input { width: 260px; max-width: 100%; flex: 1 1 200px; }
+    .toolbar { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; padding: 0.75rem 1rem; margin-bottom: 1rem; }
+    .filter-selects { display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center; }
+    .search-action-row { display: flex; gap: 0.55rem; align-items: center; flex: 1 1 260px; min-width: 0; }
+    .search-input { flex: 1 1 200px; min-width: 0; }
+    @media (max-width: 680px) {
+      .toolbar { flex-direction: column; align-items: stretch; gap: 0.65rem; padding: 0.8rem; }
+      .filter-selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; width: 100%; }
+      :host ::ng-deep .order-select { width: 100%; }
+      .search-action-row { flex: none; width: 100%; }
+      :host ::ng-deep .filter-btn { min-height: 44px; flex-shrink: 0; }
+    }
     .muted { font-size: 0.78rem; color: var(--text-secondary); }
     .detail-stack { display: flex; flex-direction: column; gap: 1rem; h4 { margin: 0 0 0.5rem; } }
     .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }

@@ -45,13 +45,30 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
 
       <p-tabpanels>
         <p-tabpanel value="0">
-          <div class="toolbar">
-            <input pInputText [(ngModel)]="search" (keyup.enter)="loadInventory()" placeholder="Search product, flavor, SKU..." class="search-input" aria-label="Search inventory" />
-            <div class="check-row">
-              <p-checkbox [(ngModel)]="lowStockOnly" [binary]="true" inputId="lowOnly" (onChange)="loadInventory()" />
-              <label for="lowOnly">Low Stock Only</label>
+          <div class="toolbar ops-panel">
+            <div class="search-wrap">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <input
+                pInputText
+                [(ngModel)]="search"
+                (keyup.enter)="loadInventory()"
+                placeholder="Search product, flavor, SKU..."
+                aria-label="Search inventory"
+                fluid
+              />
+              @if (search) {
+                <button type="button" class="clear-x" aria-label="Clear search" (click)="search = ''; loadInventory()">
+                  <i class="pi pi-times" aria-hidden="true"></i>
+                </button>
+              }
             </div>
-            <p-button label="Filter" icon="pi pi-search" (onClick)="loadInventory()" />
+            <div class="toolbar-controls">
+              <div class="check-row">
+                <p-checkbox [(ngModel)]="lowStockOnly" [binary]="true" inputId="lowOnly" (onChange)="loadInventory()" />
+                <label for="lowOnly">Low Stock Only</label>
+              </div>
+              <p-button label="Filter" icon="pi pi-search" (onClick)="loadInventory()" styleClass="filter-btn" />
+            </div>
           </div>
 
           <div class="desktop-table">
@@ -224,9 +241,9 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
         </p-tabpanel>
 
         <p-tabpanel value="2">
-          <div class="stocktake-bar">
-            <input pInputText [(ngModel)]="stocktakeNotes" placeholder="Stocktake notes (e.g., Weekly shelf audit)" class="search-input" />
-            <p-button label="Submit Count" icon="pi pi-check-square" (onClick)="submitStocktake()" [disabled]="items().length === 0" />
+          <div class="stocktake-bar ops-panel">
+            <input pInputText [(ngModel)]="stocktakeNotes" placeholder="Stocktake notes (e.g., Weekly shelf audit)" class="stocktake-input" fluid />
+            <p-button label="Submit Count" icon="pi pi-check-square" (onClick)="submitStocktake()" [disabled]="items().length === 0" styleClass="submit-count-btn" />
           </div>
 
           <div class="desktop-table">
@@ -346,9 +363,76 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
   `,
   styles: `
     .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
-    .toolbar, .stocktake-bar { display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
-    .search-input { width: 300px; max-width: 100%; flex: 1 1 200px; }
-    .check-row { display: flex; align-items: center; gap: 0.45rem; }
+    .toolbar, .stocktake-bar {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1rem;
+    }
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1 1 260px;
+      max-width: 380px;
+      min-width: 0;
+      i.pi-search { position: absolute; left: 0.85rem; color: #64748b; font-size: 0.85rem; pointer-events: none; z-index: 1; }
+      input { padding-left: 2.3rem !important; padding-right: 2.1rem !important; }
+    }
+    .clear-x {
+      position: absolute; right: 0.35rem; width: 30px; height: 30px; border: none; background: transparent;
+      color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+    }
+    .check-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 38px;
+      label { font-size: 0.86rem; font-weight: 500; color: var(--text-primary); cursor: pointer; user-select: none; white-space: nowrap; }
+    }
+    .stocktake-input { flex: 1 1 260px; min-width: 0; }
+    @media (max-width: 680px) {
+      .toolbar, .stocktake-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.7rem;
+        padding: 0.8rem;
+      }
+      .search-wrap {
+        flex: none;
+        width: 100%;
+        max-width: none;
+      }
+      .toolbar-controls {
+        width: 100%;
+        justify-content: space-between;
+        gap: 0.65rem;
+        flex-wrap: nowrap;
+      }
+      .check-row {
+        min-height: 44px;
+      }
+      :host ::ng-deep .filter-btn {
+        min-height: 44px;
+        padding-inline: 1.1rem;
+      }
+      .stocktake-input {
+        flex: none;
+        width: 100%;
+      }
+      :host ::ng-deep .submit-count-btn {
+        width: 100%;
+        min-height: 44px;
+      }
+    }
     .muted { font-size: 0.78rem; color: var(--text-secondary); }
     .pos { color: #059669; }
     .neg { color: #dc2626; }

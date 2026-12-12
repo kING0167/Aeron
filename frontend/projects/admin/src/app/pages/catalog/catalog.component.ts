@@ -585,14 +585,56 @@ import { AdminApiService, Category, compressImageIfNeeded, formatFileSize, Produ
       &.zero { background: #fef2f2; color: #b91c1c; }
     }
 
-    /* Responsive Mobile Stacking for Variant Rows */
+    /* Responsive Mobile Stacking for Filter Bar & Variant Rows */
     @media (max-width: 860px) {
-      .filter-left { width: 100%; }
-      .search-wrap { width: 100%; }
-      :host ::ng-deep .filter-select { width: 100%; }
-      .seg-group {
+      .page-header .actions {
         width: 100%;
-        button { flex: 1; min-height: 44px; }
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.55rem;
+      }
+      :host ::ng-deep .page-header .actions .p-button {
+        width: 100%;
+        min-height: 44px;
+        justify-content: center;
+      }
+      .filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.7rem;
+        padding: 0.8rem;
+      }
+      .filter-left {
+        flex: none;
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        gap: 0.6rem;
+      }
+      .search-wrap {
+        width: 100%;
+        max-width: none;
+      }
+      :host ::ng-deep .filter-select {
+        width: 100%;
+      }
+      .seg-group {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+        button {
+          width: 100%;
+          min-height: 40px;
+          padding: 0.35rem 0.3rem;
+          font-size: 0.78rem;
+          white-space: nowrap;
+        }
+      }
+      .summary-stats {
+        width: 100%;
+        justify-content: flex-start;
+        padding-top: 0.6rem;
+        border-top: 1px solid var(--surface-border);
       }
       :host ::ng-deep .pg-actions .p-button,
       :host ::ng-deep .vt-act .p-button {
