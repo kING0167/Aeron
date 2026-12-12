@@ -100,9 +100,10 @@ export class AdminApiService {
     return this.http.get<{ data: InventoryRecord[] }>(`${this.base}/inventory`, { params });
   }
 
-  getMovements(variantId?: number): Observable<PaginatedResponse<StockMovement>> {
+  getMovements(variantId?: number, type?: string): Observable<PaginatedResponse<StockMovement>> {
     let params = new HttpParams().set('per_page', '50');
     if (variantId) params = params.set('variant_id', String(variantId));
+    if (type) params = params.set('type', type);
     return this.http.get<PaginatedResponse<StockMovement>>(`${this.base}/inventory/movements`, { params });
   }
 

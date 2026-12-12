@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -7,6 +7,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
@@ -25,6 +26,7 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
     InputTextModule,
     InputNumberModule,
     CheckboxModule,
+    SelectModule,
     TagModule,
   ],
   template: `
@@ -164,6 +166,24 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
         </p-tabpanel>
 
         <p-tabpanel value="1">
+          <div class="toolbar ops-panel">
+            <div class="ledger-filter-left">
+              <p-select
+                [options]="movementTypeOptions"
+                [(ngModel)]="ledgerTypeFilter"
+                (onChange)="loadMovements()"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="All Movement Types"
+                styleClass="filter-select"
+              />
+              @if (ledgerTypeFilter) {
+                <p-button label="Clear" icon="pi pi-times" severity="secondary" [text]="true" size="small" (onClick)="ledgerTypeFilter = ''; loadMovements()" />
+              }
+            </div>
+            <span class="muted mono">{{ movements().length }} entry(s)</span>
+          </div>
+
           <div class="desktop-table">
             <p-table [value]="movements()" styleClass="p-datatable-sm">
               <ng-template #header>
@@ -242,12 +262,27 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
 
         <p-tabpanel value="2">
           <div class="stocktake-bar ops-panel">
+            <p-select
+              [options]="stocktakeProductOptions()"
+              [(ngModel)]="selectedStocktakeProductId"
+              (onChange)="stocktakeProductIdSignal.set($event.value)"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="All Products"
+              styleClass="filter-select"
+            />
             <input pInputText [(ngModel)]="stocktakeNotes" placeholder="Stocktake notes (e.g., Weekly shelf audit)" class="stocktake-input" fluid />
-            <p-button label="Submit Count" icon="pi pi-check-square" (onClick)="submitStocktake()" [disabled]="items().length === 0" styleClass="submit-count-btn" />
+            <p-button
+              [label]="'Submit Count (' + filteredStocktakeItems().length + ')'"
+              icon="pi pi-check-square"
+              (onClick)="submitStocktake()"
+              [disabled]="filteredStocktakeItems().length === 0"
+              styleClass="submit-count-btn"
+            />
           </div>
 
           <div class="desktop-table">
-            <p-table [value]="items()" styleClass="p-datatable-sm">
+            <p-table [value]="filteredStocktakeItems()" styleClass="p-datatable-sm">
               <ng-template #header>
                 <tr>
                   <th>Product / Flavor</th>
@@ -279,7 +314,7 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
           </div>
 
           <div class="mobile-cards">
-            @for (row of items(); track row.variant_id) {
+            @for (row of filteredStocktakeItems(); track row.variant_id) {
               @let diff = (countedMap[row.variant_id] ?? row.on_hand) - row.on_hand;
               <div class="m-card">
                 <div class="m-card-head">
@@ -398,13 +433,23 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
       min-height: 38px;
       label { font-size: 0.86rem; font-weight: 500; color: var(--text-primary); cursor: pointer; user-select: none; white-space: nowrap; }
     }
-    .stocktake-input { flex: 1 1 260px; min-width: 0; }
+    .stocktake-input { flex: 1 1 240px; min-width: 0; }
+    .ledger-filter-left { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; flex: 1; min-width: 0; }
+    :host ::ng-deep .filter-select { min-width: 210px; }
     @media (max-width: 680px) {
       .toolbar, .stocktake-bar {
         flex-direction: column;
         align-items: stretch;
         gap: 0.7rem;
         padding: 0.8rem;
+      }
+      .ledger-filter-left {
+        width: 100%;
+        flex: none;
+      }
+      :host ::ng-deep .filter-select {
+        width: 100%;
+        min-width: 0;
       }
       .search-wrap {
         flex: none;
@@ -449,13 +494,50 @@ export class InventoryComponent implements OnInit {
   private readonly confirm = inject(ConfirmationService);
 
   readonly items = signal<InventoryRecord[]>([]);
+  readonly allInventory = signal<InventoryRecord[]>([]);
   readonly movements = signal<StockMovement[]>([]);
   readonly stocktakes = signal<Stocktake[]>([]);
 
   search = '';
   lowStockOnly = false;
+  ledgerTypeFilter = '';
+  selectedStocktakeProductId: number | null = null;
+  readonly stocktakeProductIdSignal = signal<number | null>(null);
   stocktakeNotes = '';
   countedMap: Record<number, number | undefined> = {};
+
+  readonly movementTypeOptions = [
+    { label: 'All Types', value: '' },
+    { label: 'Adjustment', value: 'adjustment' },
+    { label: 'Purchase', value: 'purchase' },
+    { label: 'Online Sale', value: 'sale_online' },
+    { label: 'POS Sale', value: 'sale_pos' },
+    { label: 'Return Restock', value: 'return_restock' },
+    { label: 'Return Damaged', value: 'return_damaged' },
+    { label: 'Stocktake', value: 'stocktake' },
+  ];
+
+  readonly stocktakeProductOptions = computed(() => {
+    const seen = new Map<number, string>();
+    for (const row of this.allInventory()) {
+      const prod = row.variant?.product;
+      if (prod?.id && !seen.has(prod.id)) {
+        seen.set(prod.id, prod.name);
+      }
+    }
+    const sorted = Array.from(seen.entries())
+      .map(([value, label]) => ({ label, value }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+
+    return [{ label: 'All Products', value: null as number | null }, ...sorted];
+  });
+
+  readonly filteredStocktakeItems = computed(() => {
+    const pid = this.stocktakeProductIdSignal();
+    const list = this.allInventory();
+    if (pid === null) return list;
+    return list.filter((row) => row.variant?.product?.id === pid);
+  });
 
   adjustDialog = false;
   adjustTargetLabel = '';
@@ -467,18 +549,36 @@ export class InventoryComponent implements OnInit {
 
   loadAll(): void {
     this.loadInventory();
-    this.api.getMovements().subscribe((res) => this.movements.set(res.data));
+    this.loadAllInventoryForStocktake();
+    this.loadMovements();
     this.api.getStocktakes().subscribe((res) => this.stocktakes.set(res.data));
+  }
+
+  loadMovements(): void {
+    this.api.getMovements(undefined, this.ledgerTypeFilter || undefined).subscribe((res) => this.movements.set(res.data));
   }
 
   loadInventory(): void {
     this.api.getInventory(this.search, this.lowStockOnly).subscribe((res) => {
       this.items.set(res.data);
+    });
+  }
+
+  private loadAllInventoryForStocktake(): void {
+    this.api.getInventory().subscribe((res) => {
+      this.allInventory.set(res.data);
       const map: Record<number, number | undefined> = {};
       for (const row of res.data) {
         map[row.variant_id] = row.on_hand;
       }
       this.countedMap = map;
+
+      // Reset product filter if previously selected product no longer exists
+      const pid = this.stocktakeProductIdSignal();
+      if (pid !== null && !res.data.some((r) => r.variant?.product?.id === pid)) {
+        this.selectedStocktakeProductId = null;
+        this.stocktakeProductIdSignal.set(null);
+      }
     });
   }
 
@@ -568,7 +668,7 @@ export class InventoryComponent implements OnInit {
   }
 
   submitStocktake(): void {
-    const items = this.items().map((r) => ({
+    const items = this.filteredStocktakeItems().map((r) => ({
       variant_id: r.variant_id,
       counted_quantity: Number(this.countedMap[r.variant_id] ?? r.on_hand),
     }));
