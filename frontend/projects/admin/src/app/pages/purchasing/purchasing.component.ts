@@ -48,60 +48,123 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
       </p-tablist>
       <p-tabpanels>
         <p-tabpanel value="0">
-          <p-table [value]="purchases()" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr>
-                <th>Reference</th>
-                <th>Date</th>
-                <th>Supplier</th>
-                <th>Items</th>
-                <th>Total Cost</th>
-                <th>Notes</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-p>
-              <tr>
-                <td><code>{{ p.reference_number }}</code></td>
-                <td>{{ p.received_at | date: 'short' }}</td>
-                <td><strong>{{ p.supplier?.name }}</strong></td>
-                <td>
+          <div class="desktop-table">
+            <p-table [value]="purchases()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr>
+                  <th>Reference</th>
+                  <th>Date</th>
+                  <th>Supplier</th>
+                  <th>Items</th>
+                  <th>Total Cost</th>
+                  <th>Notes</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-p>
+                <tr>
+                  <td><code>{{ p.reference_number }}</code></td>
+                  <td>{{ p.received_at | date: 'short' }}</td>
+                  <td><strong>{{ p.supplier?.name }}</strong></td>
+                  <td>
+                    @for (i of p.items || []; track i.id) {
+                      <div class="muted">{{ i.variant?.product?.name }} ({{ i.variant?.flavor }}) × {{ i.quantity }} &#64; {{ i.unit_cost | currency: 'PHP':'symbol':'1.2-2' }}</div>
+                    }
+                  </td>
+                  <td class="mono"><strong>{{ p.total_cost | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
+                  <td>{{ p.notes || '—' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="6" class="empty-cell">No stock-in purchases recorded yet.</td></tr>
+              </ng-template>
+            </p-table>
+          </div>
+
+          <div class="mobile-cards">
+            @for (p of purchases(); track p.id) {
+              <div class="m-card">
+                <div class="m-card-head">
+                  <div>
+                    <code>{{ p.reference_number }}</code>
+                    <div><strong>{{ p.supplier?.name }}</strong></div>
+                  </div>
+                  <strong class="mono">{{ p.total_cost | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+                </div>
+                <div class="muted">{{ p.received_at | date: 'short' }}</div>
+                <div class="items-list">
                   @for (i of p.items || []; track i.id) {
                     <div class="muted">{{ i.variant?.product?.name }} ({{ i.variant?.flavor }}) × {{ i.quantity }} &#64; {{ i.unit_cost | currency: 'PHP':'symbol':'1.2-2' }}</div>
                   }
-                </td>
-                <td><strong>{{ p.total_cost | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
-                <td>{{ p.notes || '—' }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+                </div>
+                @if (p.notes) {
+                  <div class="muted">Notes: {{ p.notes }}</div>
+                }
+              </div>
+            } @empty {
+              <div class="empty-box">
+                <i class="pi pi-truck" aria-hidden="true"></i>
+                <strong>No purchases recorded yet</strong>
+                <p>Use Receive Stock to log supplier deliveries and add sellable stock.</p>
+              </div>
+            }
+          </div>
         </p-tabpanel>
 
         <p-tabpanel value="1">
-          <p-table [value]="suppliers()" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr>
-                <th>Supplier</th>
-                <th>Contact</th>
-                <th>Phone / Email</th>
-                <th>Purchases</th>
-                <th>Status</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-s>
-              <tr>
-                <td><strong>{{ s.name }}</strong></td>
-                <td>{{ s.contact_person || '—' }}</td>
-                <td>{{ s.phone || '—' }} <div class="muted">{{ s.email || '' }}</div></td>
-                <td>{{ s.purchases_count ?? 0 }}</td>
-                <td><p-tag [value]="s.is_active ? 'Active' : 'Inactive'" [severity]="s.is_active ? 'success' : 'warn'" /></td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <div class="desktop-table">
+            <p-table [value]="suppliers()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr>
+                  <th>Supplier</th>
+                  <th>Contact</th>
+                  <th>Phone / Email</th>
+                  <th>Purchases</th>
+                  <th>Status</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-s>
+                <tr>
+                  <td><strong>{{ s.name }}</strong></td>
+                  <td>{{ s.contact_person || '—' }}</td>
+                  <td>{{ s.phone || '—' }} <div class="muted">{{ s.email || '' }}</div></td>
+                  <td class="mono">{{ s.purchases_count ?? 0 }}</td>
+                  <td><p-tag [value]="s.is_active ? 'Active' : 'Inactive'" [severity]="s.is_active ? 'success' : 'warn'" /></td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="empty-cell">No suppliers added yet.</td></tr>
+              </ng-template>
+            </p-table>
+          </div>
+
+          <div class="mobile-cards">
+            @for (s of suppliers(); track s.id) {
+              <div class="m-card">
+                <div class="m-card-head">
+                  <div>
+                    <strong>{{ s.name }}</strong>
+                    @if (s.contact_person) { <div class="muted">{{ s.contact_person }}</div> }
+                  </div>
+                  <p-tag [value]="s.is_active ? 'Active' : 'Inactive'" [severity]="s.is_active ? 'success' : 'warn'" />
+                </div>
+                <div class="m-card-meta">
+                  <span class="muted">{{ s.phone || 'No phone' }} @if (s.email) { · {{ s.email }} }</span>
+                  <strong class="mono">{{ s.purchases_count ?? 0 }} PO(s)</strong>
+                </div>
+              </div>
+            } @empty {
+              <div class="empty-box">
+                <i class="pi pi-building" aria-hidden="true"></i>
+                <strong>No suppliers yet</strong>
+                <p>Add your vape distributors to track restock costs and delivery history.</p>
+              </div>
+            }
+          </div>
         </p-tabpanel>
       </p-tabpanels>
     </p-tabs>
 
-    <p-dialog [(visible)]="supplierDialog" header="New Supplier" [modal]="true" [style]="{ width: '440px' }">
+    <p-dialog [(visible)]="supplierDialog" header="New Supplier" [modal]="true" [style]="{ width: '440px', maxWidth: '94vw' }">
       <div class="form-stack">
         <div class="field"><label>Name *</label><input pInputText [(ngModel)]="supForm.name" fluid /></div>
         <div class="field"><label>Contact Person</label><input pInputText [(ngModel)]="supForm.contact_person" fluid /></div>
@@ -115,7 +178,7 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
       </ng-template>
     </p-dialog>
 
-    <p-dialog [(visible)]="purchaseDialog" header="Receive Stock Purchase" [modal]="true" [style]="{ width: '680px' }">
+    <p-dialog [(visible)]="purchaseDialog" header="Receive Stock Purchase" [modal]="true" [style]="{ width: '680px', maxWidth: '95vw' }">
       <div class="form-stack">
         <div class="field">
           <label>Supplier *</label>
@@ -162,14 +225,16 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
   `,
   styles: `
     .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
-    .actions { display: flex; gap: 0.5rem; }
+    .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
     .muted { font-size: 0.82rem; color: var(--text-secondary); }
+    .items-list { display: flex; flex-direction: column; gap: 0.2rem; padding-top: 0.35rem; border-top: 1px solid var(--surface-border); }
     .form-stack { display: flex; flex-direction: column; gap: 0.9rem; }
     .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.85rem; font-weight: 600; } }
     .check-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; }
-    .lines-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+    .lines-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; overflow-x: auto; }
     .lines-header { display: flex; justify-content: space-between; align-items: center; }
     .line-row { display: grid; grid-template-columns: 2fr 0.7fr 1fr auto; gap: 0.4rem; align-items: center; }
+    @media (max-width: 600px) { .line-row { grid-template-columns: 1fr 1fr; } }
   `,
 })
 export class PurchasingComponent implements OnInit {

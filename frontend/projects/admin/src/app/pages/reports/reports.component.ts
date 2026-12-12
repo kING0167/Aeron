@@ -68,61 +68,135 @@ import { AdminApiService, SmsLog } from 'shared';
               </p-card>
             </div>
 
-            <p-table [value]="r.series || []" styleClass="p-datatable-sm" style="margin-top: 1.25rem">
-              <ng-template #header>
-                <tr><th>Period</th><th>Orders</th><th>Net Sales</th><th>COGS</th><th>Gross Profit</th></tr>
-              </ng-template>
-              <ng-template #body let-row>
-                <tr>
-                  <td><strong>{{ row.period }}</strong></td>
-                  <td>{{ row.orders_count }}</td>
-                  <td>{{ row.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</td>
-                  <td>{{ row.cogs | currency: 'PHP':'symbol':'1.2-2' }}</td>
-                  <td class="profit"><strong>{{ row.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <div class="desktop-table" style="margin-top: 1.25rem">
+              <p-table [value]="r.series || []" styleClass="p-datatable-sm">
+                <ng-template #header>
+                  <tr><th>Period</th><th>Orders</th><th>Net Sales</th><th>COGS</th><th>Gross Profit</th></tr>
+                </ng-template>
+                <ng-template #body let-row>
+                  <tr>
+                    <td><strong>{{ row.period }}</strong></td>
+                    <td class="mono">{{ row.orders_count }}</td>
+                    <td class="mono">{{ row.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</td>
+                    <td class="mono">{{ row.cogs | currency: 'PHP':'symbol':'1.2-2' }}</td>
+                    <td class="profit mono"><strong>{{ row.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </div>
+
+            <div class="mobile-cards" style="margin-top: 1rem">
+              @for (row of r.series || []; track row.period) {
+                <div class="m-card">
+                  <div class="m-card-head">
+                    <strong>{{ row.period }}</strong>
+                    <span class="muted">{{ row.orders_count }} order(s)</span>
+                  </div>
+                  <div class="rep-grid">
+                    <div><span class="muted">Sales</span><strong class="mono">{{ row.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
+                    <div><span class="muted">COGS</span><strong class="mono">{{ row.cogs | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
+                    <div><span class="muted">Profit</span><strong class="profit mono">{{ row.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
+                  </div>
+                </div>
+              }
+            </div>
           }
         </p-tabpanel>
 
         <p-tabpanel value="1">
-          <p-table [value]="bestSellers()" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr><th>Product</th><th>Flavor</th><th>SKU</th><th>Units Sold</th><th>Revenue</th><th>Gross Profit</th></tr>
-            </ng-template>
-            <ng-template #body let-b>
-              <tr>
-                <td><strong>{{ b.product_name }}</strong></td>
-                <td>{{ b.flavor }}</td>
-                <td><code>{{ b.sku }}</code></td>
-                <td><strong>{{ b.units_sold }}</strong></td>
-                <td>{{ b.revenue | currency: 'PHP':'symbol':'1.2-2' }}</td>
-                <td class="profit"><strong>{{ b.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <div class="desktop-table">
+            <p-table [value]="bestSellers()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr><th>Product</th><th>Flavor</th><th>SKU</th><th>Units Sold</th><th>Revenue</th><th>Gross Profit</th></tr>
+              </ng-template>
+              <ng-template #body let-b>
+                <tr>
+                  <td><strong>{{ b.product_name }}</strong></td>
+                  <td>{{ b.flavor }}</td>
+                  <td><code>{{ b.sku }}</code></td>
+                  <td class="mono"><strong>{{ b.units_sold }}</strong></td>
+                  <td class="mono">{{ b.revenue | currency: 'PHP':'symbol':'1.2-2' }}</td>
+                  <td class="profit mono"><strong>{{ b.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="6" class="empty-cell">No sales recorded in the last 30 days.</td></tr>
+              </ng-template>
+            </p-table>
+          </div>
+
+          <div class="mobile-cards">
+            @for (b of bestSellers(); track b.sku) {
+              <div class="m-card">
+                <div class="m-card-head">
+                  <div>
+                    <strong>{{ b.product_name }}</strong>
+                    <div class="muted">{{ b.flavor }} · <code>{{ b.sku }}</code></div>
+                  </div>
+                  <strong class="mono">{{ b.units_sold }} sold</strong>
+                </div>
+                <div class="m-card-meta">
+                  <span class="muted">Rev: <strong class="mono">{{ b.revenue | currency: 'PHP':'symbol':'1.2-2' }}</strong></span>
+                  <span class="profit mono"><strong>Profit: {{ b.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</strong></span>
+                </div>
+              </div>
+            } @empty {
+              <div class="empty-box">
+                <i class="pi pi-chart-bar" aria-hidden="true"></i>
+                <strong>No best sellers yet</strong>
+                <p>Completed online and POS orders will rank top flavors here.</p>
+              </div>
+            }
+          </div>
         </p-tabpanel>
 
         <p-tabpanel value="2">
           <div class="broadcast-box">
-            <input pInputText [(ngModel)]="broadcastMsg" placeholder="Factual restock notice for opted-in customers (RA 11900 compliant)..." style="flex: 1" />
+            <input pInputText [(ngModel)]="broadcastMsg" placeholder="Factual restock notice for opted-in customers (RA 11900 compliant)..." class="broadcast-input" />
             <p-button label="Send to Opted-In Customers" icon="pi pi-send" (onClick)="sendBroadcast()" [disabled]="!broadcastMsg.trim()" />
           </div>
 
-          <p-table [value]="smsLogs()" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr><th>Date</th><th>Phone</th><th>Trigger</th><th>Message</th><th>Status</th></tr>
-            </ng-template>
-            <ng-template #body let-s>
-              <tr>
-                <td>{{ s.created_at | date: 'short' }}</td>
-                <td><code>{{ s.recipient_phone }}</code></td>
-                <td><p-tag [value]="s.trigger_type" severity="info" /></td>
-                <td>{{ s.message }}</td>
-                <td><p-tag [value]="s.status" [severity]="s.status === 'failed' ? 'danger' : 'success'" /></td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <div class="desktop-table">
+            <p-table [value]="smsLogs()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr><th>Date</th><th>Phone</th><th>Trigger</th><th>Message</th><th>Status</th></tr>
+              </ng-template>
+              <ng-template #body let-s>
+                <tr>
+                  <td>{{ s.created_at | date: 'short' }}</td>
+                  <td><code>{{ s.recipient_phone }}</code></td>
+                  <td><p-tag [value]="s.trigger_type" severity="info" /></td>
+                  <td>{{ s.message }}</td>
+                  <td><p-tag [value]="s.status" [severity]="s.status === 'failed' ? 'danger' : 'success'" /></td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="empty-cell">No SMS notifications sent yet.</td></tr>
+              </ng-template>
+            </p-table>
+          </div>
+
+          <div class="mobile-cards">
+            @for (s of smsLogs(); track s.id) {
+              <div class="m-card">
+                <div class="m-card-head">
+                  <code>{{ s.recipient_phone }}</code>
+                  <p-tag [value]="s.status" [severity]="s.status === 'failed' ? 'danger' : 'success'" />
+                </div>
+                <div class="sms-body">{{ s.message }}</div>
+                <div class="m-card-meta">
+                  <p-tag [value]="s.trigger_type" severity="info" />
+                  <span class="muted">{{ s.created_at | date: 'short' }}</span>
+                </div>
+              </div>
+            } @empty {
+              <div class="empty-box">
+                <i class="pi pi-send" aria-hidden="true"></i>
+                <strong>No SMS logs yet</strong>
+                <p>Order updates, low-stock alerts, and opt-in restock notices will appear here.</p>
+              </div>
+            }
+          </div>
         </p-tabpanel>
       </p-tabpanels>
     </p-tabs>
@@ -135,6 +209,9 @@ import { AdminApiService, SmsLog } from 'shared';
     .kpi { font-size: 1.5rem; font-weight: 700; }
     .profit { color: #16a34a; }
     .muted { font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.2rem; }
+    .broadcast-input { flex: 1 1 240px; min-width: 0; }
+    .rep-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; div { display: flex; flex-direction: column; gap: 0.15rem; strong { font-size: 0.85rem; } } }
+    .sms-body { font-size: 0.86rem; color: var(--text-primary); line-height: 1.4; overflow-wrap: anywhere; }
     .ch-row { display: flex; justify-content: space-between; font-size: 0.9rem; padding: 0.2rem 0; }
   `,
 })
