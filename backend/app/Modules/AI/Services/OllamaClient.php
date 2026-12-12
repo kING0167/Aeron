@@ -48,7 +48,8 @@ class OllamaClient
             'messages' => $messages,
             'stream' => false,
             'options' => [
-                'temperature' => 0.2,
+                'temperature' => 0.1,
+                'num_ctx' => 8192,
             ],
         ];
 

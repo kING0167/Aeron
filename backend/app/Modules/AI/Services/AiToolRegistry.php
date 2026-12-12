@@ -44,6 +44,7 @@ class AiToolRegistry
             $this->tool('get_order_details', 'Get full details of a specific order by its order_number.', [
                 'order_number' => ['type' => 'string', 'description' => 'Exact order number, e.g., ORD-... or POS-...'],
             ], ['order_number']),
+            $this->tool('list_suppliers', 'List active suppliers with their IDs, names, and contact info.', []),
 
             // Approval-gated proposal tools (never mutate immediately!)
             $this->tool('propose_stock_adjustment', 'Prepare a stock adjustment proposal for owner approval. Does NOT change stock until approved.', [
@@ -107,6 +108,7 @@ class AiToolRegistry
             ],
             'list_recent_orders' => $this->listRecentOrders($arguments),
             'get_order_details' => $this->getOrderDetails((string) ($arguments['order_number'] ?? '')),
+            'list_suppliers' => $this->listSuppliers(),
             'propose_stock_adjustment' => $this->createProposal($conversation, $name, $arguments, $this->summarizeStockAdjustment($arguments)),
             'propose_purchase' => $this->createProposal($conversation, $name, $arguments, $this->summarizePurchase($arguments)),
             'propose_price_change' => $this->createProposal($conversation, $name, $arguments, $this->summarizePriceChange($arguments)),
@@ -144,7 +146,9 @@ class AiToolRegistry
     private function getStockLevels(array $args): array
     {
         $locationId = Location::defaultId();
-        $search = isset($args['search']) ? trim((string) $args['search']) : '';
+        $rawSearch = isset($args['search']) ? trim((string) $args['search']) : '';
+        $ignoredSearch = ['all', 'total', 'everything', 'stock', 'stocks', 'inventory', 'items', 'products', 'null', 'none', '*'];
+        $search = in_array(strtolower($rawSearch), $ignoredSearch, true) ? '' : $rawSearch;
 
         $query = Inventory::query()
             ->with(['variant.product:id,name,brand'])
@@ -159,7 +163,13 @@ class AiToolRegistry
             });
         }
 
-        $items = $query->limit(30)->get()->map(fn (Inventory $inv) => [
+        $allRows = $query->get();
+        $totalOnHand = (int) $allRows->sum('on_hand');
+        $totalReserved = (int) $allRows->sum('reserved');
+        $totalAvailable = (int) $allRows->sum(fn (Inventory $inv) => max(0, $inv->on_hand - $inv->reserved));
+        $lowStockCount = $allRows->filter(fn (Inventory $inv) => $inv->on_hand <= ($inv->variant?->low_stock_threshold ?? 5))->count();
+
+        $items = $allRows->take(40)->map(fn (Inventory $inv) => [
             'variant_id' => $inv->variant_id,
             'product' => $inv->variant?->product?->name,
             'brand' => $inv->variant?->product?->brand,
@@ -171,9 +181,17 @@ class AiToolRegistry
             'reserved' => $inv->reserved,
             'available' => $inv->available,
             'low_stock_threshold' => $inv->variant?->low_stock_threshold,
-        ])->all();
+        ])->values()->all();
 
-        return ['count' => count($items), 'items' => $items];
+        return [
+            'filter_applied' => $search !== '' ? $search : null,
+            'total_variants' => $allRows->count(),
+            'total_on_hand' => $totalOnHand,
+            'total_reserved' => $totalReserved,
+            'total_available' => $totalAvailable,
+            'low_stock_count' => $lowStockCount,
+            'items' => $items,
+        ];
     }
 
     /**
@@ -210,10 +228,17 @@ class AiToolRegistry
     private function listRecentOrders(array $args): array
     {
         $limit = max(1, min(25, (int) ($args['limit'] ?? 10)));
+        $validStatuses = ['placed', 'confirmed', 'out_for_delivery', 'delivered', 'completed', 'cancelled', 'failed_delivery'];
+        $validChannels = ['online', 'pos'];
+
+        $rawStatus = strtolower(trim((string) ($args['status'] ?? '')));
+        $rawChannel = strtolower(trim((string) ($args['channel'] ?? '')));
+        $status = in_array($rawStatus, $validStatuses, true) ? $rawStatus : null;
+        $channel = in_array($rawChannel, $validChannels, true) ? $rawChannel : null;
 
         $orders = Order::query()
-            ->when(! empty($args['status']), fn ($q) => $q->where('status', (string) $args['status']))
-            ->when(! empty($args['channel']), fn ($q) => $q->where('channel', (string) $args['channel']))
+            ->when($status !== null, fn ($q) => $q->where('status', $status))
+            ->when($channel !== null, fn ($q) => $q->where('channel', $channel))
             ->orderByDesc('id')
             ->limit($limit)
             ->get()
@@ -227,7 +252,25 @@ class AiToolRegistry
                 'created_at' => $o->created_at?->toDateTimeString(),
             ])->all();
 
-        return ['count' => count($orders), 'orders' => $orders];
+        return [
+            'total_orders_in_store' => Order::query()->count(),
+            'returned_count' => count($orders),
+            'orders' => $orders,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function listSuppliers(): array
+    {
+        $suppliers = Supplier::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'contact_person', 'phone'])
+            ->all();
+
+        return ['count' => count($suppliers), 'suppliers' => $suppliers];
     }
 
     /**
