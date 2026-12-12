@@ -537,7 +537,7 @@ interface HeroSlide {
       font-weight: 500;
 
       &.active {
-        background: rgba(212, 175, 55, 0.16);
+        background: color-mix(in srgb, var(--stage-accent, var(--color-accent)) 20%, transparent);
         border-color: var(--stage-accent, var(--color-accent));
         color: #ffffff;
         font-weight: 600;
@@ -712,7 +712,7 @@ export class ProductStageHeroComponent implements OnChanges {
             product: p,
             variant: v,
             ghostTitle: this.makeGhostWord(p.name),
-            mood: this.resolveMood(`${p.name} ${v.flavor}`),
+            mood: this.resolveMood(v.flavor || p.name),
           };
         });
     }
@@ -723,7 +723,7 @@ export class ProductStageHeroComponent implements OnChanges {
       product: solo,
       variant: v,
       ghostTitle: this.makeGhostWord(v.flavor || solo.name),
-      mood: this.resolveMood(`${solo.name} ${v.flavor}`),
+      mood: this.resolveMood(v.flavor || solo.name),
     }));
   });
 
@@ -821,24 +821,93 @@ export class ProductStageHeroComponent implements OnChanges {
 
   private resolveMood(label: string): MoodPalette {
     const s = label.toLowerCase();
+
+    // Check specific flavor notes BEFORE generic cooling words ("ice", "cool", "frost")
+    // so flavors like "Mango Ice", "Grape Ice", "Matcha Ice" each keep their own distinct color.
+    if (s.includes('strawberry') && (s.includes('cream') || s.includes('milk'))) {
+      return { bg: '#1e0d15', glow: 'rgba(249, 168, 212, 0.25)', accent: '#f9a8d4' };
+    }
+    if (s.includes('straw') || s.includes('cherry') || s.includes('raspberry')) {
+      return { bg: '#1d070c', glow: 'rgba(244, 63, 94, 0.26)', accent: '#f43f5e' };
+    }
+    if (s.includes('watermelon')) {
+      return { bg: '#1c090d', glow: 'rgba(251, 113, 133, 0.26)', accent: '#fb7185' };
+    }
+    if (s.includes('mixed') && s.includes('berr')) {
+      return { bg: '#1a0818', glow: 'rgba(236, 72, 153, 0.26)', accent: '#ec4899' };
+    }
+    if (s.includes('blueberry')) {
+      return { bg: '#071024', glow: 'rgba(59, 130, 246, 0.28)', accent: '#60a5fa' };
+    }
+    if (s.includes('blackcurrant') || s.includes('currant') || s.includes('blackberry')) {
+      return { bg: '#14081f', glow: 'rgba(168, 85, 247, 0.27)', accent: '#a855f7' };
+    }
+    if (s.includes('grape') || s.includes('plum')) {
+      return { bg: '#110a22', glow: 'rgba(139, 92, 246, 0.27)', accent: '#8b5cf6' };
+    }
+    if (s.includes('taro') || s.includes('ube')) {
+      return { bg: '#160e24', glow: 'rgba(192, 132, 252, 0.25)', accent: '#c084fc' };
+    }
+    if (s.includes('bubble') || s.includes('cotton') || s.includes('candy')) {
+      return { bg: '#1b0821', glow: 'rgba(232, 121, 249, 0.26)', accent: '#e879f9' };
+    }
+    if (s.includes('lychee') || s.includes('guava') || s.includes('dragon') || s.includes('rose')) {
+      return { bg: '#1c0b16', glow: 'rgba(244, 114, 182, 0.25)', accent: '#f472b6' };
+    }
+    if (s.includes('mango')) {
+      return { bg: '#1c1104', glow: 'rgba(245, 158, 11, 0.27)', accent: '#f59e0b' };
+    }
+    if (s.includes('banana') || s.includes('pineapple') || s.includes('lemon')) {
+      return { bg: '#1a1705', glow: 'rgba(250, 204, 21, 0.25)', accent: '#facc15' };
+    }
+    if (s.includes('peach') || s.includes('orange') || s.includes('passion') || s.includes('tangerine')) {
+      return { bg: '#1e0e06', glow: 'rgba(251, 146, 60, 0.26)', accent: '#fb923c' };
+    }
+    if (s.includes('matcha') || s.includes('green tea')) {
+      return { bg: '#081a0d', glow: 'rgba(74, 222, 128, 0.25)', accent: '#4ade80' };
+    }
+    if (s.includes('apple') || s.includes('melon') || s.includes('kiwi') || s.includes('lime') || s.includes('honeydew')) {
+      return { bg: '#061811', glow: 'rgba(52, 211, 153, 0.25)', accent: '#34d399' };
+    }
+    if (s.includes('yakult') || s.includes('yogurt') || s.includes('yoghurt')) {
+      return { bg: '#1a130b', glow: 'rgba(253, 186, 116, 0.25)', accent: '#fdba74' };
+    }
+    if (s.includes('hawhaw') || s.includes('milk') || s.includes('vanilla') || s.includes('cream')) {
+      return { bg: '#10141c', glow: 'rgba(226, 232, 240, 0.22)', accent: '#e2e8f0' };
+    }
+    if (
+      s.includes('ovalteen') ||
+      s.includes('ovaltine') ||
+      s.includes('choco') ||
+      s.includes('cocoa') ||
+      s.includes('coffee') ||
+      s.includes('mocha') ||
+      s.includes('caramel') ||
+      s.includes('cola') ||
+      s.includes('tobacco')
+    ) {
+      return { bg: '#190f08', glow: 'rgba(217, 119, 6, 0.26)', accent: '#d97706' };
+    }
+    if (s.includes('berry')) {
+      return { bg: '#190814', glow: 'rgba(244, 63, 94, 0.25)', accent: '#fb7185' };
+    }
     if (s.includes('menthol') || s.includes('mint') || s.includes('ice') || s.includes('cool') || s.includes('frost')) {
-      return { bg: '#07131a', glow: 'rgba(56, 189, 248, 0.24)', accent: '#38bdf8' };
+      return { bg: '#06141c', glow: 'rgba(56, 189, 248, 0.26)', accent: '#38bdf8' };
     }
-    if (s.includes('straw') || s.includes('berry') || s.includes('cherry') || s.includes('watermelon') || s.includes('dragon')) {
-      return { bg: '#18080e', glow: 'rgba(251, 113, 133, 0.24)', accent: '#fb7185' };
+
+    // Deterministic curated fallback so any custom flavor name gets its own rich studio tint
+    const fallbacks: MoodPalette[] = [
+      { bg: '#0e0d0a', glow: 'rgba(212, 175, 55, 0.24)', accent: '#d4af37' },
+      { bg: '#071519', glow: 'rgba(45, 212, 191, 0.24)', accent: '#2dd4bf' },
+      { bg: '#170a1c', glow: 'rgba(217, 70, 239, 0.24)', accent: '#d946ef' },
+      { bg: '#1a0c0a', glow: 'rgba(248, 113, 113, 0.24)', accent: '#f87171' },
+      { bg: '#0a1220', glow: 'rgba(129, 140, 248, 0.24)', accent: '#818cf8' },
+      { bg: '#141707', glow: 'rgba(163, 230, 53, 0.24)', accent: '#a3e635' },
+    ];
+    let hash = 0;
+    for (let i = 0; i < s.length; i++) {
+      hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
     }
-    if (s.includes('bubble') || s.includes('cotton') || s.includes('lychee') || s.includes('guava')) {
-      return { bg: '#150a1b', glow: 'rgba(232, 121, 249, 0.22)', accent: '#e879f9' };
-    }
-    if (s.includes('grape') || s.includes('taro') || s.includes('plum') || s.includes('blueberry')) {
-      return { bg: '#100a1d', glow: 'rgba(167, 139, 250, 0.24)', accent: '#a78bfa' };
-    }
-    if (s.includes('mango') || s.includes('peach') || s.includes('passion') || s.includes('orange') || s.includes('lemon')) {
-      return { bg: '#191106', glow: 'rgba(245, 158, 11, 0.24)', accent: '#f59e0b' };
-    }
-    if (s.includes('apple') || s.includes('melon') || s.includes('kiwi') || s.includes('lime') || s.includes('matcha')) {
-      return { bg: '#071610', glow: 'rgba(52, 211, 153, 0.22)', accent: '#34d399' };
-    }
-    return { bg: '#0e0d0a', glow: 'rgba(212, 175, 55, 0.22)', accent: '#d4af37' };
+    return fallbacks[hash % fallbacks.length];
   }
 }
