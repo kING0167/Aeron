@@ -64,13 +64,33 @@ class InventoryController extends Controller
     public function movements(Request $request): JsonResponse
     {
         $movements = StockMovement::query()
-            ->with(['variant.product:id,name,brand', 'user:id,name', 'location:id,name'])
+            ->with([
+                'variant' => fn ($q) => $q->withTrashed()->with(['product' => fn ($pq) => $pq->withTrashed()->select('id', 'name', 'brand')]),
+                'user:id,name',
+                'location:id,name',
+            ])
             ->when($request->filled('variant_id'), fn ($q) => $q->where('variant_id', $request->integer('variant_id')))
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')->toString()))
             ->orderByDesc('id')
             ->paginate($request->integer('per_page', 30));
 
         return response()->json($movements);
+    }
+
+    public function destroyMovement(StockMovement $movement, AuditLogger $auditLogger): JsonResponse
+    {
+        $id = $movement->id;
+        $meta = [
+            'variant_id' => $movement->variant_id,
+            'type' => $movement->type,
+            'quantity' => $movement->quantity,
+            'reason' => $movement->reason,
+        ];
+        $movement->delete();
+
+        $auditLogger->log('inventory.movement.deleted', StockMovement::class, $id, $meta);
+
+        return response()->json(['message' => 'Stock movement deleted.']);
     }
 
     public function adjust(

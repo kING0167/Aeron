@@ -90,11 +90,13 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/inventory', [InventoryController::class, 'index'])->middleware('permission:inventory.view');
         Route::get('/inventory/low-stock', [InventoryController::class, 'lowStock'])->middleware('permission:inventory.view');
         Route::get('/inventory/movements', [InventoryController::class, 'movements'])->middleware('permission:inventory.view');
+        Route::delete('/inventory/movements/{movement}', [InventoryController::class, 'destroyMovement'])->middleware('permission:inventory.adjust');
         Route::post('/inventory/adjust', [InventoryController::class, 'adjust'])->middleware('permission:inventory.adjust');
 
         Route::get('/stocktakes', [StocktakeController::class, 'index'])->middleware('permission:inventory.view');
         Route::get('/stocktakes/{stocktake}', [StocktakeController::class, 'show'])->middleware('permission:inventory.view');
         Route::post('/stocktakes', [StocktakeController::class, 'store'])->middleware('permission:inventory.stocktake');
+        Route::delete('/stocktakes/{stocktake}', [StocktakeController::class, 'destroy'])->middleware('permission:inventory.stocktake');
 
         // Suppliers & Purchases
         Route::get('/suppliers', [SupplierController::class, 'index'])->middleware('permission:purchasing.view');

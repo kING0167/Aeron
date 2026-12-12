@@ -106,6 +106,10 @@ export class AdminApiService {
     return this.http.get<PaginatedResponse<StockMovement>>(`${this.base}/inventory/movements`, { params });
   }
 
+  deleteMovement(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/inventory/movements/${id}`);
+  }
+
   adjustStock(body: { variant_id: number; quantity: number; reason: string }): Observable<{ data: StockMovement }> {
     return this.http.post<{ data: StockMovement }>(`${this.base}/inventory/adjust`, body);
   }
@@ -116,6 +120,10 @@ export class AdminApiService {
 
   createStocktake(body: { notes?: string; items: Array<{ variant_id: number; counted_quantity: number }> }): Observable<{ data: Stocktake }> {
     return this.http.post<{ data: Stocktake }>(`${this.base}/stocktakes`, body);
+  }
+
+  deleteStocktake(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/stocktakes/${id}`);
   }
 
   // Suppliers & Purchases

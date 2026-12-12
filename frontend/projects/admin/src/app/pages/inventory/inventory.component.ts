@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -158,12 +158,13 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
                   <th>Balance</th>
                   <th>Reason</th>
                   <th>By</th>
+                  <th style="width: 72px">Action</th>
                 </tr>
               </ng-template>
               <ng-template #body let-m>
                 <tr>
                   <td>{{ m.created_at | date: 'short' }}</td>
-                  <td>{{ m.variant?.product?.name }} — {{ m.variant?.flavor }}</td>
+                  <td>{{ m.variant?.product?.name || 'Archived' }} — {{ m.variant?.flavor }}</td>
                   <td><p-tag [value]="m.type" severity="info" /></td>
                   <td class="mono" [class.pos]="m.quantity > 0" [class.neg]="m.quantity < 0">
                     <strong>{{ m.quantity > 0 ? '+' + m.quantity : m.quantity }}</strong>
@@ -171,10 +172,20 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
                   <td class="mono">{{ m.balance_after }}</td>
                   <td>{{ m.reason || '—' }}</td>
                   <td>{{ m.user?.name || 'System' }}</td>
+                  <td>
+                    <p-button
+                      icon="pi pi-trash"
+                      severity="danger"
+                      [text]="true"
+                      size="small"
+                      [ariaLabel]="'Delete ledger entry ' + m.id"
+                      (onClick)="deleteMovement(m)"
+                    />
+                  </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="7" class="empty-cell">No stock movements recorded yet.</td></tr>
+                <tr><td colspan="8" class="empty-cell">No stock movements recorded yet.</td></tr>
               </ng-template>
             </p-table>
           </div>
@@ -198,6 +209,9 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
                 @if (m.reason) {
                   <div class="muted">{{ m.reason }}</div>
                 }
+                <div class="m-card-actions">
+                  <p-button label="Delete Entry" icon="pi pi-trash" size="small" severity="danger" [text]="true" (onClick)="deleteMovement(m)" />
+                </div>
               </div>
             } @empty {
               <div class="empty-box">
@@ -267,7 +281,7 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
           <div class="desktop-table">
             <p-table [value]="stocktakes()" styleClass="p-datatable-sm">
               <ng-template #header>
-                <tr><th>Reference</th><th>Completed</th><th>Items</th><th>Notes</th></tr>
+                <tr><th>Reference</th><th>Completed</th><th>Items</th><th>Notes</th><th style="width: 80px">Action</th></tr>
               </ng-template>
               <ng-template #body let-s>
                 <tr>
@@ -275,10 +289,20 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
                   <td>{{ s.completed_at | date: 'short' }}</td>
                   <td class="mono">{{ s.items_count }}</td>
                   <td>{{ s.notes || '—' }}</td>
+                  <td>
+                    <p-button
+                      icon="pi pi-trash"
+                      severity="danger"
+                      [text]="true"
+                      size="small"
+                      [ariaLabel]="'Delete stocktake ' + s.reference_number"
+                      (onClick)="deleteStocktake(s)"
+                    />
+                  </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="4" class="empty-cell">No stocktakes submitted yet.</td></tr>
+                <tr><td colspan="5" class="empty-cell">No stocktakes submitted yet.</td></tr>
               </ng-template>
             </p-table>
           </div>
@@ -290,6 +314,9 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
                   <span class="mono">{{ s.items_count }} item(s)</span>
                 </div>
                 <div class="muted">{{ s.completed_at | date: 'short' }} @if (s.notes) { · {{ s.notes }} }</div>
+                <div class="m-card-actions">
+                  <p-button label="Delete Stocktake" icon="pi pi-trash" size="small" severity="danger" [text]="true" (onClick)="deleteStocktake(s)" />
+                </div>
               </div>
             } @empty {
               <div class="muted">No stocktakes submitted yet.</div>
@@ -335,6 +362,7 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
 export class InventoryComponent implements OnInit {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
 
   readonly items = signal<InventoryRecord[]>([]);
   readonly movements = signal<StockMovement[]>([]);
@@ -388,16 +416,70 @@ export class InventoryComponent implements OnInit {
   }
 
   archiveVariant(row: InventoryRecord): void {
-    this.api.archiveVariant(row.variant_id).subscribe({
-      next: () => {
-        this.toast.add({
-          severity: 'info',
-          summary: 'Variant Archived',
-          detail: `${row.variant?.product?.name ?? 'Product'} — ${row.variant?.flavor ?? ''} removed from active inventory.`,
+    const label = `${row.variant?.product?.name ?? 'Product'} — ${row.variant?.flavor ?? ''}`;
+    this.confirm.confirm({
+      header: 'Archive Inventory Item',
+      message: `Remove "${label}" from active inventory and storefront?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Archive',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.archiveVariant(row.variant_id).subscribe({
+          next: () => {
+            this.toast.add({
+              severity: 'info',
+              summary: 'Variant Archived',
+              detail: `${label} removed from active inventory.`,
+            });
+            this.loadAll();
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not archive variant.' }),
         });
-        this.loadAll();
       },
-      error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not archive variant.' }),
+    });
+  }
+
+  deleteMovement(m: StockMovement): void {
+    this.confirm.confirm({
+      header: 'Delete Ledger Entry',
+      message: `Delete this ${m.type} movement (${m.quantity > 0 ? '+' + m.quantity : m.quantity}) from the stock ledger?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.deleteMovement(m.id).subscribe({
+          next: () => {
+            this.toast.add({ severity: 'info', summary: 'Deleted', detail: 'Stock ledger entry deleted.' });
+            this.loadAll();
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete ledger entry.' }),
+        });
+      },
+    });
+  }
+
+  deleteStocktake(s: Stocktake): void {
+    this.confirm.confirm({
+      header: 'Delete Stocktake Record',
+      message: `Permanently delete stocktake "${s.reference_number}"?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.deleteStocktake(s.id).subscribe({
+          next: (res) => {
+            this.toast.add({ severity: 'info', summary: 'Deleted', detail: res.message });
+            this.loadAll();
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete stocktake.' }),
+        });
+      },
     });
   }
 

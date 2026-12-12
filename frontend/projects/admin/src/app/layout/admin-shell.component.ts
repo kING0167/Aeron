@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { AuthService } from 'shared';
 import { AiStateService } from '../services/ai-state.service';
@@ -12,9 +13,10 @@ interface NavGroup {
 
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, ToastModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, ConfirmDialogModule, ToastModule],
   template: `
     <p-toast position="top-right" />
+    <p-confirmdialog [style]="{ width: '440px', maxWidth: '94vw' }" />
     <div class="shell" [class.sidebar-open]="mobileMenuOpen()">
       @if (mobileMenuOpen()) {
         <div class="mobile-backdrop" (click)="mobileMenuOpen.set(false)"></div>

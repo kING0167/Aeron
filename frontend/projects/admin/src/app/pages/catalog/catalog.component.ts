@@ -1,7 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -636,6 +636,7 @@ import { AdminApiService, Category, compressImageIfNeeded, formatFileSize, Produ
 export class CatalogComponent implements OnInit {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
 
   readonly categories = signal<Category[]>([]);
   readonly products = signal<Product[]>([]);
@@ -797,12 +798,23 @@ export class CatalogComponent implements OnInit {
   }
 
   deleteCategory(cat: Category): void {
-    this.api.deleteCategory(cat.id).subscribe({
-      next: () => {
-        this.toast.add({ severity: 'info', summary: 'Deleted', detail: `Category "${cat.name}" removed.` });
-        this.loadCategories();
+    this.confirm.confirm({
+      header: 'Delete Category',
+      message: `Are you sure you want to delete category "${cat.name}"?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.deleteCategory(cat.id).subscribe({
+          next: () => {
+            this.toast.add({ severity: 'info', summary: 'Deleted', detail: `Category "${cat.name}" removed.` });
+            this.loadCategories();
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Cannot Delete', detail: err.error?.message || 'Category has products.' }),
+        });
       },
-      error: (err) => this.toast.add({ severity: 'error', summary: 'Cannot Delete', detail: err.error?.message || 'Category has products.' }),
     });
   }
 
@@ -924,9 +936,20 @@ export class CatalogComponent implements OnInit {
   }
 
   archiveProduct(p: Product): void {
-    this.api.archiveProduct(p.id).subscribe(() => {
-      this.toast.add({ severity: 'info', summary: 'Archived', detail: `${p.name} archived.` });
-      this.loadProducts();
+    this.confirm.confirm({
+      header: 'Archive Product',
+      message: `Archive "${p.name}" and remove all its flavors from active inventory and storefront?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Archive',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.archiveProduct(p.id).subscribe(() => {
+          this.toast.add({ severity: 'info', summary: 'Archived', detail: `${p.name} archived.` });
+          this.loadProducts();
+        });
+      },
     });
   }
 

@@ -1,11 +1,12 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { AdminApiService, AiAction, AiConversation } from 'shared';
 
 @Injectable({ providedIn: 'root' })
 export class AiStateService {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
 
   readonly status = signal<any>(null);
   readonly chatModels = signal<string[]>([]);
@@ -101,27 +102,39 @@ export class AiStateService {
       return;
     }
 
-    this.api.deleteAiConversation(id).subscribe({
-      next: () => {
-        const remaining = this.conversations().filter((c) => c.id !== id);
-        this.conversations.set(remaining);
+    const title = this.conversations().find((c) => c.id === id)?.title ?? 'this conversation';
+    this.confirm.confirm({
+      header: 'Delete Conversation',
+      message: `Permanently delete "${title}" and its messages?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.deleteAiConversation(id).subscribe({
+          next: () => {
+            const remaining = this.conversations().filter((c) => c.id !== id);
+            this.conversations.set(remaining);
 
-        if (this.activeConversation()?.id === id) {
-          if (remaining.length > 0) {
-            this.selectConversation(remaining[0].id);
-          } else {
-            this.activeConversation.set(null);
-          }
-        }
+            if (this.activeConversation()?.id === id) {
+              if (remaining.length > 0) {
+                this.selectConversation(remaining[0].id);
+              } else {
+                this.activeConversation.set(null);
+              }
+            }
 
-        this.loadPendingActions();
-        this.toast.add({ severity: 'info', summary: 'Deleted', detail: 'Conversation removed.' });
-      },
-      error: (err) => {
-        this.toast.add({
-          severity: 'error',
-          summary: 'Delete Failed',
-          detail: err.error?.message || 'Could not delete conversation.',
+            this.loadPendingActions();
+            this.toast.add({ severity: 'info', summary: 'Deleted', detail: 'Conversation removed.' });
+          },
+          error: (err) => {
+            this.toast.add({
+              severity: 'error',
+              summary: 'Delete Failed',
+              detail: err.error?.message || 'Could not delete conversation.',
+            });
+          },
         });
       },
     });

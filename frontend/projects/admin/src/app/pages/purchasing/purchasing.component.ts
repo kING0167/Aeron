@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -310,6 +310,7 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
 export class PurchasingComponent implements OnInit {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
 
   readonly suppliers = signal<Supplier[]>([]);
   readonly purchases = signal<Purchase[]>([]);
@@ -388,22 +389,44 @@ export class PurchasingComponent implements OnInit {
   }
 
   deletePurchase(p: Purchase): void {
-    this.api.deletePurchase(p.id).subscribe({
-      next: (res) => {
-        this.toast.add({ severity: 'info', summary: 'Purchase Deleted', detail: res.message });
-        this.loadAll();
+    this.confirm.confirm({
+      header: 'Delete Stock Purchase',
+      message: `Delete purchase "${p.reference_number}" and reverse its received stock quantities?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.deletePurchase(p.id).subscribe({
+          next: (res) => {
+            this.toast.add({ severity: 'info', summary: 'Purchase Deleted', detail: res.message });
+            this.loadAll();
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete purchase.' }),
+        });
       },
-      error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete purchase.' }),
     });
   }
 
   deleteSupplier(s: Supplier): void {
-    this.api.deleteSupplier(s.id).subscribe({
-      next: (res) => {
-        this.toast.add({ severity: 'info', summary: 'Supplier Updated', detail: res.message });
-        this.loadAll();
+    this.confirm.confirm({
+      header: 'Delete Supplier',
+      message: `Are you sure you want to delete supplier "${s.name}"?`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.deleteSupplier(s.id).subscribe({
+          next: (res) => {
+            this.toast.add({ severity: 'info', summary: 'Supplier Updated', detail: res.message });
+            this.loadAll();
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete supplier.' }),
+        });
       },
-      error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete supplier.' }),
     });
   }
 }

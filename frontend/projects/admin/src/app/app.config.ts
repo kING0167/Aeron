@@ -8,7 +8,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { provideRouter } from '@angular/router';
 import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { authInterceptor, provideApiBaseUrl } from 'shared';
 import { routes } from './app.routes';
@@ -40,6 +40,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([authInterceptor])),
     provideApiBaseUrl('/api/v1'),
     MessageService,
+    ConfirmationService,
     providePrimeNG({
       theme: {
         preset: AdminCobaltPreset,

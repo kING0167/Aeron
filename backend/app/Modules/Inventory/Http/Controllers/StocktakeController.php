@@ -5,8 +5,10 @@ namespace App\Modules\Inventory\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Inventory\Actions\CreateStocktakeAction;
 use App\Modules\Inventory\Models\Stocktake;
+use App\Modules\Settings\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class StocktakeController extends Controller
 {
@@ -43,5 +45,20 @@ class StocktakeController extends Controller
         );
 
         return response()->json(['data' => $stocktake], 201);
+    }
+
+    public function destroy(Stocktake $stocktake, AuditLogger $auditLogger): JsonResponse
+    {
+        $ref = $stocktake->reference_number;
+        $id = $stocktake->id;
+
+        DB::transaction(function () use ($stocktake): void {
+            $stocktake->items()->delete();
+            $stocktake->delete();
+        });
+
+        $auditLogger->log('inventory.stocktake.deleted', Stocktake::class, $id, ['reference_number' => $ref]);
+
+        return response()->json(['message' => "Stocktake {$ref} deleted."]);
     }
 }
