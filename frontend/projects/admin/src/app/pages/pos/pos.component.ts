@@ -92,28 +92,65 @@ interface CartLine {
               <p>Closed shift summaries and cash drawer variance logs will appear here.</p>
             </div>
           } @else {
-            <p-table [value]="pastShifts()" styleClass="p-datatable-sm">
-              <ng-template #header>
-                <tr><th>Opened</th><th>Closed</th><th>Opening</th><th>Expected</th><th>Counted</th><th>Variance</th></tr>
-              </ng-template>
-              <ng-template #body let-sh>
-                <tr>
-                  <td>{{ sh.opened_at | date: 'short' }}</td>
-                  <td>{{ sh.closed_at ? (sh.closed_at | date: 'short') : 'Open' }}</td>
-                  <td class="mono">{{ sh.opening_cash | currency: 'PHP':'symbol':'1.2-2' }}</td>
-                  <td class="mono">{{ sh.expected_cash != null ? (sh.expected_cash | currency: 'PHP':'symbol':'1.2-2') : '—' }}</td>
-                  <td class="mono">{{ sh.counted_cash != null ? (sh.counted_cash | currency: 'PHP':'symbol':'1.2-2') : '—' }}</td>
-                  <td>
+            <div class="desktop-table">
+              <p-table [value]="pastShifts()" styleClass="p-datatable-sm">
+                <ng-template #header>
+                  <tr><th>Opened</th><th>Closed</th><th>Opening</th><th>Expected</th><th>Counted</th><th>Variance</th></tr>
+                </ng-template>
+                <ng-template #body let-sh>
+                  <tr>
+                    <td>{{ sh.opened_at | date: 'short' }}</td>
+                    <td>{{ sh.closed_at ? (sh.closed_at | date: 'short') : 'Open' }}</td>
+                    <td class="mono">{{ sh.opening_cash | currency: 'PHP':'symbol':'1.2-2' }}</td>
+                    <td class="mono">{{ sh.expected_cash != null ? (sh.expected_cash | currency: 'PHP':'symbol':'1.2-2') : '—' }}</td>
+                    <td class="mono">{{ sh.counted_cash != null ? (sh.counted_cash | currency: 'PHP':'symbol':'1.2-2') : '—' }}</td>
+                    <td>
+                      @if (sh.variance != null) {
+                        <p-tag
+                          [value]="'₱' + sh.variance"
+                          [severity]="+sh.variance === 0 ? 'success' : +sh.variance > 0 ? 'info' : 'danger'"
+                        />
+                      } @else { — }
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </div>
+
+            <div class="mobile-cards">
+              @for (sh of pastShifts(); track sh.id) {
+                <div class="shift-card">
+                  <div class="shift-card-top">
+                    <div class="shift-times">
+                      <strong>{{ sh.opened_at | date: 'short' }}</strong>
+                      <span class="muted">Closed: {{ sh.closed_at ? (sh.closed_at | date: 'shortTime') : 'Open' }}</span>
+                    </div>
                     @if (sh.variance != null) {
                       <p-tag
-                        [value]="'₱' + sh.variance"
+                        [value]="'Var ₱' + sh.variance"
                         [severity]="+sh.variance === 0 ? 'success' : +sh.variance > 0 ? 'info' : 'danger'"
                       />
-                    } @else { — }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+                    } @else {
+                      <p-tag value="Open" severity="info" />
+                    }
+                  </div>
+                  <div class="shift-nums">
+                    <div>
+                      <span class="muted">Opening</span>
+                      <strong class="mono">{{ sh.opening_cash | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+                    </div>
+                    <div>
+                      <span class="muted">Expected</span>
+                      <strong class="mono">{{ sh.expected_cash != null ? (sh.expected_cash | currency: 'PHP':'symbol':'1.2-2') : '—' }}</strong>
+                    </div>
+                    <div>
+                      <span class="muted">Counted</span>
+                      <strong class="mono">{{ sh.counted_cash != null ? (sh.counted_cash | currency: 'PHP':'symbol':'1.2-2') : '—' }}</strong>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
           }
         </section>
       </div>
@@ -218,8 +255,8 @@ interface CartLine {
               </div>
               @for (p of payments; track $index) {
                 <div class="pay-row">
-                  <p-select [options]="paymentMethods" [(ngModel)]="p.method" optionLabel="label" optionValue="value" />
-                  <p-inputnumber [(ngModel)]="p.amount" mode="currency" currency="PHP" />
+                  <p-select [options]="paymentMethods" [(ngModel)]="p.method" optionLabel="label" optionValue="value" fluid />
+                  <p-inputnumber [(ngModel)]="p.amount" mode="currency" currency="PHP" fluid />
                   @if (payments.length > 1) {
                     <p-button icon="pi pi-times" severity="danger" [text]="true" ariaLabel="Remove payment row" (onClick)="payments.splice($index, 1)" />
                   }
@@ -340,8 +377,23 @@ interface CartLine {
     .shift-metrics { display: flex; gap: 1.15rem; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.84rem; color: #cbd5e1; strong { color: #ffffff; } }
     .shift-sub { margin: 0.3rem 0 0; font-size: 0.84rem; color: #94a3b8; }
 
-    .closed-grid { display: grid; grid-template-columns: 360px 1fr; gap: 1.25rem; align-items: start; }
-    @media (max-width: 960px) { .closed-grid { grid-template-columns: 1fr; } }
+    .closed-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+    @media (max-width: 960px) { .closed-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .ops-panel { min-width: 0; max-width: 100%; overflow: hidden; }
+    .desktop-table { overflow-x: auto; }
+
+    .shift-card {
+      padding: 0.75rem; border: 1px solid var(--surface-border); border-radius: 9px; background: #f8fafc;
+      display: flex; flex-direction: column; gap: 0.55rem;
+    }
+    .shift-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap; }
+    .shift-times { display: flex; flex-direction: column; gap: 0.1rem; strong { font-size: 0.88rem; } }
+    .shift-nums {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem;
+      padding-top: 0.5rem; border-top: 1px solid var(--surface-border);
+      div { display: flex; flex-direction: column; gap: 0.15rem; strong { font-size: 0.82rem; } }
+    }
 
     .start-card {
       display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; padding: 1.5rem;
@@ -356,8 +408,8 @@ interface CartLine {
 
     .panel-head { margin-bottom: 0.85rem; h2 { margin: 0; font-size: 1rem; } }
 
-    .pos-layout { display: grid; grid-template-columns: 1.45fr 1fr; gap: 1.25rem; align-items: start; }
-    @media (max-width: 1020px) { .pos-layout { grid-template-columns: 1fr; } }
+    .pos-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+    @media (max-width: 1020px) { .pos-layout { grid-template-columns: minmax(0, 1fr); } }
 
     .search-wrap { position: relative; display: flex; align-items: center; margin-bottom: 1rem; i { position: absolute; left: 0.85rem; color: #64748b; z-index: 1; } input { padding-left: 2.35rem !important; } }
 
@@ -405,7 +457,7 @@ interface CartLine {
     .totals-box { background: #f8fafc; border: 1px solid var(--surface-border); border-radius: 10px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.35rem; }
     .t-row { display: flex; justify-content: space-between; font-size: 0.88rem; &.disc { color: #d97706; } &.grand { font-size: 1.15rem; font-weight: 700; padding-top: 0.45rem; border-top: 1px solid #cbd5e1; color: #0f172a; } }
     .pay-head { display: flex; justify-content: space-between; align-items: center; }
-    .pay-row { display: grid; grid-template-columns: 1fr 1.25fr auto; gap: 0.4rem; align-items: center; }
+    .pay-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto; gap: 0.4rem; align-items: center; }
     .change-banner { display: flex; justify-content: space-between; align-items: center; padding: 0.55rem 0.75rem; border-radius: 8px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 0.9rem; }
     .expected-box { display: flex; justify-content: space-between; padding: 0.75rem; border-radius: 8px; background: #eff6ff; color: #1e3a8a; }
     .form-stack { display: flex; flex-direction: column; gap: 0.85rem; }
