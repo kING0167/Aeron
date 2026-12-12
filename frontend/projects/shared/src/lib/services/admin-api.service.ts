@@ -207,6 +207,10 @@ export class AdminApiService {
     return this.http.post(`${this.base}/orders/${orderId}/location`, { latitude, longitude, accuracy });
   }
 
+  stopDeliveryLocation(orderId: number): Observable<any> {
+    return this.http.delete(`${this.base}/orders/${orderId}/location`);
+  }
+
   // Customers
   getCustomers(search = ''): Observable<PaginatedResponse<Customer>> {
     let params = new HttpParams().set('per_page', '30');

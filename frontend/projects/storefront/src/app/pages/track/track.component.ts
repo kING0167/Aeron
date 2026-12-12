@@ -72,19 +72,36 @@ import { StorefrontApiService } from 'shared';
             </div>
           }
 
-          @if (o.status === 'out_for_delivery') {
+          @if (o.status === 'confirmed' || o.status === 'out_for_delivery') {
             <div class="live-map-card">
               <div class="live-head">
-                <span class="live-pill"><span class="pulse"></span> LIVE RIDER TRACKING</span>
-                <span class="muted">
-                  @if (riderUpdatedAt()) {
-                    Updated {{ riderUpdatedAt() | date: 'mediumTime' }}
-                  } @else {
-                    Awaiting GPS signal...
+                <div class="live-head-left">
+                  <span class="live-pill" [class.waiting]="!riderLive()">
+                    <span class="pulse" [class.idle]="!riderLive()"></span>
+                    {{ riderLive() ? 'SELLER LIVE LOCATION' : 'DELIVERY MAP READY' }}
+                  </span>
+                  @if (distanceLabel()) {
+                    <span class="dist-chip">{{ distanceLabel() }}</span>
                   }
-                </span>
+                </div>
+                <div class="live-head-right">
+                  <span class="muted">
+                    @if (riderUpdatedAt()) {
+                      Updated {{ riderUpdatedAt() | date: 'mediumTime' }}
+                    } @else {
+                      Waiting for seller to share live location...
+                    }
+                  </span>
+                  @if (riderLive()) {
+                    <button type="button" class="recenter-btn" (click)="fitBothPins()">Re-center</button>
+                  }
+                </div>
               </div>
               <div #liveMap class="live-map"></div>
+              <div class="map-legend">
+                <span><i class="legend-dot rider"></i> Seller / Rider (live)</span>
+                <span><i class="legend-dot dest"></i> Your Delivery Pin</span>
+              </div>
             </div>
           }
 
@@ -187,9 +204,40 @@ import { StorefrontApiService } from 'shared';
 
     .live-map-card { border: 1px solid #d6d3d1; border-radius: 12px; overflow: hidden; background: #fafaf9; }
     .live-head { padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; border-bottom: 1px solid var(--color-border); }
-    .live-pill { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; color: #065f46; }
-    .pulse { width: 8px; height: 8px; border-radius: 999px; background: #10b981; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25); }
-    .live-map { height: 290px; background: #e7e5e4; }
+    .live-head-left, .live-head-right { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; color: #065f46;
+      &.waiting { color: #854d0e; }
+    }
+    .dist-chip {
+      font-size: 0.75rem; font-weight: 700; padding: 0.16rem 0.55rem; border-radius: 999px;
+      background: #eff6ff; color: #1d4ed8;
+    }
+    .recenter-btn {
+      border: 1px solid var(--color-border-strong); background: #ffffff; color: #1c1917;
+      border-radius: 6px; padding: 0.25rem 0.6rem; font-size: 0.75rem; font-weight: 600; min-height: 30px;
+    }
+    .pulse {
+      width: 8px; height: 8px; border-radius: 999px; background: #10b981; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25);
+      &.idle { background: #eab308; box-shadow: 0 0 0 4px rgba(234, 179, 8, 0.22); }
+    }
+    .live-map { height: 310px; background: #e7e5e4; z-index: 1; }
+    .map-legend {
+      display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+      padding: 0.55rem 1rem; border-top: 1px solid var(--color-border); font-size: 0.76rem; color: #57534e;
+      span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    }
+    .legend-dot {
+      width: 10px; height: 10px; border-radius: 999px; display: inline-block;
+      &.rider { background: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22); }
+      &.dest { background: #eab308; border: 2px solid #1c1917; }
+    }
+    :host ::ng-deep .rider-live-icon,
+    :host ::ng-deep .dest-pin-icon { background: transparent; border: none; }
+    :host ::ng-deep .rider-beacon {
+      width: 22px; height: 22px; border-radius: 999px; background: #2563eb; border: 3px solid #ffffff;
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.28), 0 2px 8px rgba(15, 23, 42, 0.35);
+    }
 
     .receipt-box, .timeline-box { padding-top: 0.75rem; border-top: 1px solid var(--color-border); h3 { margin: 0 0 0.75rem; font-size: 1.35rem; } }
     .r-row { display: flex; justify-content: space-between; padding: 0.35rem 0; font-size: 0.9rem; &.grand { font-size: 1.1rem; font-weight: 700; padding-top: 0.6rem; } }
@@ -208,6 +256,8 @@ export class TrackComponent implements OnInit, OnDestroy {
   readonly order = signal<any | null>(null);
   readonly errorMsg = signal<string | null>(null);
   readonly riderUpdatedAt = signal<string | null>(null);
+  readonly riderLive = signal(false);
+  readonly distanceLabel = signal<string | null>(null);
 
   readonly progressSteps = [
     { key: 'placed', label: 'Placed', icon: 'pi pi-shopping-bag' },
@@ -221,8 +271,11 @@ export class TrackComponent implements OnInit, OnDestroy {
 
   private pollHandle?: ReturnType<typeof setInterval>;
   private map?: L.Map;
-  private destMarker?: L.CircleMarker;
-  private riderMarker?: L.CircleMarker;
+  private destMarker?: L.Marker;
+  private riderMarker?: L.Marker;
+  private routeLine?: L.Polyline;
+  private hasFittedBounds = false;
+  private resizeObserver?: ResizeObserver;
 
   ngOnInit(): void {
     const token = this.route.snapshot.paramMap.get('token');
@@ -233,6 +286,7 @@ export class TrackComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.pollHandle) clearInterval(this.pollHandle);
+    this.resizeObserver?.disconnect();
     this.map?.remove();
   }
 
@@ -291,60 +345,164 @@ export class TrackComponent implements OnInit, OnDestroy {
     });
   }
 
+  fitBothPins(): void {
+    if (!this.map) return;
+    const points: L.LatLngExpression[] = [];
+    if (this.riderMarker) points.push(this.riderMarker.getLatLng());
+    if (this.destMarker) points.push(this.destMarker.getLatLng());
+    if (points.length === 2) {
+      this.map.fitBounds(L.latLngBounds(points), { padding: [46, 46], maxZoom: 16 });
+    } else if (points.length === 1) {
+      this.map.setView(points[0], 15);
+    }
+  }
+
   private setupLivePolling(order: any): void {
     if (this.pollHandle) clearInterval(this.pollHandle);
-    if (order.status !== 'out_for_delivery') return;
 
-    setTimeout(() => this.initLiveMap(order), 150);
+    const activeStatuses = ['placed', 'confirmed', 'out_for_delivery'];
+    if (!activeStatuses.includes(order.status)) {
+      this.riderLive.set(false);
+      this.riderUpdatedAt.set(null);
+      this.distanceLabel.set(null);
+      return;
+    }
+
+    const canTrackMap = order.status === 'confirmed' || order.status === 'out_for_delivery';
+    if (canTrackMap) {
+      setTimeout(() => this.initLiveMap(order), 150);
+    }
 
     const poll = () => {
-      this.api.getDeliveryLocation(order.tracking_token).subscribe((loc) => {
-        if (loc.order_status !== 'out_for_delivery') {
-          this.loadByToken(order.tracking_token);
-          if (this.pollHandle) clearInterval(this.pollHandle);
-          return;
-        }
-        if (loc.rider && this.map) {
-          this.riderUpdatedAt.set(loc.rider.recorded_at);
-          if (this.riderMarker) this.riderMarker.remove();
-          this.riderMarker = L.circleMarker([loc.rider.latitude, loc.rider.longitude], {
-            radius: 10,
-            color: '#0284c7',
-            fillColor: '#38bdf8',
-            fillOpacity: 0.92,
-          })
-            .bindPopup('Delivery Rider')
-            .addTo(this.map);
-          this.map.setView([loc.rider.latitude, loc.rider.longitude], 15);
-        }
+      const current = this.order();
+      if (!current?.tracking_token) return;
+
+      this.api.getDeliveryLocation(current.tracking_token).subscribe({
+        next: (loc) => {
+          if (loc.order_status !== current.status) {
+            this.loadByToken(current.tracking_token);
+            return;
+          }
+
+          if (!canTrackMap) return;
+
+          if (loc.rider && this.map) {
+            this.riderLive.set(true);
+            this.riderUpdatedAt.set(loc.rider.recorded_at);
+            this.updateRiderPin(Number(loc.rider.latitude), Number(loc.rider.longitude), current);
+          } else {
+            this.riderLive.set(false);
+            this.riderUpdatedAt.set(null);
+            this.distanceLabel.set(null);
+            if (this.riderMarker) {
+              this.riderMarker.remove();
+              this.riderMarker = undefined;
+            }
+            if (this.routeLine) {
+              this.routeLine.remove();
+              this.routeLine = undefined;
+            }
+          }
+        },
       });
     };
 
-    setTimeout(poll, 300);
-    this.pollHandle = setInterval(poll, 8000);
+    setTimeout(poll, 350);
+    this.pollHandle = setInterval(poll, canTrackMap ? 4000 : 6000);
   }
 
   private initLiveMap(order: any): void {
     if (!this.liveMapEl || this.map) return;
-    const lat = order.latitude ?? 16.4023;
-    const lng = order.longitude ?? 120.596;
-    this.map = L.map(this.liveMapEl.nativeElement).setView([lat, lng], 14);
+    const el = this.liveMapEl.nativeElement;
+    const lat = order.latitude ? Number(order.latitude) : 16.4023;
+    const lng = order.longitude ? Number(order.longitude) : 120.596;
+    this.map = L.map(el).setView([lat, lng], 14);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
       crossOrigin: true,
     }).addTo(this.map);
 
     if (order.latitude && order.longitude) {
-      this.destMarker = L.circleMarker([order.latitude, order.longitude], {
-        radius: 9,
-        color: '#a16207',
-        fillColor: '#eab308',
-        fillOpacity: 0.9,
-      })
+      const destIcon = L.divIcon({
+        className: 'dest-pin-icon',
+        html: `<svg width="28" height="36" viewBox="0 0 32 42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M16 1C7.716 1 1 7.716 1 16C1 26.8 16 41 16 41C16 41 31 26.8 31 16C31 7.716 24.284 1 16 1Z" fill="#1C1917" stroke="#EAB308" stroke-width="2.4"/>
+          <circle cx="16" cy="15.5" r="5.5" fill="#EAB308"/>
+        </svg>`,
+        iconSize: [28, 36],
+        iconAnchor: [14, 35],
+      });
+      this.destMarker = L.marker([Number(order.latitude), Number(order.longitude)], { icon: destIcon })
         .bindPopup('Your Delivery Pin')
         .addTo(this.map);
     }
 
+    if (order.rider_location) {
+      this.riderLive.set(true);
+      this.riderUpdatedAt.set(order.rider_location.recorded_at);
+      this.updateRiderPin(Number(order.rider_location.latitude), Number(order.rider_location.longitude), order);
+    }
+
     setTimeout(() => this.map?.invalidateSize(), 250);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.map?.invalidateSize());
+      this.resizeObserver.observe(el);
+    }
+  }
+
+  private updateRiderPin(lat: number, lng: number, order: any): void {
+    if (!this.map) return;
+
+    if (this.riderMarker) {
+      this.riderMarker.setLatLng([lat, lng]);
+    } else {
+      const riderIcon = L.divIcon({
+        className: 'rider-live-icon',
+        html: '<div class="rider-beacon" aria-hidden="true"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+      });
+      this.riderMarker = L.marker([lat, lng], { icon: riderIcon })
+        .bindPopup('Seller / Delivery Rider (Live)')
+        .addTo(this.map);
+    }
+
+    if (order.latitude && order.longitude) {
+      const destLat = Number(order.latitude);
+      const destLng = Number(order.longitude);
+      const lineCoords: L.LatLngExpression[] = [
+        [lat, lng],
+        [destLat, destLng],
+      ];
+      if (this.routeLine) {
+        this.routeLine.setLatLngs(lineCoords);
+      } else {
+        this.routeLine = L.polyline(lineCoords, {
+          color: '#2563eb',
+          weight: 3,
+          dashArray: '6 8',
+          opacity: 0.75,
+        }).addTo(this.map);
+      }
+
+      const km = this.haversineKm(lat, lng, destLat, destLng);
+      this.distanceLabel.set(km < 1 ? `${Math.max(10, Math.round(km * 1000))} m away` : `${km.toFixed(1)} km away`);
+    }
+
+    if (!this.hasFittedBounds) {
+      this.hasFittedBounds = true;
+      this.fitBothPins();
+    }
+  }
+
+  private haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   }
 }

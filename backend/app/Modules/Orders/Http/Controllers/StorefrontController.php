@@ -178,7 +178,7 @@ class StorefrontController extends Controller
             ->firstOrFail();
 
         $latest = null;
-        if ($order->status === OrderStatus::OUT_FOR_DELIVERY->value) {
+        if (in_array($order->status, [OrderStatus::CONFIRMED->value, OrderStatus::OUT_FOR_DELIVERY->value], true)) {
             $latest = $order->deliveryLocations()->first();
         }
 
@@ -203,7 +203,7 @@ class StorefrontController extends Controller
      */
     private function formatTrackingPayload(Order $order): array
     {
-        $latestPing = $order->status === OrderStatus::OUT_FOR_DELIVERY->value
+        $latestPing = in_array($order->status, [OrderStatus::CONFIRMED->value, OrderStatus::OUT_FOR_DELIVERY->value], true)
             ? $order->deliveryLocations()->first()
             : null;
 

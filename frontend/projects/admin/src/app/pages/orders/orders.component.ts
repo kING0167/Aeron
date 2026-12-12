@@ -31,10 +31,30 @@ import { AdminApiService, Order, Payment } from 'shared';
     <div class="page-header">
       <div>
         <h1>Orders &amp; Delivery Fulfillment</h1>
-        <p>Verify payment proofs, confirm online orders, share live GPS while delivering, verify 18+ ID, and process returns</p>
+        <p>Verify payment proofs, accept orders, share live GPS dynamically, verify 18+ ID, and process returns</p>
       </div>
       <p-button label="Refresh" icon="pi pi-refresh" [outlined]="true" (onClick)="loadOrders()" />
     </div>
+
+    @if (sharingOrder(); as active) {
+      <div class="active-gps-bar" role="status">
+        <div class="active-gps-left">
+          <span class="live-dot-pulse" aria-hidden="true"></span>
+          <span>
+            <strong>Live Tracking Active</strong> for <code>{{ active.order_number }}</code>
+            <span class="muted">
+              · {{ gpsPings() }} update(s)
+              @if (lastPingAt()) { · Last: {{ lastPingAt() | date: 'mediumTime' }} }
+              @if (lastAccuracy()) { · ±{{ lastAccuracy() }}m }
+            </span>
+          </span>
+        </div>
+        <div class="btn-row">
+          <p-button label="Open Order" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="openOrder(active.id)" />
+          <p-button label="Stop Sharing" icon="pi pi-stop" size="small" severity="danger" (onClick)="stopGps(true)" />
+        </div>
+      </div>
+    }
 
     <div class="toolbar">
       <p-select [options]="channelOptions" [(ngModel)]="channelFilter" optionLabel="label" optionValue="value" (onChange)="loadOrders()" />
@@ -146,19 +166,80 @@ import { AdminApiService, Order, Payment } from 'shared';
             </div>
           }
 
-          @if (o.status === 'out_for_delivery') {
-            <div class="gps-banner">
-              <div>
-                <strong>Live Delivery Tracking</strong>
-                <div class="muted">
-                  {{ sharingGps() ? 'Broadcasting your GPS location to the customer tracking page...' : 'Toggle on when you leave to share live map location.' }}
+          @if (o.channel === 'online' && (o.status === 'confirmed' || o.status === 'out_for_delivery')) {
+            <div class="gps-banner" [class.broadcasting]="isSharingFor(o.id)">
+              <div class="gps-top">
+                <div>
+                  <div class="gps-title-row">
+                    @if (isSharingFor(o.id)) {
+                      <span class="live-dot-pulse" aria-hidden="true"></span>
+                    }
+                    <strong>Live Delivery Tracking</strong>
+                  </div>
+                  <div class="muted">
+                    @if (isSharingFor(o.id)) {
+                      Sharing your live location to the customer's tracking map
+                      ({{ gpsPings() }} update(s)@if (lastPingAt()) { · {{ lastPingAt() | date: 'mediumTime' }} })
+                    } @else {
+                      Start sharing your live GPS so the customer can see your real-time location while tracking.
+                    }
+                  </div>
+                </div>
+                <div class="btn-row">
+                  @if (o.tracking_token) {
+                    <p-button
+                      label="Copy Tracking Link"
+                      icon="pi pi-copy"
+                      size="small"
+                      severity="secondary"
+                      [outlined]="true"
+                      (onClick)="copyTrackingLink(o)"
+                    />
+                  }
+                  @if (!isSharingFor(o.id)) {
+                    <p-button label="Start Live GPS" icon="pi pi-compass" size="small" severity="success" (onClick)="startGps(o)" />
+                  } @else {
+                    <p-button label="Stop Sharing" icon="pi pi-stop" size="small" severity="danger" (onClick)="stopGps(true)" />
+                  }
                 </div>
               </div>
-              @if (!sharingGps()) {
-                <p-button label="Start GPS Tracking" icon="pi pi-compass" severity="success" (onClick)="startGps(o.id)" />
-              } @else {
-                <p-button label="Stop GPS" icon="pi pi-stop" severity="danger" (onClick)="stopGps()" />
+
+              @if (gpsFallbackNote()) {
+                <div class="gps-note">
+                  <i class="pi pi-info-circle" aria-hidden="true"></i>
+                  <span>{{ gpsFallbackNote() }}</span>
+                </div>
               }
+
+              <details class="manual-gps">
+                <summary>Manual / Test Location Update (works over HTTP LAN without GPS)</summary>
+                <div class="manual-gps-row">
+                  <input
+                    pInputText
+                    [(ngModel)]="manualLandmark"
+                    placeholder="Type Baguio landmark (e.g., Session Road, Burnham Park)"
+                    (keyup.enter)="sendLandmarkLocation(o)"
+                  />
+                  <p-button
+                    label="Send Landmark"
+                    icon="pi pi-send"
+                    size="small"
+                    [outlined]="true"
+                    [loading]="sendingManualPin()"
+                    (onClick)="sendLandmarkLocation(o)"
+                  />
+                  @if (o.latitude && o.longitude) {
+                    <p-button
+                      label="Nudge Closer"
+                      icon="pi pi-directions"
+                      size="small"
+                      severity="secondary"
+                      [outlined]="true"
+                      (onClick)="nudgeTowardCustomer(o)"
+                    />
+                  }
+                </div>
+              </details>
             </div>
           }
 
@@ -203,7 +284,14 @@ import { AdminApiService, Order, Payment } from 'shared';
           @if (o.channel === 'online') {
             <div class="workflow-box">
               @if (o.status === 'placed') {
-                <p-button label="Confirm Order (Deduct Stock)" icon="pi pi-check" (onClick)="changeStatus(o.id, 'confirmed')" />
+                <p-button label="Accept & Confirm Order" icon="pi pi-check" (onClick)="changeStatus(o.id, 'confirmed')" />
+                <p-button
+                  label="Accept & Share Live Location"
+                  icon="pi pi-compass"
+                  severity="success"
+                  [outlined]="true"
+                  (onClick)="acceptAndShareLocation(o.id)"
+                />
                 <p-button label="Reject / Cancel" icon="pi pi-times" severity="danger" [outlined]="true" (onClick)="changeStatus(o.id, 'cancelled', 'Rejected by store owner')" />
               }
               @if (o.status === 'confirmed') {
@@ -268,8 +356,37 @@ import { AdminApiService, Order, Payment } from 'shared';
     .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
     @media (max-width: 560px) { .meta-grid { grid-template-columns: 1fr; } }
     .tag-row, .btn-row, .workflow-box { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
-    .address-box, .gps-banner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem; border-radius: 8px; background: #f8fafc; border: 1px solid var(--surface-border); }
-    .gps-banner { background: #ecfdf5; border-color: #a7f3d0; }
+    .active-gps-bar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;
+      padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: 10px;
+      background: #ecfdf5; border: 1px solid #6ee7b7; font-size: 0.86rem;
+    }
+    .active-gps-left { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+    .live-dot-pulse {
+      width: 9px; height: 9px; border-radius: 999px; background: #10b981;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25); flex-shrink: 0;
+    }
+    .address-box { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem; border-radius: 8px; background: #f8fafc; border: 1px solid var(--surface-border); }
+    .gps-banner {
+      display: flex; flex-direction: column; gap: 0.7rem; padding: 0.9rem; border-radius: 10px;
+      background: #f0fdf4; border: 1px solid #bbf7d0;
+      &.broadcasting { background: #ecfdf5; border-color: #34d399; }
+    }
+    .gps-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+    .gps-title-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.15rem; }
+    .gps-note {
+      display: flex; align-items: flex-start; gap: 0.45rem; font-size: 0.8rem; color: #92400e;
+      background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 0.55rem 0.7rem;
+      i { margin-top: 0.15rem; flex-shrink: 0; }
+    }
+    .manual-gps {
+      border-top: 1px solid rgba(16, 185, 129, 0.2); padding-top: 0.55rem;
+      summary { cursor: pointer; font-size: 0.78rem; font-weight: 600; color: #065f46; }
+    }
+    .manual-gps-row {
+      display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; margin-top: 0.5rem;
+      input { flex: 1 1 200px; }
+    }
     .maps-link { color: #1e40af; font-weight: 600; text-decoration: none; white-space: nowrap; }
     .payment-card { border: 1px solid var(--surface-border); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0.5rem; }
     .proof-img { max-height: 180px; border-radius: 6px; border: 1px solid #cbd5e1; }
@@ -287,13 +404,19 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   readonly orders = signal<Order[]>([]);
   readonly selectedOrder = signal<Order | null>(null);
-  readonly sharingGps = signal(false);
+  readonly sharingOrder = signal<Order | null>(null);
+  readonly gpsPings = signal(0);
+  readonly lastPingAt = signal<string | null>(null);
+  readonly lastAccuracy = signal<number | null>(null);
+  readonly gpsFallbackNote = signal<string | null>(null);
+  readonly sendingManualPin = signal(false);
 
   channelFilter = '';
   statusFilter = '';
   search = '';
   detailDialog = false;
   idVerifiedCheck = false;
+  manualLandmark = '';
 
   returnDialog = false;
   returnReason = '';
@@ -301,6 +424,8 @@ export class OrdersComponent implements OnInit, OnDestroy {
   returnItems: Array<{ order_item_id: number; label: string; max: number; quantity: number; disposition: 'restock' | 'damaged' }> = [];
 
   private gpsWatchId: number | null = null;
+  private lastSentAtMs = 0;
+  private lastManualCoord: { lat: number; lng: number } | null = null;
 
   readonly channelOptions = [
     { label: 'All Channels', value: '' },
@@ -329,7 +454,11 @@ export class OrdersComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.stopGps();
+    this.stopGps(false);
+  }
+
+  isSharingFor(orderId: number): boolean {
+    return this.sharingOrder()?.id === orderId;
   }
 
   loadOrders(): void {
@@ -361,44 +490,156 @@ export class OrdersComponent implements OnInit, OnDestroy {
     });
   }
 
-  changeStatus(orderId: number, status: string, note?: string, idVerified = false): void {
+  changeStatus(orderId: number, status: string, note?: string, idVerified = false, startTrackingAfter = false): void {
     this.api.updateOrderStatus(orderId, { status, note, id_verified: idVerified }).subscribe({
       next: (res) => {
-        if (status === 'delivered' || status === 'failed_delivery') this.stopGps();
+        if ((status === 'delivered' || status === 'failed_delivery' || status === 'cancelled') && this.isSharingFor(orderId)) {
+          this.stopGps(false);
+        }
         this.selectedOrder.set(res.data);
         this.loadOrders();
-        this.toast.add({ severity: 'success', summary: 'Order Updated', detail: `Status is now ${status}.` });
+        this.toast.add({ severity: 'success', summary: 'Order Updated', detail: `Status is now ${status.replace('_', ' ')}.` });
+        if (startTrackingAfter) {
+          this.startGps(res.data);
+        }
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Transition not allowed.' }),
     });
   }
 
-  startGps(orderId: number): void {
-    if (!navigator.geolocation) {
-      this.toast.add({ severity: 'error', summary: 'No GPS', detail: 'Browser geolocation is unavailable.' });
+  acceptAndShareLocation(orderId: number): void {
+    this.changeStatus(orderId, 'confirmed', 'Accepted & live tracking started', false, true);
+  }
+
+  copyTrackingLink(order: Order): void {
+    if (!order.tracking_token) return;
+    const url = `${window.location.protocol}//${window.location.hostname}:4200/track/${order.tracking_token}`;
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(url).then(() => {
+        this.toast.add({ severity: 'info', summary: 'Tracking Link Copied', detail: url });
+      });
+    } else {
+      this.toast.add({ severity: 'info', summary: 'Customer Tracking URL', detail: url });
+    }
+  }
+
+  startGps(order: Order): void {
+    this.gpsFallbackNote.set(null);
+
+    if (!window.isSecureContext) {
+      this.gpsFallbackNote.set(
+        'Automatic phone GPS requires HTTPS (works on localhost or your deployed HTTPS domain). On HTTP LAN, open "Manual / Test Location Update" below to move your pin live on the customer map.',
+      );
       return;
     }
-    this.sharingGps.set(true);
+
+    if (!navigator.geolocation) {
+      this.gpsFallbackNote.set('Browser geolocation is unavailable on this device. Use Manual Location Update below.');
+      return;
+    }
+
+    if (this.gpsWatchId !== null) {
+      this.stopGps(false);
+    }
+
+    this.sharingOrder.set(order);
+    this.gpsPings.set(0);
+    this.lastPingAt.set(null);
+    this.lastAccuracy.set(null);
+    this.lastSentAtMs = 0;
+
     this.gpsWatchId = navigator.geolocation.watchPosition(
       (pos) => {
-        this.api
-          .sendDeliveryLocation(orderId, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy)
-          .subscribe();
+        const now = Date.now();
+        if (this.lastSentAtMs > 0 && now - this.lastSentAtMs < 3500) {
+          return;
+        }
+        this.lastSentAtMs = now;
+        this.pushLocationPing(order, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
       },
-      () => {
-        this.toast.add({ severity: 'warn', summary: 'GPS Permission', detail: 'Enable location permission to share live tracking.' });
-        this.stopGps();
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          this.gpsFallbackNote.set(
+            'Location access was denied. Allow Location for this site in your browser bar, or use Manual Location Update below.',
+          );
+        } else {
+          this.gpsFallbackNote.set('Could not get GPS fix right now. Try again or use Manual Location Update below.');
+        }
+        this.stopGps(false);
       },
-      { enableHighAccuracy: true, maximumAge: 5000 },
+      { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 },
     );
   }
 
-  stopGps(): void {
+  stopGps(clearRemote = true): void {
+    const active = this.sharingOrder();
     if (this.gpsWatchId !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(this.gpsWatchId);
       this.gpsWatchId = null;
     }
-    this.sharingGps.set(false);
+    this.sharingOrder.set(null);
+    this.gpsPings.set(0);
+    this.lastPingAt.set(null);
+    this.lastAccuracy.set(null);
+    this.lastManualCoord = null;
+
+    if (clearRemote && active) {
+      this.api.stopDeliveryLocation(active.id).subscribe({
+        next: () => {
+          this.toast.add({ severity: 'info', summary: 'Live Sharing Stopped', detail: 'Your location pin has been removed from the customer map.' });
+        },
+      });
+    }
+  }
+
+  async sendLandmarkLocation(order: Order): Promise<void> {
+    const q = this.manualLandmark.trim();
+    if (q.length < 2) return;
+    this.sendingManualPin.set(true);
+    try {
+      const hasArea = /\b(baguio|la trinidad|benguet)\b/i.test(q);
+      const query = hasArea ? q : `${q}, Baguio City`;
+      const url =
+        'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ph&viewbox=120.52,16.47,120.66,16.34&limit=1&q=' +
+        encodeURIComponent(query);
+      const resp = await fetch(url, { headers: { Accept: 'application/json' } });
+      const data = (await resp.json()) as Array<{ lat: string; lon: string; display_name: string }>;
+      if (!Array.isArray(data) || data.length === 0) {
+        this.toast.add({ severity: 'warn', summary: 'Not Found', detail: `Could not locate "${q}" in Baguio City.` });
+        return;
+      }
+      const lat = Number(data[0].lat);
+      const lng = Number(data[0].lon);
+      this.lastManualCoord = { lat, lng };
+      this.sharingOrder.set(order);
+      this.pushLocationPing(order, lat, lng, 15);
+      this.toast.add({ severity: 'success', summary: 'Location Sent', detail: `Customer map updated to ${q}.` });
+    } catch {
+      this.toast.add({ severity: 'error', summary: 'Lookup Failed', detail: 'Could not reach map search service.' });
+    } finally {
+      this.sendingManualPin.set(false);
+    }
+  }
+
+  nudgeTowardCustomer(order: Order): void {
+    if (!order.latitude || !order.longitude) return;
+    const start = this.lastManualCoord ?? { lat: 16.4023, lng: 120.596 };
+    const nextLat = start.lat + (Number(order.latitude) - start.lat) * 0.35;
+    const nextLng = start.lng + (Number(order.longitude) - start.lng) * 0.35;
+    this.lastManualCoord = { lat: nextLat, lng: nextLng };
+    this.sharingOrder.set(order);
+    this.pushLocationPing(order, nextLat, nextLng, 10);
+    this.toast.add({ severity: 'info', summary: 'Pin Moved Closer', detail: 'Customer tracking map updated.' });
+  }
+
+  private pushLocationPing(order: Order, lat: number, lng: number, accuracy?: number): void {
+    this.api.sendDeliveryLocation(order.id, lat, lng, accuracy).subscribe({
+      next: () => {
+        this.gpsPings.update((n) => n + 1);
+        this.lastPingAt.set(new Date().toISOString());
+        this.lastAccuracy.set(accuracy ? Math.round(accuracy) : null);
+      },
+    });
   }
 
   openReturnDialog(o: Order): void {

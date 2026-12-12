@@ -127,9 +127,9 @@ class AdminOrderController extends Controller
 
     public function recordDeliveryLocation(Request $request, Order $order): JsonResponse
     {
-        if ($order->status !== OrderStatus::OUT_FOR_DELIVERY->value) {
+        if (! in_array($order->status, [OrderStatus::CONFIRMED->value, OrderStatus::OUT_FOR_DELIVERY->value], true)) {
             return response()->json([
-                'message' => 'Live location can only be shared while the order is out for delivery.',
+                'message' => 'Live location can only be shared for confirmed or out-for-delivery orders.',
             ], 422);
         }
 
@@ -148,5 +148,12 @@ class AdminOrderController extends Controller
         ]);
 
         return response()->json(['data' => $ping], 201);
+    }
+
+    public function clearDeliveryLocation(Order $order): JsonResponse
+    {
+        DeliveryLocation::query()->where('order_id', $order->id)->delete();
+
+        return response()->json(['message' => 'Live location sharing stopped.']);
     }
 }

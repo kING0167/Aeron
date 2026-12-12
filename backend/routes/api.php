@@ -120,6 +120,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->middleware('permission:orders.view');
         Route::post('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->middleware('permission:orders.process');
         Route::post('/orders/{order}/location', [AdminOrderController::class, 'recordDeliveryLocation'])->middleware('permission:orders.process');
+        Route::delete('/orders/{order}/location', [AdminOrderController::class, 'clearDeliveryLocation'])->middleware('permission:orders.process');
         Route::post('/orders/{order}/returns', [AdminOrderController::class, 'processReturn'])->middleware('permission:orders.returns');
         Route::get('/returns', [AdminOrderController::class, 'returnsIndex'])->middleware('permission:orders.returns');
         Route::post('/payments/{payment}/verify', [AdminOrderController::class, 'verifyPayment'])->middleware('permission:orders.process');
