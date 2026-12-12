@@ -12,7 +12,7 @@ const AGE_KEY = 'aeron_age_verified_18';
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, DialogModule, ToastModule],
   template: `
-    <p-toast position="top-right" />
+    <p-toast position="top-right" [style]="{ top: '76px' }" />
 
     <!-- RA 11900 18+ Age Verification Gate (Dark Obsidian) -->
     <p-dialog

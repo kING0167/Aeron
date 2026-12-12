@@ -523,13 +523,13 @@ const FINISH_PRESETS: FinishPreset[] = [
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
-      min-height: 32px;
-      padding: 0.25rem 0.65rem;
+      min-height: 36px;
+      padding: 0.3rem 0.7rem;
       border-radius: 999px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--color-muted-foreground);
-      font-size: 0.74rem;
+      font-size: 0.75rem;
       font-weight: 600;
 
       &.active {
