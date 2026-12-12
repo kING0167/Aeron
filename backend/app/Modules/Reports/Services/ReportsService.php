@@ -3,6 +3,7 @@
 namespace App\Modules\Reports\Services;
 
 use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Expenses\Models\Expense;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Models\Order;
@@ -46,6 +47,11 @@ class ReportsService
 
         $todaySubtotalMinusDiscount = round((float) (clone $todayOrders)->sum(DB::raw('subtotal - discount')), 2);
         $todayGrossProfit = round($todaySubtotalMinusDiscount - $todayCogs, 2);
+        $todayExpenses = round((float) Expense::query()
+            ->where('location_id', $locationId)
+            ->whereDate('expense_date', now()->toDateString())
+            ->sum('amount'), 2);
+        $todayNetProfit = round($todayGrossProfit - $todayExpenses, 2);
 
         $pendingOnlineOrders = Order::query()
             ->where('channel', 'online')
@@ -83,6 +89,8 @@ class ReportsService
         return [
             'today_sales' => $todaySales,
             'today_gross_profit' => $todayGrossProfit,
+            'today_expenses' => $todayExpenses,
+            'today_net_profit' => $todayNetProfit,
             'today_orders_count' => $todayOrdersCount,
             'pending_online_orders' => $pendingOnlineOrders,
             'active_variants_count' => $activeVariantsCount,
@@ -124,6 +132,9 @@ class ReportsService
             'cogs' => 0.0,
             'gross_profit' => 0.0,
             'gross_margin_percent' => 0.0,
+            'total_expenses' => 0.0,
+            'net_profit' => 0.0,
+            'net_margin_percent' => 0.0,
         ];
 
         $byChannel = [
@@ -145,6 +156,8 @@ class ReportsService
                     'net_sales' => 0.0,
                     'cogs' => 0.0,
                     'gross_profit' => 0.0,
+                    'expenses' => 0.0,
+                    'net_profit' => 0.0,
                 ];
             }
 
@@ -171,8 +184,52 @@ class ReportsService
             $byChannel[$ch]['gross_profit'] = round($byChannel[$ch]['gross_profit'] + $orderProfit, 2);
         }
 
+        // Factor operating expenses into buckets and totals for true Net Profit
+        $expenses = Expense::query()
+            ->whereDate('expense_date', '>=', $start->toDateString())
+            ->whereDate('expense_date', '<=', $end->toDateString())
+            ->orderBy('expense_date')
+            ->get();
+
+        $expensesByCategory = [];
+        foreach ($expenses as $expense) {
+            $expDate = Carbon::parse($expense->expense_date);
+            $bucketKey = match ($period) {
+                'monthly' => $expDate->format('Y-m'),
+                'weekly' => $expDate->copy()->startOfWeek()->format('Y-m-d'),
+                default => $expDate->format('Y-m-d'),
+            };
+
+            if (! isset($buckets[$bucketKey])) {
+                $buckets[$bucketKey] = [
+                    'period' => $bucketKey,
+                    'orders_count' => 0,
+                    'net_sales' => 0.0,
+                    'cogs' => 0.0,
+                    'gross_profit' => 0.0,
+                    'expenses' => 0.0,
+                    'net_profit' => 0.0,
+                ];
+            }
+
+            $amt = round((float) $expense->amount, 2);
+            $buckets[$bucketKey]['expenses'] = round($buckets[$bucketKey]['expenses'] + $amt, 2);
+            $totals['total_expenses'] = round($totals['total_expenses'] + $amt, 2);
+            $expensesByCategory[$expense->category] = round(($expensesByCategory[$expense->category] ?? 0.0) + $amt, 2);
+        }
+
+        ksort($buckets);
+        foreach ($buckets as &$b) {
+            $b['net_profit'] = round($b['gross_profit'] - $b['expenses'], 2);
+        }
+        unset($b);
+
+        $totals['net_profit'] = round($totals['gross_profit'] - $totals['total_expenses'], 2);
         $totals['gross_margin_percent'] = $totals['net_sales'] > 0
             ? round(($totals['gross_profit'] / $totals['net_sales']) * 100, 2)
+            : 0.0;
+        $totals['net_margin_percent'] = $totals['net_sales'] > 0
+            ? round(($totals['net_profit'] / $totals['net_sales']) * 100, 2)
             : 0.0;
 
         return [
@@ -181,6 +238,7 @@ class ReportsService
             'to' => $end->toDateString(),
             'totals' => $totals,
             'by_channel' => $byChannel,
+            'expenses_by_category' => $expensesByCategory,
             'series' => array_values($buckets),
         ];
     }

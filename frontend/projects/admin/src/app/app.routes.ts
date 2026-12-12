@@ -20,6 +20,7 @@ export const routes: Routes = [
       { path: 'inventory', loadComponent: () => import('./pages/inventory/inventory.component').then((m) => m.InventoryComponent) },
       { path: 'purchasing', loadComponent: () => import('./pages/purchasing/purchasing.component').then((m) => m.PurchasingComponent) },
       { path: 'customers', loadComponent: () => import('./pages/customers/customers.component').then((m) => m.CustomersComponent) },
+      { path: 'expenses', loadComponent: () => import('./pages/expenses/expenses.component').then((m) => m.ExpensesComponent) },
       { path: 'reports', loadComponent: () => import('./pages/reports/reports.component').then((m) => m.ReportsComponent) },
       { path: 'ai', loadComponent: () => import('./pages/ai-assistant/ai-assistant.component').then((m) => m.AiAssistantComponent) },
       { path: 'settings', loadComponent: () => import('./pages/settings/settings.component').then((m) => m.SettingsComponent) },

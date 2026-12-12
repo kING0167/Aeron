@@ -242,6 +242,37 @@ export interface SmsLog {
   created_at: string;
 }
 
+export type ExpenseCategory =
+  | 'delivery'
+  | 'supplier_shipping'
+  | 'packaging'
+  | 'rent'
+  | 'utilities'
+  | 'marketing'
+  | 'salary'
+  | 'other';
+
+export interface Expense {
+  id: number;
+  category: ExpenseCategory;
+  description: string;
+  amount: string | number;
+  payment_method: 'cash' | 'gcash' | 'maya' | 'bank_transfer';
+  expense_date: string;
+  reference_number?: string | null;
+  notes?: string | null;
+  recorder?: { id: number; name: string } | null;
+  created_at: string;
+}
+
+export interface ExpensesResponse extends PaginatedResponse<Expense> {
+  summary: {
+    total_amount: number;
+    count: number;
+    by_category: Array<{ category: ExpenseCategory; count: number; total: number }>;
+  };
+}
+
 export interface StoreSettings {
   store_name: string;
   store_phone: string;

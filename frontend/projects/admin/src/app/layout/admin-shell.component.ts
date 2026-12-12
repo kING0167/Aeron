@@ -349,6 +349,7 @@ export class AdminShellComponent {
       title: 'Intelligence & Admin',
       items: [
         { label: 'Customers & Blocklist', icon: 'pi pi-users', route: '/customers' },
+        { label: 'Expenses', icon: 'pi pi-receipt', route: '/expenses' },
         { label: 'Reports & SMS', icon: 'pi pi-chart-bar', route: '/reports' },
         { label: 'AI Assistant', icon: 'pi pi-sparkles', route: '/ai' },
         { label: 'Settings', icon: 'pi pi-cog', route: '/settings' },

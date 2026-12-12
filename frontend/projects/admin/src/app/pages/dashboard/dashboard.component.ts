@@ -17,6 +17,7 @@ import { AdminApiService } from 'shared';
       </div>
       <div class="quick-actions">
         <a routerLink="/pos"><p-button label="Open POS" icon="pi pi-calculator" /></a>
+        <a routerLink="/expenses"><p-button label="Log Expense" icon="pi pi-receipt" severity="secondary" [outlined]="true" /></a>
         <a routerLink="/purchasing"><p-button label="Receive Stock" icon="pi pi-truck" severity="secondary" [outlined]="true" /></a>
         <a routerLink="/ai"><p-button label="Ask AI" icon="pi pi-sparkles" severity="secondary" [outlined]="true" /></a>
       </div>
@@ -35,11 +36,16 @@ import { AdminApiService } from 'shared';
 
         <div class="kpi-card">
           <div class="kpi-top">
-            <span class="kpi-label">Today's Gross Profit</span>
+            <span class="kpi-label">Today's Net Profit</span>
             <span class="kpi-icon green"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
           </div>
-          <div class="kpi-value profit">{{ d['today_gross_profit'] | currency: 'PHP':'symbol':'1.2-2' }}</div>
-          <div class="kpi-sub">Revenue minus snapshot COGS</div>
+          <div class="kpi-value" [class.profit]="(d['today_net_profit'] ?? d['today_gross_profit']) >= 0" [class.warn-text]="(d['today_net_profit'] ?? 0) < 0">
+            {{ (d['today_net_profit'] ?? d['today_gross_profit']) | currency: 'PHP':'symbol':'1.2-2' }}
+          </div>
+          <div class="kpi-sub">
+            Gross {{ d['today_gross_profit'] | currency: 'PHP':'symbol':'1.2-2' }} ·
+            Expenses {{ (d['today_expenses'] ?? 0) | currency: 'PHP':'symbol':'1.2-2' }}
+          </div>
         </div>
 
         <div class="kpi-card">

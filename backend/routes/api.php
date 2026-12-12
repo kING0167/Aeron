@@ -6,6 +6,7 @@ use App\Modules\Catalog\Http\Controllers\CategoryController;
 use App\Modules\Catalog\Http\Controllers\ProductController;
 use App\Modules\Catalog\Http\Controllers\VariantController;
 use App\Modules\Customers\Http\Controllers\CustomerController;
+use App\Modules\Expenses\Http\Controllers\ExpenseController;
 use App\Modules\Inventory\Http\Controllers\InventoryController;
 use App\Modules\Inventory\Http\Controllers\StocktakeController;
 use App\Modules\Notifications\Http\Controllers\SmsLogController;
@@ -67,6 +68,14 @@ Route::prefix('v1')->group(function (): void {
         Route::prefix('reports')->middleware('permission:reports.view')->group(function (): void {
             Route::get('/sales-profit', [ReportController::class, 'salesAndProfit']);
             Route::get('/best-sellers', [ReportController::class, 'bestSellers']);
+        });
+
+        // Operating Expenses
+        Route::prefix('expenses')->middleware('permission:reports.view')->group(function (): void {
+            Route::get('/', [ExpenseController::class, 'index']);
+            Route::post('/', [ExpenseController::class, 'store']);
+            Route::put('/{expense}', [ExpenseController::class, 'update']);
+            Route::delete('/{expense}', [ExpenseController::class, 'destroy']);
         });
 
         // Catalog

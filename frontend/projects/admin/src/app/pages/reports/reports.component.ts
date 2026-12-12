@@ -51,27 +51,37 @@ import { AdminApiService, SmsLog } from 'shared';
           @if (report(); as r) {
             <div class="kpi-grid">
               <p-card header="Net Sales">
-                <div class="kpi">{{ r.totals.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</div>
+                <div class="kpi mono">{{ r.totals.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</div>
                 <div class="muted">{{ r.totals.orders_count }} orders</div>
               </p-card>
               <p-card header="Cost of Goods (COGS)">
-                <div class="kpi">{{ r.totals.cogs | currency: 'PHP':'symbol':'1.2-2' }}</div>
+                <div class="kpi mono">{{ r.totals.cogs | currency: 'PHP':'symbol':'1.2-2' }}</div>
                 <div class="muted">From order item snapshots</div>
               </p-card>
               <p-card header="Gross Profit">
-                <div class="kpi profit">{{ r.totals.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</div>
+                <div class="kpi profit mono">{{ r.totals.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</div>
                 <div class="muted">Margin: {{ r.totals.gross_margin_percent }}%</div>
               </p-card>
+              <p-card header="Operating Expenses">
+                <div class="kpi expense mono">{{ (r.totals.total_expenses ?? 0) | currency: 'PHP':'symbol':'1.2-2' }}</div>
+                <div class="muted">Delivery, shipping, rent &amp; other</div>
+              </p-card>
+              <p-card header="Net Profit">
+                <div class="kpi mono" [class.profit]="(r.totals.net_profit ?? r.totals.gross_profit) >= 0" [class.expense]="(r.totals.net_profit ?? 0) < 0">
+                  {{ (r.totals.net_profit ?? r.totals.gross_profit) | currency: 'PHP':'symbol':'1.2-2' }}
+                </div>
+                <div class="muted">Net margin: {{ r.totals.net_margin_percent ?? r.totals.gross_margin_percent }}%</div>
+              </p-card>
               <p-card header="By Channel">
-                <div class="ch-row"><span>Online:</span><strong>{{ r.by_channel.online.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
-                <div class="ch-row"><span>POS:</span><strong>{{ r.by_channel.pos.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
+                <div class="ch-row"><span>Online:</span><strong class="mono">{{ r.by_channel.online.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
+                <div class="ch-row"><span>POS:</span><strong class="mono">{{ r.by_channel.pos.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
               </p-card>
             </div>
 
             <div class="desktop-table" style="margin-top: 1.25rem">
               <p-table [value]="r.series || []" styleClass="p-datatable-sm">
                 <ng-template #header>
-                  <tr><th>Period</th><th>Orders</th><th>Net Sales</th><th>COGS</th><th>Gross Profit</th></tr>
+                  <tr><th>Period</th><th>Orders</th><th>Net Sales</th><th>COGS</th><th>Gross Profit</th><th>Expenses</th><th>Net Profit</th></tr>
                 </ng-template>
                 <ng-template #body let-row>
                   <tr>
@@ -80,6 +90,10 @@ import { AdminApiService, SmsLog } from 'shared';
                     <td class="mono">{{ row.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</td>
                     <td class="mono">{{ row.cogs | currency: 'PHP':'symbol':'1.2-2' }}</td>
                     <td class="profit mono"><strong>{{ row.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
+                    <td class="expense mono">{{ (row.expenses ?? 0) | currency: 'PHP':'symbol':'1.2-2' }}</td>
+                    <td class="mono" [class.profit]="(row.net_profit ?? row.gross_profit) >= 0" [class.expense]="(row.net_profit ?? 0) < 0">
+                      <strong>{{ (row.net_profit ?? row.gross_profit) | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+                    </td>
                   </tr>
                 </ng-template>
               </p-table>
@@ -95,7 +109,14 @@ import { AdminApiService, SmsLog } from 'shared';
                   <div class="rep-grid">
                     <div><span class="muted">Sales</span><strong class="mono">{{ row.net_sales | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
                     <div><span class="muted">COGS</span><strong class="mono">{{ row.cogs | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
-                    <div><span class="muted">Profit</span><strong class="profit mono">{{ row.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
+                    <div><span class="muted">Gross</span><strong class="profit mono">{{ row.gross_profit | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
+                    <div><span class="muted">Expenses</span><strong class="expense mono">{{ (row.expenses ?? 0) | currency: 'PHP':'symbol':'1.2-2' }}</strong></div>
+                    <div>
+                      <span class="muted">Net Profit</span>
+                      <strong class="mono" [class.profit]="(row.net_profit ?? row.gross_profit) >= 0" [class.expense]="(row.net_profit ?? 0) < 0">
+                        {{ (row.net_profit ?? row.gross_profit) | currency: 'PHP':'symbol':'1.2-2' }}
+                      </strong>
+                    </div>
                   </div>
                 </div>
               }
@@ -219,8 +240,9 @@ import { AdminApiService, SmsLog } from 'shared';
     .toolbar, .broadcast-box { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
     .date-input { padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
-    .kpi { font-size: 1.5rem; font-weight: 700; }
+    .kpi { font-size: 1.45rem; font-weight: 700; }
     .profit { color: #16a34a; }
+    .expense { color: #dc2626; }
     .muted { font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.2rem; }
     .broadcast-input { flex: 1 1 240px; min-width: 0; }
     .rep-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; div { display: flex; flex-direction: column; gap: 0.15rem; strong { font-size: 0.85rem; } } }

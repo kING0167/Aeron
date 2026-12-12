@@ -5,6 +5,7 @@ namespace App\Modules\AI\Services;
 use App\Modules\AI\Models\AiAction;
 use App\Modules\AI\Models\AiConversation;
 use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Expenses\Models\Expense;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Purchasing\Models\Supplier;
@@ -27,8 +28,13 @@ class AiToolRegistry
                 'search' => ['type' => 'string', 'description' => 'Optional product name, flavor, brand, or SKU to filter by.'],
             ]),
             $this->tool('get_low_stock_items', 'List all active variants at or below their low-stock threshold.', []),
-            $this->tool('get_sales_and_profit_report', 'Get accurate sales, COGS, gross profit, margin, and channel breakdown calculated by Laravel.', [
+            $this->tool('get_sales_and_profit_report', 'Get accurate sales, COGS, gross profit, operating expenses, net profit, margins, and channel breakdown calculated by Laravel.', [
                 'period' => ['type' => 'string', 'enum' => ['daily', 'weekly', 'monthly'], 'description' => 'Aggregation bucket.'],
+                'from' => ['type' => 'string', 'description' => 'Optional start date YYYY-MM-DD.'],
+                'to' => ['type' => 'string', 'description' => 'Optional end date YYYY-MM-DD.'],
+            ]),
+            $this->tool('get_expenses_summary', 'Get operating expenses (delivery, supplier shipping, packaging, rent, utilities, marketing, salary, other) with category breakdown and recent entries.', [
+                'category' => ['type' => 'string', 'description' => 'Optional category filter (delivery, supplier_shipping, packaging, rent, utilities, marketing, salary, other).'],
                 'from' => ['type' => 'string', 'description' => 'Optional start date YYYY-MM-DD.'],
                 'to' => ['type' => 'string', 'description' => 'Optional end date YYYY-MM-DD.'],
             ]),
@@ -100,6 +106,7 @@ class AiToolRegistry
                 from: isset($arguments['from']) ? (string) $arguments['from'] : null,
                 to: isset($arguments['to']) ? (string) $arguments['to'] : null,
             ),
+            'get_expenses_summary' => $this->getExpensesSummary($arguments),
             'get_best_sellers' => [
                 'best_sellers' => $this->reportsService->bestSellers(
                     days: max(1, min(365, (int) ($arguments['days'] ?? 30))),
@@ -275,6 +282,60 @@ class AiToolRegistry
             ->all();
 
         return ['count' => count($suppliers), 'suppliers' => $suppliers];
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     * @return array<string, mixed>
+     */
+    private function getExpensesSummary(array $args): array
+    {
+        $rawCat = strtolower(trim((string) ($args['category'] ?? '')));
+        $category = in_array($rawCat, Expense::CATEGORIES, true) ? $rawCat : null;
+        $from = ! empty($args['from']) ? (string) $args['from'] : null;
+        $to = ! empty($args['to']) ? (string) $args['to'] : null;
+
+        $query = Expense::query()
+            ->when($category !== null, fn ($q) => $q->where('category', $category))
+            ->when($from !== null, fn ($q) => $q->whereDate('expense_date', '>=', $from))
+            ->when($to !== null, fn ($q) => $q->whereDate('expense_date', '<=', $to));
+
+        $total = round((float) (clone $query)->sum('amount'), 2);
+        $byCategory = (clone $query)
+            ->selectRaw('category, COUNT(*) as count, COALESCE(SUM(amount), 0) as total')
+            ->groupBy('category')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($r) => [
+                'category' => $r->category,
+                'count' => (int) $r->count,
+                'total' => round((float) $r->total, 2),
+            ])
+            ->all();
+
+        $recent = (clone $query)
+            ->orderByDesc('expense_date')
+            ->orderByDesc('id')
+            ->limit(15)
+            ->get()
+            ->map(fn (Expense $e) => [
+                'id' => $e->id,
+                'date' => $e->expense_date?->toDateString(),
+                'category' => $e->category,
+                'description' => $e->description,
+                'amount' => (float) $e->amount,
+                'payment_method' => $e->payment_method,
+            ])
+            ->all();
+
+        return [
+            'category_filter' => $category,
+            'from' => $from,
+            'to' => $to,
+            'total_expenses' => $total,
+            'by_category' => $byCategory,
+            'recent_expenses' => $recent,
+        ];
     }
 
     /**

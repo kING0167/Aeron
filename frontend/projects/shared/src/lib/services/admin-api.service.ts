@@ -7,6 +7,8 @@ import {
   AiConversation,
   Category,
   Customer,
+  Expense,
+  ExpensesResponse,
   InventoryRecord,
   Order,
   PaginatedResponse,
@@ -42,6 +44,28 @@ export class AdminApiService {
     return this.http.get<{ data: any[] }>(`${this.base}/reports/best-sellers`, {
       params: { days, limit },
     });
+  }
+
+  // Operating Expenses
+  getExpenses(filters: { category?: string; from?: string; to?: string; search?: string } = {}): Observable<ExpensesResponse> {
+    let params = new HttpParams().set('per_page', '50');
+    if (filters.category) params = params.set('category', filters.category);
+    if (filters.from) params = params.set('from', filters.from);
+    if (filters.to) params = params.set('to', filters.to);
+    if (filters.search) params = params.set('search', filters.search);
+    return this.http.get<ExpensesResponse>(`${this.base}/expenses`, { params });
+  }
+
+  createExpense(body: Partial<Expense>): Observable<{ data: Expense }> {
+    return this.http.post<{ data: Expense }>(`${this.base}/expenses`, body);
+  }
+
+  updateExpense(id: number, body: Partial<Expense>): Observable<{ data: Expense }> {
+    return this.http.put<{ data: Expense }>(`${this.base}/expenses/${id}`, body);
+  }
+
+  deleteExpense(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/expenses/${id}`);
   }
 
   // Categories
