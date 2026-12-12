@@ -13,6 +13,9 @@ import { CartService } from '../../services/cart.service';
 @Component({
   selector: 'app-shop',
   imports: [CurrencyPipe, FormsModule, RouterLink, CardModule, ButtonModule, InputTextModule, TagModule],
+  host: {
+    '(window:focus)': 'loadCatalog()',
+  },
   template: `
     <div class="shop-toolbar">
       <div class="cat-pills">
