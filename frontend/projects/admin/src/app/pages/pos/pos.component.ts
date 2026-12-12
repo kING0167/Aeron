@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -95,7 +95,7 @@ interface CartLine {
             <div class="desktop-table">
               <p-table [value]="pastShifts()" styleClass="p-datatable-sm">
                 <ng-template #header>
-                  <tr><th>Opened</th><th>Closed</th><th>Opening</th><th>Expected</th><th>Counted</th><th>Variance</th></tr>
+                  <tr><th>Opened</th><th>Closed</th><th>Opening</th><th>Expected</th><th>Counted</th><th>Variance</th><th style="width: 72px">Action</th></tr>
                 </ng-template>
                 <ng-template #body let-sh>
                   <tr>
@@ -111,6 +111,17 @@ interface CartLine {
                           [severity]="+sh.variance === 0 ? 'success' : +sh.variance > 0 ? 'info' : 'danger'"
                         />
                       } @else { — }
+                    </td>
+                    <td>
+                      <p-button
+                        icon="pi pi-trash"
+                        severity="danger"
+                        [text]="true"
+                        size="small"
+                        [disabled]="!sh.closed_at"
+                        [ariaLabel]="'Delete shift ' + sh.id"
+                        (onClick)="deleteShift(sh)"
+                      />
                     </td>
                   </tr>
                 </ng-template>
@@ -148,6 +159,11 @@ interface CartLine {
                       <strong class="mono">{{ sh.counted_cash != null ? (sh.counted_cash | currency: 'PHP':'symbol':'1.2-2') : '—' }}</strong>
                     </div>
                   </div>
+                  @if (sh.closed_at) {
+                    <div class="m-card-actions">
+                      <p-button label="Delete Shift" icon="pi pi-trash" size="small" severity="danger" [text]="true" (onClick)="deleteShift(sh)" />
+                    </div>
+                  }
                 </div>
               }
             </div>
@@ -472,6 +488,7 @@ interface CartLine {
 export class PosComponent implements OnInit {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
 
   readonly shift = signal<PosShift | null>(null);
   readonly shiftSummary = signal<any>(null);
@@ -660,6 +677,27 @@ export class PosComponent implements OnInit {
         this.loadState();
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed.' }),
+    });
+  }
+
+  deleteShift(sh: PosShift): void {
+    this.confirm.confirm({
+      header: 'Delete Shift Record',
+      message: 'Permanently delete this closed shift record? Linked POS sales receipts will be preserved.',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.deleteShift(sh.id).subscribe({
+          next: (res) => {
+            this.toast.add({ severity: 'info', summary: 'Shift Deleted', detail: res.message });
+            this.loadState();
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete shift.' }),
+        });
+      },
     });
   }
 }

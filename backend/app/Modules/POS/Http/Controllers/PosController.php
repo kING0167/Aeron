@@ -10,6 +10,7 @@ use App\Modules\POS\Actions\CreatePosSaleAction;
 use App\Modules\POS\Actions\OpenShiftAction;
 use App\Modules\POS\Models\PosShift;
 use App\Modules\Settings\Models\Location;
+use App\Modules\Settings\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -87,6 +88,26 @@ class PosController extends Controller
         );
 
         return response()->json(['data' => $closed]);
+    }
+
+    public function destroyShift(PosShift $shift, AuditLogger $auditLogger): JsonResponse
+    {
+        if ($shift->closed_at === null) {
+            return response()->json([
+                'message' => 'Close the active shift before deleting it.',
+            ], 422);
+        }
+
+        $auditLogger->log('pos.shift_deleted', PosShift::class, $shift->id, [
+            'opened_at' => $shift->opened_at?->toIso8601String(),
+            'closed_at' => $shift->closed_at?->toIso8601String(),
+            'opening_cash' => $shift->opening_cash,
+            'variance' => $shift->variance,
+        ]);
+
+        $shift->delete();
+
+        return response()->json(['message' => 'Shift record deleted.']);
     }
 
     public function createSale(Request $request, CreatePosSaleAction $createSale): JsonResponse

@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -93,7 +93,19 @@ import { AdminApiService, Order, Payment } from 'shared';
             <td><p-tag [value]="o.payment_status" [severity]="paymentSeverity(o.payment_status)" /></td>
             <td class="mono"><strong>{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
             <td>{{ o.created_at | date: 'short' }}</td>
-            <td><p-button label="Manage" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="openOrder(o.id)" /></td>
+            <td>
+              <div class="btn-row">
+                <p-button label="Manage" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="openOrder(o.id)" />
+                <p-button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  [text]="true"
+                  size="small"
+                  [ariaLabel]="'Delete order ' + o.order_number"
+                  (onClick)="deleteOrder(o)"
+                />
+              </div>
+            </td>
           </tr>
         </ng-template>
         <ng-template #emptymessage>
@@ -128,7 +140,8 @@ import { AdminApiService, Order, Payment } from 'shared';
             <span class="muted">{{ o.created_at | date: 'short' }}</span>
           </div>
           <div class="m-card-actions">
-            <p-button label="Manage Order" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="openOrder(o.id)" fluid />
+            <p-button label="Manage Order" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="openOrder(o.id)" />
+            <p-button label="Delete" icon="pi pi-trash" size="small" severity="danger" [text]="true" (onClick)="deleteOrder(o)" />
           </div>
         </div>
       } @empty {
@@ -419,6 +432,7 @@ import { AdminApiService, Order, Payment } from 'shared';
 export class OrdersComponent implements OnInit, OnDestroy {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
 
   readonly orders = signal<Order[]>([]);
   readonly selectedOrder = signal<Order | null>(null);
@@ -494,6 +508,41 @@ export class OrdersComponent implements OnInit, OnDestroy {
     this.api.getOrder(id).subscribe((res) => {
       this.selectedOrder.set(res.data);
       this.detailDialog = true;
+    });
+  }
+
+  deleteOrder(order: Order): void {
+    let stockNote = 'This permanently removes the order and its payment records.';
+    if (order.status === 'placed') {
+      stockNote = 'Reserved stock for this order will be released back to available inventory.';
+    } else if (order.status === 'confirmed' || order.status === 'out_for_delivery') {
+      stockNote = 'Items from this in-flight order will be returned to stock automatically.';
+    }
+
+    this.confirm.confirm({
+      header: 'Delete Order',
+      message: `Permanently delete order "${order.order_number}"? ${stockNote}`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.deleteOrder(order.id).subscribe({
+          next: (res) => {
+            if (this.isSharingFor(order.id)) {
+              this.stopGps(false);
+            }
+            if (this.selectedOrder()?.id === order.id) {
+              this.detailDialog = false;
+              this.selectedOrder.set(null);
+            }
+            this.toast.add({ severity: 'info', summary: 'Order Deleted', detail: res.message });
+            this.loadOrders();
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete order.' }),
+        });
+      },
     });
   }
 

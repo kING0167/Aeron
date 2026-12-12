@@ -205,3 +205,45 @@ it('allows guest self-cancellation while placed and blocks blacklisted phone num
         'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
     ])->assertUnprocessable()->assertJsonValidationErrors(['customer_phone']);
 });
+
+it('deletes orders cleanly and releases reserved or in-flight stock', function (): void {
+    [$variant, , $owner] = createProductWithStock($this, stock: 5, price: 400, cost: 200);
+
+    // 1) Delete a placed order -> releases reserved stock
+    $placed = $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Delete Placed',
+        'customer_phone' => '09171110001',
+        'birthdate_declared' => '1995-01-01',
+        'delivery_address' => 'Session Rd, Baguio City',
+        'payment_method' => 'cod',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 2]],
+    ])->assertCreated()->json('data');
+
+    Sanctum::actingAs($owner);
+    $this->deleteJson("/api/v1/admin/orders/{$placed['id']}")->assertOk();
+    $this->assertDatabaseMissing('orders', ['id' => $placed['id']]);
+    $this->getJson('/api/v1/admin/inventory')
+        ->assertOk()
+        ->assertJsonPath('data.0.on_hand', 5)
+        ->assertJsonPath('data.0.reserved', 0)
+        ->assertJsonPath('data.0.available', 5);
+
+    // 2) Delete a confirmed order -> restocks committed units
+    $confirmed = $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Delete Confirmed',
+        'customer_phone' => '09171110002',
+        'birthdate_declared' => '1995-01-01',
+        'delivery_address' => 'Burnham Park, Baguio City',
+        'payment_method' => 'cod',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 2]],
+    ])->assertCreated()->json('data');
+
+    Sanctum::actingAs($owner);
+    $this->postJson("/api/v1/admin/orders/{$confirmed['id']}/status", ['status' => 'confirmed'])->assertOk();
+    $this->deleteJson("/api/v1/admin/orders/{$confirmed['id']}")->assertOk();
+    $this->assertDatabaseMissing('orders', ['id' => $confirmed['id']]);
+    $this->getJson('/api/v1/admin/inventory')
+        ->assertOk()
+        ->assertJsonPath('data.0.on_hand', 5)
+        ->assertJsonPath('data.0.available', 5);
+});

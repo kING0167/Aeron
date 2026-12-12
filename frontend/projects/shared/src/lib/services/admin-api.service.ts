@@ -178,6 +178,10 @@ export class AdminApiService {
     return this.http.post<{ data: PosShift }>(`${this.base}/pos/shifts/${shiftId}/close`, { counted_cash, notes });
   }
 
+  deleteShift(shiftId: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/pos/shifts/${shiftId}`);
+  }
+
   createPosSale(body: {
     items: Array<{ variant_id: number; quantity: number }>;
     payments: Array<{ method: string; amount: number; reference_number?: string }>;
@@ -201,6 +205,10 @@ export class AdminApiService {
 
   getOrder(id: number): Observable<{ data: Order }> {
     return this.http.get<{ data: Order }>(`${this.base}/orders/${id}`);
+  }
+
+  deleteOrder(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/orders/${id}`);
   }
 
   updateOrderStatus(orderId: number, body: { status: string; note?: string; id_verified?: boolean }): Observable<{ data: Order }> {

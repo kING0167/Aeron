@@ -3,6 +3,10 @@
 namespace App\Modules\Orders\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Inventory\Actions\RecordStockMovementAction;
+use App\Modules\Inventory\Actions\ReleaseStockReservationAction;
+use App\Modules\Inventory\Enums\StockMovementType;
+use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Orders\Actions\ProcessDeviceReturnAction;
 use App\Modules\Orders\Actions\UpdateOrderStatusAction;
 use App\Modules\Orders\Actions\VerifyPaymentAction;
@@ -11,8 +15,11 @@ use App\Modules\Orders\Models\DeliveryLocation;
 use App\Modules\Orders\Models\DeviceReturn;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\Payment;
+use App\Modules\Settings\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class AdminOrderController extends Controller
 {
@@ -155,5 +162,83 @@ class AdminOrderController extends Controller
         DeliveryLocation::query()->where('order_id', $order->id)->delete();
 
         return response()->json(['message' => 'Live location sharing stopped.']);
+    }
+
+    public function destroy(
+        Order $order,
+        ReleaseStockReservationAction $releaseReservation,
+        RecordStockMovementAction $recordStockMovement,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
+        $orderNumber = $order->order_number;
+        $proofPaths = [];
+
+        DB::transaction(function () use ($order, $releaseReservation, $recordStockMovement, $auditLogger, &$proofPaths): void {
+            $order->load(['items', 'payments', 'returns']);
+
+            if ($order->status === OrderStatus::PLACED->value) {
+                foreach ($order->items as $item) {
+                    $hasInventory = Inventory::query()
+                        ->where('variant_id', $item->variant_id)
+                        ->where('location_id', $order->location_id)
+                        ->exists();
+
+                    if ($hasInventory) {
+                        $releaseReservation->execute(
+                            variantId: $item->variant_id,
+                            quantity: $item->quantity,
+                            locationId: $order->location_id,
+                        );
+                    }
+                }
+            } elseif (in_array($order->status, [OrderStatus::CONFIRMED->value, OrderStatus::OUT_FOR_DELIVERY->value], true)) {
+                foreach ($order->items as $item) {
+                    $hasInventory = Inventory::query()
+                        ->where('variant_id', $item->variant_id)
+                        ->where('location_id', $order->location_id)
+                        ->exists();
+
+                    if ($hasInventory) {
+                        $recordStockMovement->execute(
+                            variantId: $item->variant_id,
+                            type: StockMovementType::RETURN_RESTOCK,
+                            quantity: $item->quantity,
+                            locationId: $order->location_id,
+                            unitCost: (float) $item->unit_cost,
+                            referenceType: Order::class,
+                            referenceId: $order->id,
+                            reason: "Deleted order {$order->order_number}",
+                            checkAvailable: false,
+                        );
+                    }
+                }
+            }
+
+            foreach ($order->payments as $payment) {
+                if (! empty($payment->proof_image_path)) {
+                    $proofPaths[] = $payment->proof_image_path;
+                }
+            }
+
+            // Remove child returns first (returns.order_id & return_items.order_item_id use restrictOnDelete)
+            foreach ($order->returns as $deviceReturn) {
+                $deviceReturn->delete();
+            }
+
+            $auditLogger->log('orders.deleted', Order::class, $order->id, [
+                'order_number' => $order->order_number,
+                'channel' => $order->channel,
+                'status' => $order->status,
+                'total' => $order->total,
+            ]);
+
+            $order->delete();
+        });
+
+        foreach ($proofPaths as $path) {
+            Storage::disk('public')->delete($path);
+        }
+
+        return response()->json(['message' => "Order {$orderNumber} deleted."]);
     }
 }

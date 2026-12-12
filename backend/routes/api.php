@@ -115,12 +115,14 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/shifts', [PosController::class, 'shifts'])->middleware('permission:pos.shifts');
             Route::post('/shifts/open', [PosController::class, 'openShift'])->middleware('permission:pos.shifts');
             Route::post('/shifts/{shift}/close', [PosController::class, 'closeShift'])->middleware('permission:pos.shifts');
+            Route::delete('/shifts/{shift}', [PosController::class, 'destroyShift'])->middleware('permission:pos.shifts');
             Route::post('/sales', [PosController::class, 'createSale'])->middleware('permission:pos.sell');
         });
 
         // Orders, Payments, Returns & Delivery Location
         Route::get('/orders', [AdminOrderController::class, 'index'])->middleware('permission:orders.view');
         Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->middleware('permission:orders.view');
+        Route::delete('/orders/{order}', [AdminOrderController::class, 'destroy'])->middleware('permission:orders.process');
         Route::post('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->middleware('permission:orders.process');
         Route::post('/orders/{order}/location', [AdminOrderController::class, 'recordDeliveryLocation'])->middleware('permission:orders.process');
         Route::delete('/orders/{order}/location', [AdminOrderController::class, 'clearDeliveryLocation'])->middleware('permission:orders.process');

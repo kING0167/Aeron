@@ -62,10 +62,18 @@ it('handles POS shift open, discounted split-payment sales, stock deduction, and
         ->assertOk()
         ->assertJsonPath('data.0.on_hand', 18);
 
+    // Deleting an open shift is blocked
+    $this->deleteJson("/api/v1/admin/pos/shifts/{$shift['id']}")->assertUnprocessable();
+
     // Close shift: expected cash = 1000 opening + 500 cash sale = 1500. Counted = 1480 => variance = -20
     $this->postJson("/api/v1/admin/pos/shifts/{$shift['id']}/close", [
         'counted_cash' => 1480,
     ])->assertOk()
         ->assertJsonPath('data.expected_cash', '1500.00')
         ->assertJsonPath('data.variance', '-20.00');
+
+    // Deleting the closed shift succeeds and preserves the linked POS sale
+    $this->deleteJson("/api/v1/admin/pos/shifts/{$shift['id']}")->assertOk();
+    $this->assertDatabaseMissing('pos_shifts', ['id' => $shift['id']]);
+    $this->assertDatabaseHas('orders', ['id' => $sale['id'], 'pos_shift_id' => null]);
 });
