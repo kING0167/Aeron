@@ -95,8 +95,9 @@ import { CartService } from '../../services/cart.service';
                 id="caddr"
                 [(ngModel)]="form.delivery_address"
                 (ngModelChange)="onAddressInput($event)"
-                rows="2"
-                placeholder="House/Unit, Street, Barangay, or landmark (e.g., Session Road, SM City Baguio, Bakakeng)"
+                rows="3"
+                [autoResize]="true"
+                placeholder="House #, Street, Barangay, or landmark (e.g., Session Road, Bakakeng)"
                 fluid
               ></textarea>
 
