@@ -126,6 +126,9 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
                         <div class="pg-name-row">
                           <h2>{{ p.name }}</h2>
                           <p-tag [value]="p.is_active ? 'Active' : 'Inactive'" [severity]="p.is_active ? 'success' : 'danger'" />
+                          @if (p.model_3d_url) {
+                            <p-tag value="3D .GLB" severity="info" />
+                          }
                         </div>
                         <div class="pg-meta">
                           @if (p.brand) {
@@ -327,10 +330,14 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
             <label>Product Image (optional)</label>
             <input type="file" accept="image/*" (change)="onProductImageSelected($event)" />
           </div>
-          <div class="check-row" style="align-self: end">
-            <p-checkbox [(ngModel)]="prodForm.is_device" [binary]="true" inputId="prodDevice" />
-            <label for="prodDevice">Hardware / Device (eligible for defective return)</label>
+          <div class="field">
+            <label>3D Model .GLB (optional, up to 25MB)</label>
+            <input type="file" accept=".glb,.gltf" (change)="onProductModelSelected($event)" />
           </div>
+        </div>
+        <div class="check-row">
+          <p-checkbox [(ngModel)]="prodForm.is_device" [binary]="true" inputId="prodDevice" />
+          <label for="prodDevice">Hardware / Device (eligible for defective return)</label>
         </div>
 
         <div class="variants-box">
@@ -399,10 +406,22 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
           <label>Description</label>
           <textarea pTextarea [(ngModel)]="editProdForm.description" rows="2" fluid></textarea>
         </div>
-        <div class="field">
-          <label>Replace Product Photo (optional)</label>
-          <input type="file" accept="image/*" (change)="onEditImageSelected($event)" />
+        <div class="grid-2">
+          <div class="field">
+            <label>Replace Product Photo (optional)</label>
+            <input type="file" accept="image/*" (change)="onEditImageSelected($event)" />
+          </div>
+          <div class="field">
+            <label>Upload / Replace 3D Model (.glb)</label>
+            <input type="file" accept=".glb,.gltf" (change)="onEditModelSelected($event)" />
+          </div>
         </div>
+        @if (editHasExistingModel) {
+          <div class="check-row">
+            <p-checkbox [(ngModel)]="removeEditModel3d" [binary]="true" inputId="rmModel3d" />
+            <label for="rmModel3d">Remove current .GLB 3D model (revert to default AERON 3D)</label>
+          </div>
+        }
         <div class="check-row">
           <p-checkbox [(ngModel)]="editProdForm.is_device" [binary]="true" inputId="editDev" />
           <label for="editDev">Hardware / Device</label>
@@ -690,6 +709,7 @@ export class CatalogComponent implements OnInit {
 
   productDialog = false;
   selectedImage: File | null = null;
+  selectedModel3d: File | null = null;
   prodForm = {
     category_id: 0,
     name: '',
@@ -702,6 +722,9 @@ export class CatalogComponent implements OnInit {
   editProductDialog = false;
   editingProductId: number | null = null;
   editImage: File | null = null;
+  editModel3d: File | null = null;
+  editHasExistingModel = false;
+  removeEditModel3d = false;
   editProdForm = {
     category_id: 0,
     name: '',
@@ -800,6 +823,7 @@ export class CatalogComponent implements OnInit {
 
   openProductDialog(): void {
     this.selectedImage = null;
+    this.selectedModel3d = null;
     this.prodForm = {
       category_id: this.categories()[0]?.id ?? 0,
       name: '',
@@ -820,6 +844,11 @@ export class CatalogComponent implements OnInit {
     this.selectedImage = input.files?.[0] ?? null;
   }
 
+  onProductModelSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.selectedModel3d = input.files?.[0] ?? null;
+  }
+
   saveProduct(): void {
     const fd = new FormData();
     fd.append('category_id', String(this.prodForm.category_id));
@@ -828,6 +857,7 @@ export class CatalogComponent implements OnInit {
     if (this.prodForm.description) fd.append('description', this.prodForm.description);
     fd.append('is_device', this.prodForm.is_device ? '1' : '0');
     if (this.selectedImage) fd.append('image', this.selectedImage);
+    if (this.selectedModel3d) fd.append('model_3d', this.selectedModel3d);
 
     this.prodForm.variants.forEach((v, idx) => {
       fd.append(`variants[${idx}][flavor]`, v.flavor);
@@ -850,6 +880,9 @@ export class CatalogComponent implements OnInit {
   openEditProduct(p: Product): void {
     this.editingProductId = p.id;
     this.editImage = null;
+    this.editModel3d = null;
+    this.editHasExistingModel = !!p.model_3d_url;
+    this.removeEditModel3d = false;
     this.editProdForm = {
       category_id: p.category_id,
       name: p.name,
@@ -866,6 +899,11 @@ export class CatalogComponent implements OnInit {
     this.editImage = input.files?.[0] ?? null;
   }
 
+  onEditModelSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.editModel3d = input.files?.[0] ?? null;
+  }
+
   updateProduct(): void {
     if (!this.editingProductId) return;
     const fd = new FormData();
@@ -876,6 +914,8 @@ export class CatalogComponent implements OnInit {
     fd.append('is_device', this.editProdForm.is_device ? '1' : '0');
     fd.append('is_active', this.editProdForm.is_active ? '1' : '0');
     if (this.editImage) fd.append('image', this.editImage);
+    if (this.editModel3d) fd.append('model_3d', this.editModel3d);
+    if (this.removeEditModel3d && !this.editModel3d) fd.append('remove_model_3d', '1');
 
     this.api.updateProduct(this.editingProductId, fd).subscribe({
       next: () => {

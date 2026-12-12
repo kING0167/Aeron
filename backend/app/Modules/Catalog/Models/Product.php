@@ -19,11 +19,12 @@ class Product extends Model
         'brand',
         'description',
         'image_path',
+        'model_3d_path',
         'is_device',
         'is_active',
     ];
 
-    protected $appends = ['image_url'];
+    protected $appends = ['image_url', 'model_3d_url'];
 
     protected function casts(): array
     {
@@ -50,5 +51,14 @@ class Product extends Model
         }
 
         return Storage::url($this->image_path);
+    }
+
+    public function getModel3dUrlAttribute(): ?string
+    {
+        if (! $this->model_3d_path) {
+            return null;
+        }
+
+        return Storage::url($this->model_3d_path);
     }
 }

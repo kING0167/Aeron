@@ -20,6 +20,7 @@ import { ButtonModule } from 'primeng/button';
 import { Product, ProductVariant } from 'shared';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 interface FinishPreset {
   id: 'obsidian' | 'titanium' | 'champagne';
@@ -194,24 +195,37 @@ const FINISH_PRESETS: FinishPreset[] = [
                 <span class="mono">AERON STUDIO RENDER</span>
               </div>
             }
+            @if (modelLoading()) {
+              <div class="model-loading mono">
+                <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+                <span>Loading 3D Model...</span>
+              </div>
+            }
           </div>
 
-          <!-- Stage HUD Controls (Finish switcher + 360° hint) -->
+          <!-- Stage HUD Controls (Finish switcher or Custom 3D badge + 360° hint) -->
           <div class="stage-hud">
-            <div class="finish-swatches" role="group" aria-label="Device finish preview">
-              @for (f of finishes; track f.id) {
-                <button
-                  type="button"
-                  class="finish-btn"
-                  [class.active]="activeFinish() === f.id"
-                  [attr.aria-label]="f.label + ' finish'"
-                  (click)="selectFinish(f)"
-                >
-                  <span class="swatch-dot" [style.background]="f.swatch" aria-hidden="true"></span>
-                  <span>{{ f.label }}</span>
-                </button>
-              }
-            </div>
+            @if (hasCustomModel()) {
+              <span class="custom-3d-badge mono">
+                <i class="pi pi-box" aria-hidden="true"></i>
+                Custom 3D Model
+              </span>
+            } @else {
+              <div class="finish-swatches" role="group" aria-label="Device finish preview">
+                @for (f of finishes; track f.id) {
+                  <button
+                    type="button"
+                    class="finish-btn"
+                    [class.active]="activeFinish() === f.id"
+                    [attr.aria-label]="f.label + ' finish'"
+                    (click)="selectFinish(f)"
+                  >
+                    <span class="swatch-dot" [style.background]="f.swatch" aria-hidden="true"></span>
+                    <span>{{ f.label }}</span>
+                  </button>
+                }
+              </div>
+            }
             <span class="drag-hint mono">
               <i class="pi pi-sync" aria-hidden="true"></i>
               Drag 360°
@@ -501,6 +515,36 @@ const FINISH_PRESETS: FinishPreset[] = [
       box-shadow: 0 24px 50px rgba(0, 0, 0, 0.65);
     }
 
+    .model-loading {
+      position: absolute;
+      bottom: 0.75rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      background: rgba(8, 8, 10, 0.85);
+      border: 1px solid var(--color-border-strong);
+      color: var(--color-accent);
+      font-size: 0.72rem;
+      pointer-events: none;
+    }
+
+    .custom-3d-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.32rem 0.75rem;
+      border-radius: 999px;
+      background: rgba(212, 175, 55, 0.12);
+      border: 1px solid rgba(212, 175, 55, 0.32);
+      color: var(--color-accent);
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
     .stage-hud {
       display: flex;
       justify-content: space-between;
@@ -609,6 +653,8 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
   readonly activeFinish = signal<FinishPreset['id']>('obsidian');
   readonly isDragging = signal(false);
   readonly webglFailed = signal(false);
+  readonly hasCustomModel = signal(false);
+  readonly modelLoading = signal(false);
 
   private renderer?: THREE.WebGLRenderer;
   private scene?: THREE.Scene;
@@ -616,6 +662,10 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
   private pmrem?: THREE.PMREMGenerator;
   private envRT?: THREE.WebGLRenderTarget;
   private deviceGroup?: THREE.Group;
+  private proceduralGroup?: THREE.Group;
+  private customModelRoot?: THREE.Object3D;
+  private loadedModelUrl: string | null = null;
+  private readonly gltfLoader = new GLTFLoader();
   private bodyMat?: THREE.MeshPhysicalMaterial;
   private collarMat?: THREE.MeshPhysicalMaterial;
   private liquidMat?: THREE.MeshPhysicalMaterial;
@@ -650,6 +700,9 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
     if (changes['selectedVariant'] || changes['product']) {
       const flavor = this.selectedVariant?.flavor ?? this.product?.variants?.[0]?.flavor ?? '';
       this.targetAccentColor.set(this.flavorHex(flavor));
+    }
+    if (changes['product'] && this.deviceGroup) {
+      this.syncCustomModel(this.product?.model_3d_url ?? null);
     }
   }
 
@@ -831,6 +884,7 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
       this.rimLight = rimLight;
 
       this.buildHardwareModel(scene);
+      this.syncCustomModel(this.product?.model_3d_url ?? null);
 
       // Pause/resume cleanly based on viewport visibility and tab visibility
       document.addEventListener('visibilitychange', this.onVisibilityChange);
@@ -867,6 +921,10 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
   private buildHardwareModel(scene: THREE.Scene): void {
     const group = new THREE.Group();
     this.deviceGroup = group;
+
+    const proc = new THREE.Group();
+    this.proceduralGroup = proc;
+    group.add(proc);
 
     const finish = FINISH_PRESETS[0];
 
@@ -910,7 +968,7 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
 
     const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
     bodyMesh.position.y = -0.42;
-    group.add(bodyMesh);
+    proc.add(bodyMesh);
 
     // 2. Machined Champagne Accent Collar
     const collarGeo = new THREE.ExtrudeGeometry(makeStadiumShape(0.89, 0.44, 0.2), {
@@ -934,7 +992,7 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
 
     const collarMesh = new THREE.Mesh(collarGeo, collarMat);
     collarMesh.position.y = 0.68;
-    group.add(collarMesh);
+    proc.add(collarMesh);
 
     // 3. Smoked Translucent Pod Cartridge
     const podGeo = new THREE.ExtrudeGeometry(makeStadiumShape(0.78, 0.36, 0.16), {
@@ -959,7 +1017,7 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
     });
     const podMesh = new THREE.Mesh(podGeo, podMat);
     podMesh.position.y = 1.08;
-    group.add(podMesh);
+    proc.add(podMesh);
 
     // 4. Inner E-Liquid Core (dynamically shifts tint per selected flavor)
     const liquidGeo = new THREE.ExtrudeGeometry(makeStadiumShape(0.64, 0.25, 0.11), {
@@ -986,14 +1044,14 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
 
     const liquidMesh = new THREE.Mesh(liquidGeo, liquidMat);
     liquidMesh.position.y = 0.99;
-    group.add(liquidMesh);
+    proc.add(liquidMesh);
 
     // Internal ceramic center chimney
     const chimneyGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.64, 20);
     const chimneyMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.92, roughness: 0.2 });
     const chimney = new THREE.Mesh(chimneyGeo, chimneyMat);
     chimney.position.y = 1.08;
-    group.add(chimney);
+    proc.add(chimney);
 
     // 5. Ergonomic Tapered Matte Ceramic Mouthpiece
     const mouthGeo = new THREE.ExtrudeGeometry(makeStadiumShape(0.6, 0.28, 0.13), {
@@ -1015,14 +1073,14 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
     });
     const mouthMesh = new THREE.Mesh(mouthGeo, mouthMat);
     mouthMesh.position.y = 1.62;
-    group.add(mouthMesh);
+    proc.add(mouthMesh);
 
     // 6. Front Recessed Breathing Telemetry LED Bar
     const ledHousingGeo = new THREE.BoxGeometry(0.11, 0.56, 0.03);
     const ledHousingMat = new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: 0.5, roughness: 0.5 });
     const ledHousing = new THREE.Mesh(ledHousingGeo, ledHousingMat);
     ledHousing.position.set(0, -0.1, 0.25);
-    group.add(ledHousing);
+    proc.add(ledHousing);
 
     const ledGeo = new THREE.BoxGeometry(0.045, 0.44, 0.025);
     const ledMat = new THREE.MeshStandardMaterial({
@@ -1035,23 +1093,23 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
 
     const ledMesh = new THREE.Mesh(ledGeo, ledMat);
     ledMesh.position.set(0, -0.1, 0.262);
-    group.add(ledMesh);
+    proc.add(ledMesh);
 
     // 7. Side Airflow Slot & Bottom USB-C Port Bezel
     const slotGeo = new THREE.BoxGeometry(0.03, 0.22, 0.07);
     const darkSlotMat = new THREE.MeshStandardMaterial({ color: 0x060608, metalness: 0.8, roughness: 0.4 });
     const leftSlot = new THREE.Mesh(slotGeo, darkSlotMat);
     leftSlot.position.set(-0.47, 0.24, 0);
-    group.add(leftSlot);
+    proc.add(leftSlot);
 
     const rightSlot = new THREE.Mesh(slotGeo, darkSlotMat);
     rightSlot.position.set(0.47, 0.24, 0);
-    group.add(rightSlot);
+    proc.add(rightSlot);
 
     const usbGeo = new THREE.BoxGeometry(0.24, 0.03, 0.08);
     const usbMesh = new THREE.Mesh(usbGeo, darkSlotMat);
     usbMesh.position.set(0, -1.5, 0);
-    group.add(usbMesh);
+    proc.add(usbMesh);
 
     // Slight architectural hero tilt
     group.rotation.z = -0.11;
@@ -1073,6 +1131,90 @@ export class Featured3dHeroComponent implements AfterViewInit, OnChanges, OnDest
     const ringMesh = new THREE.Mesh(ringGeo, haloRingMat);
     ringMesh.position.y = -1.78;
     scene.add(ringMesh);
+  }
+
+  private syncCustomModel(url: string | null): void {
+    if (!this.deviceGroup) return;
+    if (url === this.loadedModelUrl) return;
+    this.loadedModelUrl = url;
+
+    // Clean up previous custom model if any
+    if (this.customModelRoot) {
+      this.disposeObject(this.customModelRoot);
+      this.deviceGroup.remove(this.customModelRoot);
+      this.customModelRoot = undefined;
+    }
+
+    if (!url) {
+      if (this.proceduralGroup) this.proceduralGroup.visible = true;
+      this.ngZone.run(() => {
+        this.hasCustomModel.set(false);
+        this.modelLoading.set(false);
+      });
+      return;
+    }
+
+    this.ngZone.run(() => this.modelLoading.set(true));
+
+    this.gltfLoader.load(
+      url,
+      (gltf) => {
+        // Ignore stale load if user switched products while downloading
+        if (this.loadedModelUrl !== url || !this.deviceGroup) {
+          this.disposeObject(gltf.scene);
+          return;
+        }
+
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const scale = 3.1 / maxDim;
+        model.scale.setScalar(scale);
+        model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+
+        const wrapper = new THREE.Group();
+        wrapper.add(model);
+        this.customModelRoot = wrapper;
+        this.deviceGroup.add(wrapper);
+
+        if (this.proceduralGroup) this.proceduralGroup.visible = false;
+        this.ngZone.run(() => {
+          this.hasCustomModel.set(true);
+          this.modelLoading.set(false);
+        });
+      },
+      undefined,
+      () => {
+        if (this.proceduralGroup) this.proceduralGroup.visible = true;
+        this.ngZone.run(() => {
+          this.hasCustomModel.set(false);
+          this.modelLoading.set(false);
+        });
+      },
+    );
+  }
+
+  private disposeObject(root: THREE.Object3D): void {
+    root.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.geometry.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          for (const key of Object.keys(m)) {
+            const val = (m as unknown as Record<string, unknown>)[key];
+            if (val && typeof val === 'object' && 'isTexture' in val && typeof (val as THREE.Texture).dispose === 'function') {
+              (val as THREE.Texture).dispose();
+            }
+          }
+          m.dispose();
+        }
+      }
+    });
   }
 
   private handleResize(): void {

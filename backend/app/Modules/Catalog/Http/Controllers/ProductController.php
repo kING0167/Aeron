@@ -75,6 +75,11 @@ class ProductController extends Controller
             'is_device' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'model_3d' => ['nullable', 'file', 'max:25600', function (string $attr, mixed $value, \Closure $fail): void {
+                if ($value && ! in_array(strtolower($value->getClientOriginalExtension()), ['glb', 'gltf'], true)) {
+                    $fail('The 3D model must be a .glb or .gltf file.');
+                }
+            }],
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.flavor' => ['required', 'string', 'max:100'],
             'variants.*.sku' => ['nullable', 'string', 'max:64', 'distinct'],
@@ -93,7 +98,13 @@ class ProductController extends Controller
             $imagePath = $request->file('image')->store('products', 'public');
         }
 
-        $product = DB::transaction(function () use ($data, $imagePath, $locationId, $defaultThreshold, $recordStockMovement): Product {
+        $model3dPath = null;
+        if ($request->hasFile('model_3d')) {
+            $ext = strtolower($request->file('model_3d')->getClientOriginalExtension()) ?: 'glb';
+            $model3dPath = $request->file('model_3d')->storeAs('models', Str::uuid().'.'.$ext, 'public');
+        }
+
+        $product = DB::transaction(function () use ($data, $imagePath, $model3dPath, $locationId, $defaultThreshold, $recordStockMovement): Product {
             $baseSlug = Str::slug($data['name']);
             $slug = $baseSlug;
             $counter = 1;
@@ -109,6 +120,7 @@ class ProductController extends Controller
                 'brand' => $data['brand'] ?? null,
                 'description' => $data['description'] ?? null,
                 'image_path' => $imagePath,
+                'model_3d_path' => $model3dPath,
                 'is_device' => $data['is_device'] ?? false,
                 'is_active' => $data['is_active'] ?? true,
             ]);
@@ -171,6 +183,12 @@ class ProductController extends Controller
             'is_device' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'model_3d' => ['nullable', 'file', 'max:25600', function (string $attr, mixed $value, \Closure $fail): void {
+                if ($value && ! in_array(strtolower($value->getClientOriginalExtension()), ['glb', 'gltf'], true)) {
+                    $fail('The 3D model must be a .glb or .gltf file.');
+                }
+            }],
+            'remove_model_3d' => ['sometimes', 'boolean'],
         ]);
 
         if ($request->hasFile('image')) {
@@ -180,6 +198,22 @@ class ProductController extends Controller
             $data['image_path'] = $request->file('image')->store('products', 'public');
         }
         unset($data['image']);
+
+        if ($request->boolean('remove_model_3d') && ! $request->hasFile('model_3d')) {
+            if ($product->model_3d_path) {
+                Storage::disk('public')->delete($product->model_3d_path);
+            }
+            $data['model_3d_path'] = null;
+        }
+
+        if ($request->hasFile('model_3d')) {
+            if ($product->model_3d_path) {
+                Storage::disk('public')->delete($product->model_3d_path);
+            }
+            $ext = strtolower($request->file('model_3d')->getClientOriginalExtension()) ?: 'glb';
+            $data['model_3d_path'] = $request->file('model_3d')->storeAs('models', Str::uuid().'.'.$ext, 'public');
+        }
+        unset($data['model_3d'], $data['remove_model_3d']);
 
         $product->update($data);
         $auditLogger->log('catalog.product.updated', Product::class, $product->id, $data);

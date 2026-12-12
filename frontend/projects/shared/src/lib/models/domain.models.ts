@@ -40,6 +40,8 @@ export interface Product {
   description?: string | null;
   image_path?: string | null;
   image_url?: string | null;
+  model_3d_path?: string | null;
+  model_3d_url?: string | null;
   is_device: boolean;
   is_active: boolean;
   category?: { id: number; name: string; slug: string };
