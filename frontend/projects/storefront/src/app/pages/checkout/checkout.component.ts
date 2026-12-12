@@ -96,7 +96,7 @@ import { CartService } from '../../services/cart.service';
                 [(ngModel)]="form.delivery_address"
                 (ngModelChange)="onAddressInput($event)"
                 rows="2"
-                placeholder="House/Unit, Street, Barangay, City, or nearby landmark (e.g., SM North EDSA)"
+                placeholder="House/Unit, Street, Barangay, or landmark (e.g., Session Road, SM City Baguio, Bakakeng)"
                 fluid
               ></textarea>
 
@@ -545,7 +545,8 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     if (!this.mapEl) return;
     const el = this.mapEl.nativeElement;
-    this.map = L.map(el).setView([14.5995, 120.9842], 12);
+    // Default view: Baguio City (Burnham Park / Session Road)
+    this.map = L.map(el).setView([16.4023, 120.596], 14);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
       crossOrigin: true,
@@ -616,13 +617,27 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     this.geocoding.set(true);
 
     try {
-      let results = await this.queryNominatim(rawQuery, controller.signal);
+      const mentionsLocalArea = /\b(baguio|la trinidad|benguet|itogon|tuba|sablan)\b/i.test(rawQuery);
+      let results = mentionsLocalArea
+        ? await this.queryNominatim(rawQuery, controller.signal)
+        : await this.queryNominatim(`${rawQuery}, Baguio City`, controller.signal);
 
-      // Fallback for PH addresses with leading unit/block/lot numbers (e.g., "Blk 4 Lot 5, Brgy San Antonio, Makati")
+      // If no local Baguio match, try exact query across PH (biased toward Baguio)
+      if (results.length === 0 && !mentionsLocalArea) {
+        results = await this.queryNominatim(rawQuery, controller.signal);
+      }
+
+      // Fallback for PH addresses with leading unit/block/lot numbers (e.g., "Blk 4 Lot 5, Bakakeng, Baguio")
       if (results.length === 0) {
         const cleaned = this.simplifyPhAddress(rawQuery);
         if (cleaned && cleaned.toLowerCase() !== rawQuery.toLowerCase()) {
-          results = await this.queryNominatim(cleaned, controller.signal);
+          results = await this.queryNominatim(
+            mentionsLocalArea ? cleaned : `${cleaned}, Baguio City`,
+            controller.signal,
+          );
+          if (results.length === 0 && !mentionsLocalArea) {
+            results = await this.queryNominatim(cleaned, controller.signal);
+          }
         }
       }
 
@@ -658,7 +673,7 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     signal: AbortSignal,
   ): Promise<Array<{ place_id: number; lat: string; lon: string; name?: string; display_name: string }>> {
     const url =
-      'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ph&limit=4&addressdetails=1&q=' +
+      'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ph&viewbox=120.52,16.47,120.66,16.34&limit=4&addressdetails=1&q=' +
       encodeURIComponent(q);
     const resp = await fetch(url, {
       signal,

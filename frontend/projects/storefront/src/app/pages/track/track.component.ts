@@ -326,8 +326,8 @@ export class TrackComponent implements OnInit, OnDestroy {
 
   private initLiveMap(order: any): void {
     if (!this.liveMapEl || this.map) return;
-    const lat = order.latitude ?? 14.5995;
-    const lng = order.longitude ?? 120.9842;
+    const lat = order.latitude ?? 16.4023;
+    const lng = order.longitude ?? 120.596;
     this.map = L.map(this.liveMapEl.nativeElement).setView([lat, lng], 14);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
