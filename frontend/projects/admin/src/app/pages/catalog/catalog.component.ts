@@ -3,7 +3,6 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -30,13 +29,12 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
     TagModule,
     CheckboxModule,
     TextareaModule,
-    CardModule,
   ],
   template: `
     <div class="page-header">
       <div>
-        <h2>Catalog Management</h2>
-        <p>Manage categories, products, and flavor variants with selling & cost prices</p>
+        <h1>Catalog Management</h1>
+        <p>Manage categories, products, and flavor variants with selling &amp; cost prices</p>
       </div>
       <div class="actions">
         <p-button label="New Category" icon="pi pi-folder-plus" severity="secondary" [outlined]="true" (onClick)="openCategoryDialog()" />
@@ -46,101 +44,201 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
 
     <p-tabs value="0">
       <p-tablist>
-        <p-tab value="0">Products & Flavors ({{ products().length }})</p-tab>
+        <p-tab value="0">Products ({{ products().length }})</p-tab>
         <p-tab value="1">Categories ({{ categories().length }})</p-tab>
       </p-tablist>
       <p-tabpanels>
         <p-tabpanel value="0">
           <div class="toolbar">
-            <input pInputText [(ngModel)]="search" (keyup.enter)="loadProducts()" placeholder="Search product, brand, flavor, or SKU..." class="search-input" />
+            <input pInputText [(ngModel)]="search" (keyup.enter)="loadProducts()" placeholder="Search product, brand, flavor, or SKU..." class="search-input" aria-label="Search products" />
             <p-button label="Search" icon="pi pi-search" (onClick)="loadProducts()" />
           </div>
 
-          <p-table [value]="products()" [loading]="loading()" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr>
-                <th>Product</th>
-                <th>Category</th>
-                <th>Type</th>
-                <th>Flavor Variants (SKU / Price / Stock)</th>
-                <th>Status</th>
-                <th style="width: 190px">Actions</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-p>
-              <tr>
-                <td>
-                  <div class="prod-cell">
-                    @if (p.image_url) {
-                      <img [src]="p.image_url" [alt]="p.name" class="thumb" />
-                    }
-                    <div>
-                      <strong>{{ p.name }}</strong>
-                      @if (p.brand) {
-                        <div class="muted">{{ p.brand }}</div>
+          <!-- Desktop Table -->
+          <div class="desktop-table">
+            <p-table [value]="products()" [loading]="loading()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr>
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>Type</th>
+                  <th>Flavor Variants (SKU · Price · Stock)</th>
+                  <th>Status</th>
+                  <th style="width: 175px">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-p>
+                <tr>
+                  <td>
+                    <div class="prod-cell">
+                      @if (p.image_url) {
+                        <img [src]="p.image_url" [alt]="p.name" class="thumb" />
+                      }
+                      <div>
+                        <strong>{{ p.name }}</strong>
+                        @if (p.brand) {
+                          <div class="brand-sub">{{ p.brand }}</div>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                  <td>{{ p.category?.name }}</td>
+                  <td>
+                    <p-tag [value]="p.is_device ? 'Device' : 'Consumable'" [severity]="p.is_device ? 'info' : 'secondary'" />
+                  </td>
+                  <td>
+                    <div class="variants-list">
+                      @for (v of p.variants || []; track v.id) {
+                        <div class="variant-chip">
+                          <code class="sku-tag">{{ v.sku }}</code>
+                          <strong>{{ v.flavor }}</strong>
+                          <span class="mono">{{ v.price | currency: 'PHP':'symbol':'1.2-2' }}</span>
+                          <span class="avail-pill mono" [class.zero]="(v.inventory?.available ?? 0) === 0">Avail: {{ v.inventory?.available ?? 0 }}</span>
+                          <p-button
+                            icon="pi pi-pencil"
+                            [text]="true"
+                            size="small"
+                            [ariaLabel]="'Edit flavor ' + v.flavor"
+                            (onClick)="openEditVariant(v)"
+                          />
+                        </div>
                       }
                     </div>
+                  </td>
+                  <td>
+                    <p-tag [value]="p.is_active ? 'Active' : 'Inactive'" [severity]="p.is_active ? 'success' : 'danger'" />
+                  </td>
+                  <td>
+                    <div class="row-actions">
+                      <p-button label="+ Flavor" size="small" [outlined]="true" (onClick)="openAddVariant(p)" />
+                      <p-button
+                        icon="pi pi-trash"
+                        severity="danger"
+                        [text]="true"
+                        size="small"
+                        [ariaLabel]="'Archive product ' + p.name"
+                        (onClick)="archiveProduct(p)"
+                      />
+                    </div>
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="6" class="empty-cell">No products yet. Click "New Product" to create your first item.</td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </div>
+
+          <!-- Mobile Card List (zero horizontal scroll) -->
+          <div class="mobile-cards">
+            @for (p of products(); track p.id) {
+              <div class="m-card">
+                <div class="m-card-head">
+                  <div>
+                    <strong>{{ p.name }}</strong>
+                    <div class="brand-sub">{{ p.brand ? p.brand + ' · ' : '' }}{{ p.category?.name }}</div>
                   </div>
-                </td>
-                <td>{{ p.category?.name }}</td>
-                <td>
-                  <p-tag [value]="p.is_device ? 'Device' : 'Consumable'" [severity]="p.is_device ? 'info' : 'secondary'" />
-                </td>
-                <td>
-                  <div class="variants-list">
-                    @for (v of p.variants || []; track v.id) {
-                      <div class="variant-chip">
-                        <span><strong>{{ v.flavor }}</strong> · {{ v.price | currency: 'PHP':'symbol':'1.2-2' }}</span>
-                        <span class="muted"> (Avail: {{ v.inventory?.available ?? 0 }})</span>
-                        <p-button icon="pi pi-pencil" [text]="true" size="small" (onClick)="openEditVariant(v)" />
-                      </div>
-                    }
-                  </div>
-                </td>
-                <td>
                   <p-tag [value]="p.is_active ? 'Active' : 'Inactive'" [severity]="p.is_active ? 'success' : 'danger'" />
-                </td>
-                <td>
-                  <div class="row-actions">
-                    <p-button label="+ Flavor" size="small" [outlined]="true" (onClick)="openAddVariant(p)" />
-                    <p-button icon="pi pi-trash" severity="danger" [text]="true" size="small" (onClick)="archiveProduct(p)" />
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+                </div>
+
+                <div class="m-variants">
+                  @for (v of p.variants || []; track v.id) {
+                    <div class="m-variant-row">
+                      <div>
+                        <strong>{{ v.flavor }}</strong>
+                        <div class="muted mono">{{ v.sku }} · {{ v.price | currency: 'PHP':'symbol':'1.2-2' }}</div>
+                      </div>
+                      <div class="m-var-right">
+                        <span class="avail-pill mono" [class.zero]="(v.inventory?.available ?? 0) === 0">{{ v.inventory?.available ?? 0 }} avail</span>
+                        <p-button
+                          icon="pi pi-pencil"
+                          [text]="true"
+                          size="small"
+                          [ariaLabel]="'Edit flavor ' + v.flavor"
+                          (onClick)="openEditVariant(v)"
+                        />
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                <div class="m-card-actions">
+                  <p-button label="Add Flavor" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="openAddVariant(p)" />
+                  <p-button label="Archive" icon="pi pi-trash" size="small" severity="danger" [text]="true" (onClick)="archiveProduct(p)" />
+                </div>
+              </div>
+            } @empty {
+              <div class="empty-box">
+                <i class="pi pi-box" aria-hidden="true"></i>
+                <strong>No products yet</strong>
+                <p>Add your first product and flavor variants to start tracking inventory.</p>
+                <p-button label="New Product" icon="pi pi-plus" size="small" (onClick)="openProductDialog()" />
+              </div>
+            }
+          </div>
         </p-tabpanel>
 
         <p-tabpanel value="1">
-          <p-table [value]="categories()" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr>
-                <th>Name</th>
-                <th>Description</th>
-                <th>Products</th>
-                <th>Status</th>
-                <th style="width: 140px">Actions</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-c>
-              <tr>
-                <td><strong>{{ c.name }}</strong></td>
-                <td>{{ c.description || '—' }}</td>
-                <td>{{ c.products_count ?? 0 }}</td>
-                <td><p-tag [value]="c.is_active ? 'Active' : 'Inactive'" [severity]="c.is_active ? 'success' : 'warn'" /></td>
-                <td>
-                  <p-button icon="pi pi-pencil" [text]="true" size="small" (onClick)="openCategoryDialog(c)" />
-                  <p-button icon="pi pi-trash" severity="danger" [text]="true" size="small" (onClick)="deleteCategory(c)" />
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <div class="desktop-table">
+            <p-table [value]="categories()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr>
+                  <th>Name</th>
+                  <th>Description</th>
+                  <th>Products</th>
+                  <th>Status</th>
+                  <th style="width: 140px">Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-c>
+                <tr>
+                  <td><strong>{{ c.name }}</strong></td>
+                  <td>{{ c.description || '—' }}</td>
+                  <td class="mono">{{ c.products_count ?? 0 }}</td>
+                  <td><p-tag [value]="c.is_active ? 'Active' : 'Inactive'" [severity]="c.is_active ? 'success' : 'warn'" /></td>
+                  <td>
+                    <p-button icon="pi pi-pencil" [text]="true" size="small" [ariaLabel]="'Edit category ' + c.name" (onClick)="openCategoryDialog(c)" />
+                    <p-button icon="pi pi-trash" severity="danger" [text]="true" size="small" [ariaLabel]="'Delete category ' + c.name" (onClick)="deleteCategory(c)" />
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="5" class="empty-cell">No categories created yet.</td></tr>
+              </ng-template>
+            </p-table>
+          </div>
+
+          <div class="mobile-cards">
+            @for (c of categories(); track c.id) {
+              <div class="m-card">
+                <div class="m-card-head">
+                  <div>
+                    <strong>{{ c.name }}</strong>
+                    <div class="muted">{{ c.description || 'No description' }}</div>
+                  </div>
+                  <p-tag [value]="(c.products_count ?? 0) + ' items'" severity="secondary" />
+                </div>
+                <div class="m-card-actions">
+                  <p-button label="Edit" icon="pi pi-pencil" size="small" [outlined]="true" (onClick)="openCategoryDialog(c)" />
+                  <p-button label="Delete" icon="pi pi-trash" size="small" severity="danger" [text]="true" (onClick)="deleteCategory(c)" />
+                </div>
+              </div>
+            } @empty {
+              <div class="empty-box">
+                <i class="pi pi-folder" aria-hidden="true"></i>
+                <strong>No categories yet</strong>
+                <p-button label="New Category" icon="pi pi-folder-plus" size="small" (onClick)="openCategoryDialog()" />
+              </div>
+            }
+          </div>
         </p-tabpanel>
       </p-tabpanels>
     </p-tabs>
 
     <!-- Category Dialog -->
-    <p-dialog [(visible)]="categoryDialog" [header]="editingCategoryId ? 'Edit Category' : 'New Category'" [modal]="true" [style]="{ width: '440px' }">
+    <p-dialog [(visible)]="categoryDialog" [header]="editingCategoryId ? 'Edit Category' : 'New Category'" [modal]="true" [style]="{ width: '440px', maxWidth: '94vw' }">
       <div class="form-stack">
         <div class="field">
           <label>Name *</label>
@@ -162,7 +260,7 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
     </p-dialog>
 
     <!-- New Product Dialog -->
-    <p-dialog [(visible)]="productDialog" header="New Product & Flavors" [modal]="true" [style]="{ width: '780px' }">
+    <p-dialog [(visible)]="productDialog" header="New Product & Flavors" [modal]="true" [style]="{ width: '780px', maxWidth: '95vw' }">
       <div class="form-stack">
         <div class="grid-2">
           <div class="field">
@@ -214,7 +312,7 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
               <p-inputnumber [(ngModel)]="v.initial_stock" [min]="0" placeholder="0" />
               <p-inputnumber [(ngModel)]="v.low_stock_threshold" [min]="0" placeholder="5" />
               @if (prodForm.variants.length > 1) {
-                <p-button icon="pi pi-times" severity="danger" [text]="true" (onClick)="prodForm.variants.splice($index, 1)" />
+                <p-button icon="pi pi-times" severity="danger" [text]="true" ariaLabel="Remove flavor row" (onClick)="prodForm.variants.splice($index, 1)" />
               } @else {
                 <span></span>
               }
@@ -229,7 +327,7 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
     </p-dialog>
 
     <!-- Variant Dialog (Add or Edit) -->
-    <p-dialog [(visible)]="variantDialog" [header]="editingVariantId ? 'Edit Flavor Variant' : 'Add Flavor Variant'" [modal]="true" [style]="{ width: '460px' }">
+    <p-dialog [(visible)]="variantDialog" [header]="editingVariantId ? 'Edit Flavor Variant' : 'Add Flavor Variant'" [modal]="true" [style]="{ width: '460px', maxWidth: '94vw' }">
       <div class="form-stack">
         <div class="field">
           <label>Flavor / Option *</label>
@@ -261,23 +359,30 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
     </p-dialog>
   `,
   styles: `
-    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h2 { margin: 0; } p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9rem; } }
-    .actions, .row-actions, .toolbar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
+    .actions, .row-actions, .toolbar { display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap; }
     .toolbar { margin-bottom: 1rem; }
-    .search-input { width: 320px; max-width: 100%; }
+    .search-input { width: 320px; max-width: 100%; flex: 1 1 220px; }
     .prod-cell { display: flex; align-items: center; gap: 0.75rem; }
-    .thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; border: 1px solid #e2e8f0; }
-    .muted { font-size: 0.8rem; color: var(--text-secondary); }
-    .variants-list { display: flex; flex-direction: column; gap: 0.25rem; }
-    .variant-chip { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; }
+    .thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; border: 1px solid var(--surface-border); }
+    .brand-sub { font-size: 0.8rem; font-weight: 600; color: #334155; }
+    .muted { font-size: 0.78rem; color: var(--text-secondary); }
+    .variants-list { display: flex; flex-direction: column; gap: 0.3rem; }
+    .variant-chip { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; font-size: 0.84rem; }
+    .sku-tag { font-size: 0.72rem; background: #f1f5f9; color: #334155; padding: 0.12rem 0.4rem; border-radius: 5px; }
+    .avail-pill { font-size: 0.74rem; font-weight: 600; color: #065f46; background: #ecfdf5; padding: 0.16rem 0.55rem; border-radius: 999px; white-space: nowrap; flex-shrink: 0; &.zero { color: #991b1b; background: #fef2f2; } }
+    .m-variants { display: flex; flex-direction: column; gap: 0.5rem; }
+    .m-variant-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.55rem 0.65rem; background: #f8fafc; border-radius: 8px; }
+    .m-var-right { display: flex; align-items: center; gap: 0.25rem; }
     .form-stack { display: flex; flex-direction: column; gap: 0.9rem; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-    .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.85rem; font-weight: 600; } }
+    @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+    .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.84rem; font-weight: 600; } }
     .check-row { display: flex; align-items: center; gap: 0.5rem; }
-    .variants-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; }
+    .variants-box { border: 1px solid var(--surface-border); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; overflow-x: auto; }
     .variants-header { display: flex; justify-content: space-between; align-items: center; }
-    .variant-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr 0.75fr 0.75fr auto; gap: 0.4rem; align-items: center; }
-    .variant-col-heads { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); }
+    .variant-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr 0.75fr 0.75fr auto; gap: 0.4rem; align-items: center; min-width: 560px; }
+    .variant-col-heads { font-size: 0.74rem; font-weight: 600; color: var(--text-secondary); }
   `,
 })
 export class CatalogComponent implements OnInit {

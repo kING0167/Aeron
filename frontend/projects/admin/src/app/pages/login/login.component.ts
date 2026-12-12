@@ -31,9 +31,9 @@ import { AuthService } from 'shared';
         </div>
 
         <div class="feature-pills">
-          <div class="f-pill"><i class="pi pi-warehouse"></i> Locked Stock Ledger</div>
-          <div class="f-pill"><i class="pi pi-calculator"></i> Split-Payment POS</div>
-          <div class="f-pill"><i class="pi pi-sparkles"></i> Local Ollama AI</div>
+          <div class="f-pill"><i class="pi pi-warehouse" aria-hidden="true"></i> Locked Stock Ledger</div>
+          <div class="f-pill"><i class="pi pi-calculator" aria-hidden="true"></i> Split-Payment POS</div>
+          <div class="f-pill"><i class="pi pi-sparkles" aria-hidden="true"></i> Local Ollama AI</div>
         </div>
       </aside>
 
@@ -41,7 +41,7 @@ import { AuthService } from 'shared';
         <div class="form-card">
           <div class="form-head">
             <h2>Owner Sign In</h2>
-            <p>Enter your credentials to access the dashboard</p>
+            <p>Enter your credentials to access the console</p>
           </div>
 
           <form [formGroup]="form" (ngSubmit)="onSubmit()" class="login-form">
@@ -56,8 +56,10 @@ import { AuthService } from 'shared';
                 id="email"
                 type="email"
                 formControlName="email"
-                placeholder="owner@vapesystem.local"
+                placeholder="name@example.com"
                 autocomplete="username"
+                autocapitalize="none"
+                enterkeyhint="next"
                 fluid
               />
             </div>
@@ -92,12 +94,7 @@ import { AuthService } from 'shared';
     </div>
   `,
   styles: `
-    .login-shell {
-      min-height: 100vh;
-      display: grid;
-      grid-template-columns: 1.05fr 1fr;
-    }
-
+    .login-shell { min-height: 100dvh; display: grid; grid-template-columns: 1.05fr 1fr; }
     @media (max-width: 860px) {
       .login-shell { grid-template-columns: 1fr; }
       .brand-panel { display: none; }
@@ -105,78 +102,42 @@ import { AuthService } from 'shared';
 
     .brand-panel {
       background: radial-gradient(circle at 15% 15%, #1e3a8a 0%, #0b1120 68%);
-      color: #f8fafc;
-      padding: 3rem;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
+      color: #f8fafc; padding: 3rem; display: flex; flex-direction: column; justify-content: space-between;
     }
 
-    .brand-top {
-      display: flex;
-      align-items: center;
-      gap: 0.85rem;
-    }
-
+    .brand-top { display: flex; align-items: center; gap: 0.85rem; }
     .logo-mark {
-      width: 44px;
-      height: 44px;
-      border-radius: 11px;
+      width: 44px; height: 44px; border-radius: 11px;
       background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
-      border: 1px solid rgba(147, 197, 253, 0.35);
-      color: #ffffff;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      font-size: 1.05rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      border: 1px solid rgba(147, 197, 253, 0.35); color: #ffffff;
+      font-family: var(--font-mono); font-weight: 700; font-size: 1.05rem;
+      display: inline-flex; align-items: center; justify-content: center;
     }
-
     .logo-title { font-weight: 700; font-size: 1.1rem; }
     .logo-sub { font-size: 0.78rem; color: #94a3b8; }
 
     .brand-copy {
       max-width: 460px;
-      h1 { margin: 0 0 0.85rem; font-size: 2.35rem; line-height: 1.15; letter-spacing: -0.02em; }
-      p { margin: 0; color: #cbd5e1; font-size: 0.96rem; line-height: 1.65; }
+      h1 { margin: 0 0 0.85rem; font-size: 2.3rem; line-height: 1.14; letter-spacing: -0.02em; }
+      p { margin: 0; color: #cbd5e1; font-size: 0.95rem; line-height: 1.65; }
     }
 
-    .feature-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-    }
-
+    .feature-pills { display: flex; flex-wrap: wrap; gap: 0.6rem; }
     .f-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.45rem 0.85rem;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      font-size: 0.8rem;
-      color: #e2e8f0;
+      display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.85rem;
+      border-radius: 999px; background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(148, 163, 184, 0.22); font-size: 0.8rem; color: #e2e8f0;
       i { color: #60a5fa; }
     }
 
     .form-panel {
-      background: var(--surface-ground);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem 1.5rem;
+      background: var(--surface-ground); display: flex; align-items: center; justify-content: center;
+      padding: 2rem 1.25rem;
     }
 
     .form-card {
-      width: 100%;
-      max-width: 420px;
-      background: #ffffff;
-      border: 1px solid var(--surface-border);
-      border-radius: var(--radius-lg);
-      padding: 2.25rem;
-      box-shadow: var(--shadow-md);
+      width: 100%; max-width: 420px; background: #ffffff;
+      border: 1px solid var(--surface-border); border-radius: var(--radius-lg); padding: 2rem;
     }
 
     .form-head {
@@ -185,25 +146,9 @@ import { AuthService } from 'shared';
       p { margin: 0; font-size: 0.88rem; color: var(--text-secondary); }
     }
 
-    .login-form {
-      display: flex;
-      flex-direction: column;
-      gap: 1.1rem;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-      label { font-size: 0.84rem; font-weight: 600; color: #334155; }
-    }
-
-    .footer-note {
-      text-align: center;
-      margin: 1.35rem 0 0;
-      font-size: 0.78rem;
-      color: #64748b;
-    }
+    .login-form { display: flex; flex-direction: column; gap: 1.1rem; }
+    .field { display: flex; flex-direction: column; gap: 0.4rem; label { font-size: 0.84rem; font-weight: 600; color: #334155; } }
+    .footer-note { text-align: center; margin: 1.35rem 0 0; font-size: 0.78rem; color: #64748b; }
   `,
 })
 export class LoginComponent {

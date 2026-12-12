@@ -1,7 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
-import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { AuthService } from 'shared';
 
@@ -12,7 +11,7 @@ interface NavGroup {
 
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, TagModule, ToastModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, ToastModule],
   template: `
     <p-toast position="top-right" />
     <div class="shell" [class.sidebar-open]="mobileMenuOpen()">
@@ -20,16 +19,26 @@ interface NavGroup {
         <div class="mobile-backdrop" (click)="mobileMenuOpen.set(false)"></div>
       }
 
-      <aside class="sidebar">
+      <aside class="sidebar" [attr.aria-label]="'Admin navigation'">
         <div class="sidebar-brand">
-          <span class="brand-mark">VH</span>
-          <div>
-            <div class="brand-name">Vape Hub Ops</div>
-            <div class="brand-sub">Admin &amp; POS</div>
+          <div class="brand-left">
+            <span class="brand-mark">VH</span>
+            <div>
+              <div class="brand-name">Vape Hub Ops</div>
+              <div class="brand-sub">Admin &amp; POS</div>
+            </div>
           </div>
+          <button
+            type="button"
+            class="drawer-close"
+            aria-label="Close navigation menu"
+            (click)="mobileMenuOpen.set(false)"
+          >
+            <i class="pi pi-times" aria-hidden="true"></i>
+          </button>
         </div>
 
-        <nav class="nav" aria-label="Admin navigation">
+        <nav class="nav">
           @for (group of navGroups; track group.title) {
             <div class="nav-group">
               <div class="group-title">{{ group.title }}</div>
@@ -41,7 +50,7 @@ interface NavGroup {
                   class="nav-item"
                   (click)="mobileMenuOpen.set(false)"
                 >
-                  <i [class]="item.icon"></i>
+                  <i [class]="item.icon" aria-hidden="true"></i>
                   <span>{{ item.label }}</span>
                 </a>
               }
@@ -51,7 +60,7 @@ interface NavGroup {
 
         <div class="sidebar-foot">
           <a href="http://localhost:4200" target="_blank" rel="noopener" class="store-link">
-            <i class="pi pi-external-link"></i>
+            <i class="pi pi-external-link" aria-hidden="true"></i>
             <span>Open Storefront</span>
           </a>
         </div>
@@ -65,19 +74,20 @@ interface NavGroup {
               [text]="true"
               severity="secondary"
               styleClass="mobile-toggle"
-              ariaLabel="Toggle menu"
-              (onClick)="mobileMenuOpen.set(!mobileMenuOpen())"
+              ariaLabel="Open navigation menu"
+              (onClick)="mobileMenuOpen.set(true)"
             />
             <div class="live-chip">
-              <span class="live-dot"></span>
-              <span>Main Store · Live Sync</span>
+              <span class="live-dot" aria-hidden="true"></span>
+              <span class="live-full">Main Store · Live Sync</span>
+              <span class="live-short">Live Sync</span>
             </div>
           </div>
 
           <div class="topbar-right">
             @if (user(); as currentUser) {
               <div class="user-pill">
-                <span class="avatar">{{ currentUser.name.slice(0, 1).toUpperCase() }}</span>
+                <span class="avatar" aria-hidden="true">{{ currentUser.name.slice(0, 1).toUpperCase() }}</span>
                 <div class="user-meta">
                   <span class="user-name">{{ currentUser.name }}</span>
                   <span class="user-role">{{ currentUser.roles[0] || 'owner' }}</span>
@@ -90,6 +100,8 @@ interface NavGroup {
               severity="secondary"
               [outlined]="true"
               size="small"
+              styleClass="logout-btn"
+              ariaLabel="Logout"
               [loading]="loggingOut()"
               (onClick)="onLogout()"
             />
@@ -103,7 +115,7 @@ interface NavGroup {
     </div>
   `,
   styles: `
-    .shell { display: flex; min-height: 100vh; }
+    .shell { display: flex; min-height: 100dvh; }
 
     .sidebar {
       width: 256px;
@@ -116,30 +128,38 @@ interface NavGroup {
     }
 
     .sidebar-brand {
-      height: 64px;
+      min-height: 64px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 0.75rem;
-      padding: 0 1.2rem;
+      padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 1rem 0.5rem 1.2rem;
       border-bottom: 1px solid var(--sidebar-border);
     }
 
+    .brand-left { display: flex; align-items: center; gap: 0.75rem; }
+
     .brand-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
+      width: 34px; height: 34px; border-radius: 9px;
       background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
-      color: #ffffff;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      font-size: 0.9rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      color: #ffffff; font-family: var(--font-mono); font-weight: 700; font-size: 0.9rem;
+      display: inline-flex; align-items: center; justify-content: center;
     }
 
     .brand-name { font-weight: 700; font-size: 0.98rem; color: #f8fafc; line-height: 1.15; }
-    .brand-sub { font-size: 0.72rem; color: #64748b; }
+    .brand-sub { font-size: 0.72rem; color: #94a3b8; }
+
+    .drawer-close {
+      display: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      align-items: center;
+      justify-content: center;
+    }
 
     .nav {
       padding: 1rem 0.75rem;
@@ -148,96 +168,69 @@ interface NavGroup {
       gap: 1.15rem;
       flex: 1;
       overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .nav-group { display: flex; flex-direction: column; gap: 0.2rem; }
-
-    .group-title {
-      font-size: 0.68rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: #64748b;
-      padding: 0 0.75rem 0.25rem;
-    }
+    .group-title { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #64748b; padding: 0 0.75rem 0.25rem; }
 
     .nav-item {
-      position: relative;
       display: flex;
       align-items: center;
       gap: 0.75rem;
-      min-height: 40px;
+      min-height: 42px;
       padding: 0.55rem 0.85rem;
       border-radius: 9px;
+      border: 1px solid transparent;
       color: var(--sidebar-text);
       text-decoration: none;
       font-size: 0.88rem;
       font-weight: 500;
-      transition: background 150ms ease, color 150ms ease;
-
-      &:hover {
-        background: var(--sidebar-hover);
-        color: #f8fafc;
-      }
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 
       &.active {
         background: var(--sidebar-active-bg);
+        border-color: var(--sidebar-active-border);
         color: var(--sidebar-active-text);
         font-weight: 600;
-
-        &::before {
-          content: '';
-          position: absolute;
-          left: 0;
-          top: 8px;
-          bottom: 8px;
-          width: 3px;
-          border-radius: 0 3px 3px 0;
-          background: #3b82f6;
-        }
       }
     }
 
+    @media (hover: hover) and (pointer: fine) {
+      .nav-item:hover:not(.active) { background: var(--sidebar-hover); color: #f8fafc; }
+      .store-link:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+    }
+
     .sidebar-foot {
-      padding: 0.85rem;
+      padding: 0.85rem 0.85rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
       border-top: 1px solid var(--sidebar-border);
     }
 
     .store-link {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      min-height: 38px;
-      border-radius: 9px;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      color: #cbd5e1;
-      text-decoration: none;
-      font-size: 0.82rem;
-      font-weight: 600;
-      transition: background 150ms ease, color 150ms ease;
-      &:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+      display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 42px;
+      border-radius: 9px; border: 1px solid rgba(148, 163, 184, 0.22); color: #cbd5e1;
+      text-decoration: none; font-size: 0.82rem; font-weight: 600;
     }
 
     .main-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
     .topbar {
-      height: 64px;
-      background: rgba(255, 255, 255, 0.9);
-      backdrop-filter: blur(8px);
+      min-height: 62px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--surface-border);
-      padding: 0 1.5rem;
+      padding: calc(0.45rem + env(safe-area-inset-top, 0px)) 1.25rem 0.45rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 1rem;
+      gap: 0.75rem;
       position: sticky;
       top: 0;
       z-index: 30;
     }
 
-    .topbar-left,
-    .topbar-right { display: flex; align-items: center; gap: 0.85rem; }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
 
     .live-chip {
       display: inline-flex;
@@ -250,67 +243,53 @@ interface NavGroup {
       color: #065f46;
       font-size: 0.78rem;
       font-weight: 600;
+      white-space: nowrap;
     }
 
-    .live-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-      background: #10b981;
-    }
+    .live-short { display: none; }
+    .live-dot { width: 7px; height: 7px; border-radius: 999px; background: #10b981; flex-shrink: 0; }
 
-    .user-pill {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-    }
-
+    .user-pill { display: flex; align-items: center; gap: 0.55rem; }
     .avatar {
-      width: 34px;
-      height: 34px;
-      border-radius: 999px;
-      background: #dbeafe;
-      color: #1e40af;
-      font-weight: 700;
-      font-size: 0.85rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      width: 34px; height: 34px; border-radius: 999px; background: #dbeafe; color: #1e40af;
+      font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-
-    .user-meta { display: flex; flex-direction: column; line-height: 1.15; }
+    .user-meta { display: flex; flex-direction: column; line-height: 1.2; }
     .user-name { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
-    .user-role { font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+    .user-role { font-size: 0.74rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
 
-    .content { padding: 1.5rem; flex: 1; max-width: 1480px; width: 100%; margin: 0 auto; }
-
-    .mobile-backdrop {
-      display: none;
-    }
-
+    .content { padding: 1.4rem 1.5rem calc(2rem + env(safe-area-inset-bottom, 0px)); flex: 1; max-width: 1480px; width: 100%; margin: 0 auto; }
+    .mobile-backdrop { display: none; }
     ::ng-deep .mobile-toggle { display: none !important; }
 
     @media (max-width: 820px) {
       .sidebar {
         position: fixed;
         inset: 0 auto 0 0;
+        height: 100dvh;
+        width: min(280px, 84vw);
         z-index: 100;
         transform: translateX(-100%);
-        transition: transform 200ms ease;
+        transition: transform 240ms var(--ease-drawer);
       }
 
+      .drawer-close { display: inline-flex; }
       .shell.sidebar-open .sidebar { transform: translateX(0); }
+
       .mobile-backdrop {
         display: block;
         position: fixed;
         inset: 0;
-        background: rgba(15, 23, 42, 0.45);
+        background: rgba(15, 23, 42, 0.5);
         z-index: 90;
       }
 
-      ::ng-deep .mobile-toggle { display: inline-flex !important; }
+      ::ng-deep .mobile-toggle { display: inline-flex !important; min-width: 42px; min-height: 42px; }
+      .topbar { padding-inline: 0.75rem; }
+      .live-full { display: none; }
+      .live-short { display: inline; }
       .user-meta { display: none; }
-      .content { padding: 1rem; }
+      .content { padding: 1rem 0.9rem calc(2rem + env(safe-area-inset-bottom, 0px)); }
     }
   `,
 })

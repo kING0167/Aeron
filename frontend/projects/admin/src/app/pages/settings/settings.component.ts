@@ -13,7 +13,7 @@ import { AdminApiService, StoreSettings } from 'shared';
   template: `
     <div class="page-header">
       <div>
-        <h2>Store Settings</h2>
+        <h1>Store Settings</h1>
         <p>Configure delivery fees, order rules, operating hours, payment accounts, and Ollama AI model</p>
       </div>
       <p-button label="Save Settings" icon="pi pi-save" [loading]="saving()" (onClick)="save()" />
@@ -62,7 +62,7 @@ import { AdminApiService, StoreSettings } from 'shared';
     }
   `,
   styles: `
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; h2 { margin: 0; } p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9rem; } }
+    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
     .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; }
     .form-stack { display: flex; flex-direction: column; gap: 0.85rem; }
     .field { display: flex; flex-direction: column; gap: 0.3rem; label { font-size: 0.85rem; font-weight: 600; } }

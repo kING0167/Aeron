@@ -32,7 +32,7 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
   template: `
     <div class="page-header">
       <div>
-        <h2>Suppliers & Stock-In Purchases</h2>
+        <h1>Suppliers &amp; Stock-In Purchases</h1>
         <p>Record upfront supplier deliveries with unit cost tracking and optional opted-in customer SMS</p>
       </div>
       <div class="actions">
@@ -161,7 +161,7 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
     </p-dialog>
   `,
   styles: `
-    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h2 { margin: 0; } p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9rem; } }
+    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
     .actions { display: flex; gap: 0.5rem; }
     .muted { font-size: 0.82rem; color: var(--text-secondary); }
     .form-stack { display: flex; flex-direction: column; gap: 0.9rem; }

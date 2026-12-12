@@ -30,7 +30,7 @@ import { AdminApiService, Order, Payment } from 'shared';
   template: `
     <div class="page-header">
       <div>
-        <h2>Orders & Delivery Fulfillment</h2>
+        <h1>Orders &amp; Delivery Fulfillment</h1>
         <p>Verify payment proofs, confirm online orders, share live GPS while delivering, verify 18+ ID, and process returns</p>
       </div>
       <p-button label="Refresh" icon="pi pi-refresh" [outlined]="true" (onClick)="loadOrders()" />
@@ -39,42 +39,80 @@ import { AdminApiService, Order, Payment } from 'shared';
     <div class="toolbar">
       <p-select [options]="channelOptions" [(ngModel)]="channelFilter" optionLabel="label" optionValue="value" (onChange)="loadOrders()" />
       <p-select [options]="statusOptions" [(ngModel)]="statusFilter" optionLabel="label" optionValue="value" (onChange)="loadOrders()" />
-      <input pInputText [(ngModel)]="search" (keyup.enter)="loadOrders()" placeholder="Order #, customer name, phone..." style="width: 260px" />
+      <input pInputText [(ngModel)]="search" (keyup.enter)="loadOrders()" placeholder="Order #, customer name, phone..." class="search-input" aria-label="Search orders" />
       <p-button label="Filter" icon="pi pi-search" (onClick)="loadOrders()" />
     </div>
 
-    <p-table [value]="orders()" styleClass="p-datatable-sm">
-      <ng-template #header>
-        <tr>
-          <th>Order #</th>
-          <th>Channel</th>
-          <th>Customer</th>
-          <th>Status</th>
-          <th>Payment</th>
-          <th>Total</th>
-          <th>Date</th>
-          <th>Action</th>
-        </tr>
-      </ng-template>
-      <ng-template #body let-o>
-        <tr>
-          <td><code>{{ o.order_number }}</code></td>
-          <td><p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" /></td>
-          <td>
-            <strong>{{ o.customer_name || 'Walk-in' }}</strong>
-            <div class="muted">{{ o.customer_phone || '' }}</div>
-          </td>
-          <td><p-tag [value]="o.status" [severity]="statusSeverity(o.status)" /></td>
-          <td><p-tag [value]="o.payment_status" [severity]="paymentSeverity(o.payment_status)" /></td>
-          <td><strong>{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
-          <td>{{ o.created_at | date: 'short' }}</td>
-          <td><p-button label="Manage" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="openOrder(o.id)" /></td>
-        </tr>
-      </ng-template>
-    </p-table>
+    <div class="desktop-table">
+      <p-table [value]="orders()" styleClass="p-datatable-sm">
+        <ng-template #header>
+          <tr>
+            <th>Order #</th>
+            <th>Channel</th>
+            <th>Customer</th>
+            <th>Status</th>
+            <th>Payment</th>
+            <th>Total</th>
+            <th>Date</th>
+            <th>Action</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-o>
+          <tr>
+            <td><code>{{ o.order_number }}</code></td>
+            <td><p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" /></td>
+            <td>
+              <strong>{{ o.customer_name || 'Walk-in' }}</strong>
+              <div class="muted">{{ o.customer_phone || '' }}</div>
+            </td>
+            <td><p-tag [value]="o.status" [severity]="statusSeverity(o.status)" /></td>
+            <td><p-tag [value]="o.payment_status" [severity]="paymentSeverity(o.payment_status)" /></td>
+            <td class="mono"><strong>{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
+            <td>{{ o.created_at | date: 'short' }}</td>
+            <td><p-button label="Manage" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="openOrder(o.id)" /></td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="8" class="empty-cell">No orders match the current filters. Online and POS orders will appear here.</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+
+    <div class="mobile-cards">
+      @for (o of orders(); track o.id) {
+        <div class="m-card">
+          <div class="m-card-head">
+            <div>
+              <code>{{ o.order_number }}</code>
+              <div><strong>{{ o.customer_name || 'Walk-in' }}</strong> <span class="muted">{{ o.customer_phone || '' }}</span></div>
+            </div>
+            <strong class="mono">{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+          </div>
+          <div class="m-card-meta">
+            <div class="tag-row">
+              <p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" />
+              <p-tag [value]="o.status" [severity]="statusSeverity(o.status)" />
+              <p-tag [value]="o.payment_status" [severity]="paymentSeverity(o.payment_status)" />
+            </div>
+            <span class="muted">{{ o.created_at | date: 'short' }}</span>
+          </div>
+          <div class="m-card-actions">
+            <p-button label="Manage Order" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="openOrder(o.id)" fluid />
+          </div>
+        </div>
+      } @empty {
+        <div class="empty-box">
+          <i class="pi pi-shopping-bag" aria-hidden="true"></i>
+          <strong>No orders found</strong>
+          <p>Guest storefront orders and completed POS tickets will show up here.</p>
+        </div>
+      }
+    </div>
 
     <!-- Order Detail Dialog -->
-    <p-dialog [(visible)]="detailDialog" [header]="'Order ' + (selectedOrder()?.order_number ?? '')" [modal]="true" [style]="{ width: '740px' }">
+    <p-dialog [(visible)]="detailDialog" [header]="'Order ' + (selectedOrder()?.order_number ?? '')" [modal]="true" [style]="{ width: '740px', maxWidth: '95vw' }">
       @if (selectedOrder(); as o) {
         <div class="detail-stack">
           <div class="meta-grid">
@@ -101,19 +139,13 @@ import { AdminApiService, Order, Payment } from 'shared';
                 <strong>{{ o.delivery_address }}</strong>
               </div>
               @if (o.latitude && o.longitude) {
-                <a
-                  [href]="'https://www.google.com/maps?q=' + o.latitude + ',' + o.longitude"
-                  target="_blank"
-                  rel="noopener"
-                  class="maps-link"
-                >
-                  <i class="pi pi-map-marker"></i> Open in Google Maps
+                <a [href]="'https://www.google.com/maps?q=' + o.latitude + ',' + o.longitude" target="_blank" rel="noopener" class="maps-link">
+                  <i class="pi pi-map-marker" aria-hidden="true"></i> Open in Google Maps
                 </a>
               }
             </div>
           }
 
-          <!-- Live GPS Sharing when Out for Delivery -->
           @if (o.status === 'out_for_delivery') {
             <div class="gps-banner">
               <div>
@@ -130,13 +162,12 @@ import { AdminApiService, Order, Payment } from 'shared';
             </div>
           }
 
-          <!-- Payments & Proof Verification -->
           <div>
             <h4>Payments</h4>
             @for (p of o.payments || []; track p.id) {
               <div class="payment-card">
                 <div>
-                  <strong>{{ p.method.toUpperCase() }}</strong> — {{ p.amount | currency: 'PHP':'symbol':'1.2-2' }}
+                  <strong>{{ p.method.toUpperCase() }}</strong> — <span class="mono">{{ p.amount | currency: 'PHP':'symbol':'1.2-2' }}</span>
                   <p-tag [value]="p.status" [severity]="paymentSeverity(p.status)" />
                   @if (p.reference_number) { <span class="muted">Ref: {{ p.reference_number }}</span> }
                 </div>
@@ -155,22 +186,20 @@ import { AdminApiService, Order, Payment } from 'shared';
             }
           </div>
 
-          <!-- Items -->
           <div>
             <h4>Order Items</h4>
             @for (i of o.items || []; track i.id) {
               <div class="item-row">
                 <span>{{ i.quantity }}× {{ i.product_name_snapshot }} ({{ i.flavor_snapshot }})</span>
-                <strong>{{ i.line_total | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+                <strong class="mono">{{ i.line_total | currency: 'PHP':'symbol':'1.2-2' }}</strong>
               </div>
             }
             <div class="item-row total-row">
               <span>Total (Delivery: {{ o.delivery_fee | currency: 'PHP':'symbol':'1.2-2' }})</span>
-              <strong>{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+              <strong class="mono">{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong>
             </div>
           </div>
 
-          <!-- Workflow Actions -->
           @if (o.channel === 'online') {
             <div class="workflow-box">
               @if (o.status === 'placed') {
@@ -206,7 +235,7 @@ import { AdminApiService, Order, Payment } from 'shared';
     </p-dialog>
 
     <!-- Return / Replacement Dialog -->
-    <p-dialog [(visible)]="returnDialog" header="Defective Device Return & Replacement" [modal]="true" [style]="{ width: '540px' }">
+    <p-dialog [(visible)]="returnDialog" header="Defective Device Return & Replacement" [modal]="true" [style]="{ width: '540px', maxWidth: '94vw' }">
       <div class="detail-stack">
         <div class="field">
           <label>Defect Reason *</label>
@@ -231,22 +260,24 @@ import { AdminApiService, Order, Payment } from 'shared';
     </p-dialog>
   `,
   styles: `
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; h2 { margin: 0; } p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9rem; } }
-    .toolbar { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
-    .muted { font-size: 0.8rem; color: var(--text-secondary); }
+    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
+    .toolbar { display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+    .search-input { width: 260px; max-width: 100%; flex: 1 1 200px; }
+    .muted { font-size: 0.78rem; color: var(--text-secondary); }
     .detail-stack { display: flex; flex-direction: column; gap: 1rem; h4 { margin: 0 0 0.5rem; } }
     .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-    .tag-row, .btn-row, .workflow-box { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-    .address-box, .gps-banner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; }
+    @media (max-width: 560px) { .meta-grid { grid-template-columns: 1fr; } }
+    .tag-row, .btn-row, .workflow-box { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
+    .address-box, .gps-banner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem; border-radius: 8px; background: #f8fafc; border: 1px solid var(--surface-border); }
     .gps-banner { background: #ecfdf5; border-color: #a7f3d0; }
-    .maps-link { color: #0284c7; font-weight: 600; text-decoration: none; white-space: nowrap; }
-    .payment-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0.5rem; }
+    .maps-link { color: #1e40af; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .payment-card { border: 1px solid var(--surface-border); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0.5rem; }
     .proof-img { max-height: 180px; border-radius: 6px; border: 1px solid #cbd5e1; }
     .item-row { display: flex; justify-content: space-between; padding: 0.35rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; }
     .total-row { font-size: 1rem; border-bottom: none; padding-top: 0.5rem; }
     .deliver-row { display: flex; flex-direction: column; gap: 0.65rem; width: 100%; padding: 0.75rem; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; }
     .check-row { display: flex; align-items: center; gap: 0.5rem; }
-    .field { display: flex; flex-direction: column; gap: 0.3rem; label { font-size: 0.85rem; font-weight: 600; } }
+    .field { display: flex; flex-direction: column; gap: 0.3rem; label { font-size: 0.84rem; font-weight: 600; } }
     .return-row { display: grid; grid-template-columns: 1.5fr auto 1fr; gap: 0.5rem; align-items: center; }
   `,
 })

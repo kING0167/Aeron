@@ -28,7 +28,7 @@ import { AdminApiService, SmsLog } from 'shared';
   template: `
     <div class="page-header">
       <div>
-        <h2>Reports, Analytics & SMS Logs</h2>
+        <h1>Reports, Analytics &amp; SMS Logs</h1>
         <p>Sales & gross profit calculated directly from immutable order-item cost snapshots</p>
       </div>
     </div>
@@ -128,7 +128,7 @@ import { AdminApiService, SmsLog } from 'shared';
     </p-tabs>
   `,
   styles: `
-    .page-header { margin-bottom: 1.25rem; h2 { margin: 0; } p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9rem; } }
+    .page-header { margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
     .toolbar, .broadcast-box { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
     .date-input { padding: 0.55rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }

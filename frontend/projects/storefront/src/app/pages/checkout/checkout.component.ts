@@ -28,13 +28,13 @@ import { CartService } from '../../services/cart.service';
   ],
   template: `
     <div class="checkout-head">
-      <a routerLink="/" class="back-link"><i class="pi pi-arrow-left"></i> Continue Shopping</a>
+      <a routerLink="/" class="back-link"><i class="pi pi-arrow-left" aria-hidden="true"></i> Continue Shopping</a>
       <h1>Guest Checkout</h1>
     </div>
 
     @if (cart.items().length === 0) {
       <div class="empty-card">
-        <i class="pi pi-shopping-bag empty-icon"></i>
+        <div class="empty-icon"><i class="pi pi-shopping-bag" aria-hidden="true"></i></div>
         <h2>Your bag is empty</h2>
         <p>Add in-stock items from the catalog to proceed with delivery checkout.</p>
         <a routerLink="/"><p-button label="Browse Catalog" icon="pi pi-arrow-left" /></a>
@@ -46,10 +46,9 @@ import { CartService } from '../../services/cart.service';
             <p-message severity="error" [text]="errorMsg()!" />
           }
 
-          <!-- Step 1 -->
           <section class="step-card">
             <div class="step-title">
-              <span class="step-num">01</span>
+              <span class="step-icon"><i class="pi pi-user" aria-hidden="true"></i></span>
               <div>
                 <h2>Customer &amp; 18+ Verification</h2>
                 <p>No account required — we will call to confirm your order before dispatch.</p>
@@ -59,11 +58,11 @@ import { CartService } from '../../services/cart.service';
             <div class="grid-2">
               <div class="field">
                 <label for="cname">Full Name *</label>
-                <input pInputText id="cname" [(ngModel)]="form.customer_name" placeholder="Juan Dela Cruz" fluid />
+                <input pInputText id="cname" [(ngModel)]="form.customer_name" autocomplete="name" enterkeyhint="next" placeholder="Juan Dela Cruz" fluid />
               </div>
               <div class="field">
                 <label for="cphone">Mobile Number *</label>
-                <input pInputText id="cphone" [(ngModel)]="form.customer_phone" placeholder="0917XXXXXXX" fluid />
+                <input pInputText id="cphone" type="tel" inputmode="tel" [(ngModel)]="form.customer_phone" autocomplete="tel" enterkeyhint="next" placeholder="0917XXXXXXX" fluid />
               </div>
             </div>
 
@@ -73,13 +72,12 @@ import { CartService } from '../../services/cart.service';
             </div>
           </section>
 
-          <!-- Step 2 -->
           <section class="step-card">
             <div class="step-title">
-              <span class="step-num">02</span>
+              <span class="step-icon"><i class="pi pi-map-marker" aria-hidden="true"></i></span>
               <div>
                 <h2>Delivery Address &amp; Map Pin</h2>
-                <p>Click the map or use your current GPS location for accurate rider drop-off.</p>
+                <p>Tap the map or share your current GPS location for accurate rider drop-off.</p>
               </div>
             </div>
 
@@ -98,10 +96,10 @@ import { CartService } from '../../services/cart.service';
             <div class="map-toolbar">
               <span class="pin-status">
                 @if (form.latitude && form.longitude) {
-                  <i class="pi pi-check-circle ok"></i>
+                  <i class="pi pi-check-circle ok" aria-hidden="true"></i>
                   <span class="tabular-nums">Pinned: {{ form.latitude.toFixed(5) }}, {{ form.longitude.toFixed(5) }}</span>
                 } @else {
-                  <i class="pi pi-map-marker"></i>
+                  <i class="pi pi-map-marker" aria-hidden="true"></i>
                   <span>Tap on the map to drop your pin</span>
                 }
               </span>
@@ -117,10 +115,9 @@ import { CartService } from '../../services/cart.service';
             <div #mapEl class="map-box"></div>
           </section>
 
-          <!-- Step 3 -->
           <section class="step-card">
             <div class="step-title">
-              <span class="step-num">03</span>
+              <span class="step-icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
               <div>
                 <h2>Payment Method</h2>
                 <p>Pay cash on delivery or upload a GCash, Maya, or bank transfer screenshot.</p>
@@ -156,7 +153,7 @@ import { CartService } from '../../services/cart.service';
                 <div class="grid-2" style="margin-top: 0.75rem">
                   <div class="field">
                     <label for="pref">Reference Number (optional)</label>
-                    <input pInputText id="pref" [(ngModel)]="form.payment_reference" placeholder="e.g., 1029384756" fluid />
+                    <input pInputText id="pref" [(ngModel)]="form.payment_reference" autocapitalize="none" placeholder="e.g., 1029384756" fluid />
                   </div>
                   <div class="field">
                     <label for="pproof">Payment Screenshot Proof *</label>
@@ -180,14 +177,13 @@ import { CartService } from '../../services/cart.service';
           </section>
         </div>
 
-        <!-- Sticky Summary Sidebar -->
         <aside class="summary-card">
           <h2>Order Summary</h2>
 
           @if (cart.settings(); as st) {
             @if (st.free_delivery_threshold > 0 && cart.subtotal() < st.free_delivery_threshold) {
               <div class="free-ship-note">
-                <i class="pi pi-truck"></i>
+                <i class="pi pi-truck" aria-hidden="true"></i>
                 <span>
                   Add
                   <strong class="tabular-nums">{{
@@ -198,7 +194,7 @@ import { CartService } from '../../services/cart.service';
               </div>
             } @else if (st.free_delivery_threshold > 0) {
               <div class="free-ship-note unlocked">
-                <i class="pi pi-check-circle"></i>
+                <i class="pi pi-check-circle" aria-hidden="true"></i>
                 <span>Free city delivery unlocked!</span>
               </div>
             }
@@ -213,11 +209,11 @@ import { CartService } from '../../services/cart.service';
                 </div>
                 <div class="qty-stepper">
                   <button type="button" (click)="cart.updateQty(item.variant_id, -1)" aria-label="Decrease quantity">
-                    <i class="pi pi-minus"></i>
+                    <i class="pi pi-minus" aria-hidden="true"></i>
                   </button>
                   <span class="tabular-nums">{{ item.quantity }}</span>
                   <button type="button" (click)="cart.updateQty(item.variant_id, 1)" aria-label="Increase quantity">
-                    <i class="pi pi-plus"></i>
+                    <i class="pi pi-plus" aria-hidden="true"></i>
                   </button>
                 </div>
               </div>
@@ -248,6 +244,7 @@ import { CartService } from '../../services/cart.service';
           <p-button
             label="Place Order"
             icon="pi pi-check"
+            styleClass="place-btn"
             [loading]="submitting()"
             [disabled]="!cart.meetsMinOrder() || submitting()"
             (onClick)="placeOrder()"
@@ -255,7 +252,7 @@ import { CartService } from '../../services/cart.service';
           />
 
           <p class="id-reminder">
-            <i class="pi pi-shield"></i>
+            <i class="pi pi-shield" aria-hidden="true"></i>
             Valid 18+ ID checked at delivery. You can cancel anytime before confirmation.
           </p>
         </aside>
@@ -263,23 +260,12 @@ import { CartService } from '../../services/cart.service';
     }
   `,
   styles: `
-    .checkout-head {
-      margin-bottom: 1.5rem;
-      h1 { margin: 0.35rem 0 0; font-size: 2.2rem; }
-    }
-
-    .back-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--color-muted-foreground);
-      text-decoration: none;
-      &:hover { color: var(--color-primary); }
-    }
+    .checkout-head { margin-bottom: 1.4rem; h1 { margin: 0.35rem 0 0; font-size: 2.15rem; } }
+    .back-link { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.84rem; font-weight: 600; color: var(--color-muted-foreground); text-decoration: none; }
 
     .empty-card {
+      max-width: 520px;
+      margin: 2rem auto;
       background: #ffffff;
       border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
@@ -293,243 +279,79 @@ import { CartService } from '../../services/cart.service';
       p { margin: 0; color: var(--color-muted-foreground); }
     }
 
-    .empty-icon { font-size: 2rem; color: #a16207; }
-
-    .checkout-grid {
-      display: grid;
-      grid-template-columns: 1.45fr 1fr;
-      gap: 1.5rem;
-      align-items: start;
+    .empty-icon {
+      width: 54px; height: 54px; border-radius: 14px; background: var(--color-surface-subtle);
+      color: #a16207; display: inline-flex; align-items: center; justify-content: center; font-size: 1.45rem;
     }
 
-    @media (max-width: 920px) {
-      .checkout-grid { grid-template-columns: 1fr; }
-    }
+    .checkout-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 1.5rem; align-items: start; }
+    @media (max-width: 920px) { .checkout-grid { grid-template-columns: 1fr; } }
 
-    .steps-col {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
+    .steps-col { display: flex; flex-direction: column; gap: 1.2rem; }
 
     .step-card,
     .summary-card {
       background: #ffffff;
       border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
-      padding: 1.4rem;
-      box-shadow: var(--shadow-sm);
+      padding: 1.35rem;
       display: flex;
       flex-direction: column;
       gap: 1rem;
     }
 
-    .summary-card {
-      position: sticky;
-      top: 84px;
-      h2 { margin: 0; font-size: 1.65rem; }
-    }
+    .summary-card { position: sticky; top: 82px; h2 { margin: 0; font-size: 1.6rem; } }
 
     .step-title {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.85rem;
-      h2 { margin: 0; font-size: 1.45rem; line-height: 1.15; }
+      display: flex; align-items: flex-start; gap: 0.8rem;
+      h2 { margin: 0; font-size: 1.42rem; line-height: 1.15; }
       p { margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--color-muted-foreground); }
     }
 
-    .step-num {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      background: #1c1917;
-      color: #eab308;
-      font-weight: 700;
-      font-size: 0.82rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+    .step-icon {
+      width: 36px; height: 36px; border-radius: 10px; background: #1c1917; color: #eab308;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.85rem;
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+    @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.82rem; font-weight: 600; color: #292524; } }
+    .date-input, .file-input {
+      min-height: 44px; padding: 0.55rem 0.8rem; border: 1px solid #d6d3d1; border-radius: 8px;
+      font-family: var(--font-body); font-size: 0.9rem; background: #ffffff; width: 100%;
     }
 
-    @media (max-width: 560px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
+    .map-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+    .pin-status { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--color-muted-foreground); .ok { color: #059669; } }
+    .map-box { height: 260px; width: 100%; border-radius: 10px; border: 1px solid var(--color-border-strong); z-index: 1; background: #e7e5e4; }
 
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-      label { font-size: 0.82rem; font-weight: 600; color: #292524; }
-    }
+    .transfer-box { padding: 1rem; border-radius: 10px; background: #fefce8; border: 1px solid #fde047; }
+    .transfer-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; color: #854d0e; }
+    .transfer-account { font-size: 0.95rem; font-weight: 700; color: #1c1917; margin-top: 0.2rem; }
 
-    .date-input,
-    .file-input {
-      padding: 0.6rem 0.8rem;
-      border: 1px solid #d6d3d1;
-      border-radius: 8px;
-      font-family: var(--font-body);
-      font-size: 0.9rem;
-      background: #ffffff;
-    }
-
-    .map-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-
-    .pin-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.82rem;
-      color: var(--color-muted-foreground);
-      .ok { color: #059669; }
-    }
-
-    .map-box {
-      height: 250px;
-      border-radius: 10px;
-      border: 1px solid var(--color-border-strong);
-      z-index: 1;
-    }
-
-    .transfer-box {
-      padding: 1rem;
-      border-radius: 10px;
-      background: #fefce8;
-      border: 1px solid #fde047;
-    }
-
-    .transfer-label {
-      font-size: 0.74rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      font-weight: 700;
-      color: #854d0e;
-    }
-
-    .transfer-account {
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #1c1917;
-      margin-top: 0.2rem;
-    }
-
-    .consent-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.55rem;
-      font-size: 0.82rem;
-      color: var(--color-muted-foreground);
-    }
+    .consent-row { display: flex; align-items: flex-start; gap: 0.55rem; font-size: 0.82rem; color: var(--color-muted-foreground); }
 
     .free-ship-note {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      padding: 0.65rem 0.85rem;
-      border-radius: 9px;
-      background: #fafaf9;
-      border: 1px solid var(--color-border);
-      font-size: 0.82rem;
-      color: #44403c;
-      &.unlocked {
-        background: #ecfdf5;
-        border-color: #a7f3d0;
-        color: #065f46;
-      }
+      display: flex; align-items: center; gap: 0.55rem; padding: 0.65rem 0.85rem; border-radius: 9px;
+      background: #fafaf9; border: 1px solid var(--color-border); font-size: 0.82rem; color: #44403c;
+      &.unlocked { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
     }
 
-    .bag-items {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-
-    .bag-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 0.65rem;
-      padding-bottom: 0.75rem;
-      border-bottom: 1px solid var(--color-border);
-      &:last-child { border-bottom: none; padding-bottom: 0; }
-    }
-
-    .bag-item-meta {
-      font-size: 0.88rem;
-      .muted { font-size: 0.78rem; color: var(--color-muted-foreground); }
-    }
+    .bag-items { display: flex; flex-direction: column; gap: 0.75rem; }
+    .bag-row { display: flex; justify-content: space-between; align-items: center; gap: 0.65rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--color-border); &:last-child { border-bottom: none; padding-bottom: 0; } }
+    .bag-item-meta { font-size: 0.88rem; .muted { font-size: 0.78rem; color: var(--color-muted-foreground); } }
 
     .qty-stepper {
-      display: inline-flex;
-      align-items: center;
-      border: 1px solid var(--color-border-strong);
-      border-radius: 8px;
-      overflow: hidden;
-
-      button {
-        width: 32px;
-        height: 32px;
-        border: none;
-        background: var(--color-surface-subtle);
-        color: #1c1917;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        &:hover { background: #e7e5e4; }
-      }
-
-      span {
-        min-width: 28px;
-        text-align: center;
-        font-size: 0.85rem;
-        font-weight: 600;
-      }
+      display: inline-flex; align-items: center; border: 1px solid var(--color-border-strong); border-radius: 8px; overflow: hidden;
+      button { width: 38px; height: 38px; border: none; background: var(--color-surface-subtle); color: #1c1917; display: inline-flex; align-items: center; justify-content: center; }
+      span { min-width: 30px; text-align: center; font-size: 0.88rem; font-weight: 600; }
     }
 
-    .totals-section {
-      padding-top: 0.85rem;
-      border-top: 1px solid var(--color-border);
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-    }
-
-    .t-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.9rem;
-      color: #44403c;
-      &.grand {
-        margin-top: 0.35rem;
-        padding-top: 0.55rem;
-        border-top: 1px solid var(--color-border);
-        font-size: 1.15rem;
-        font-weight: 700;
-        color: #0c0a09;
-      }
-    }
-
-    .id-reminder {
-      margin: 0;
-      font-size: 0.78rem;
-      color: var(--color-muted-foreground);
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      i { color: #a16207; }
-    }
+    .totals-section { padding-top: 0.85rem; border-top: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 0.4rem; }
+    .t-row { display: flex; justify-content: space-between; font-size: 0.9rem; color: #44403c; &.grand { margin-top: 0.35rem; padding-top: 0.55rem; border-top: 1px solid var(--color-border); font-size: 1.15rem; font-weight: 700; color: #0c0a09; } }
+    ::ng-deep .place-btn { min-height: 46px !important; }
+    .id-reminder { margin: 0; font-size: 0.78rem; color: var(--color-muted-foreground); display: flex; align-items: center; gap: 0.45rem; i { color: #a16207; } }
   `,
 })
 export class CheckoutComponent implements AfterViewInit, OnDestroy {
@@ -566,20 +388,32 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
 
   private map?: L.Map;
   private marker?: L.CircleMarker;
+  private resizeObserver?: ResizeObserver;
 
   ngAfterViewInit(): void {
     if (!this.mapEl) return;
-    this.map = L.map(this.mapEl.nativeElement).setView([14.5995, 120.9842], 12);
+    const el = this.mapEl.nativeElement;
+    this.map = L.map(el).setView([14.5995, 120.9842], 12);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
+      crossOrigin: true,
     }).addTo(this.map);
 
     this.map.on('click', (e: L.LeafletMouseEvent) => {
       this.setPin(e.latlng.lat, e.latlng.lng);
     });
+
+    // Ensure tiles render cleanly after grid/font layout settles
+    setTimeout(() => this.map?.invalidateSize(), 200);
+    setTimeout(() => this.map?.invalidateSize(), 600);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.map?.invalidateSize());
+      this.resizeObserver.observe(el);
+    }
   }
 
   ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
     this.map?.remove();
   }
 

@@ -16,9 +16,9 @@ import { AdminApiService } from 'shared';
         <p>Live retail performance across online orders and counter POS</p>
       </div>
       <div class="quick-actions">
-        <a routerLink="/pos"><p-button label="Open POS" icon="pi pi-calculator" size="small" /></a>
-        <a routerLink="/purchasing"><p-button label="Receive Stock" icon="pi pi-truck" size="small" severity="secondary" [outlined]="true" /></a>
-        <a routerLink="/ai"><p-button label="Ask AI" icon="pi pi-sparkles" size="small" severity="secondary" [outlined]="true" /></a>
+        <a routerLink="/pos"><p-button label="Open POS" icon="pi pi-calculator" /></a>
+        <a routerLink="/purchasing"><p-button label="Receive Stock" icon="pi pi-truck" severity="secondary" [outlined]="true" /></a>
+        <a routerLink="/ai"><p-button label="Ask AI" icon="pi pi-sparkles" severity="secondary" [outlined]="true" /></a>
       </div>
     </div>
 
@@ -27,7 +27,7 @@ import { AdminApiService } from 'shared';
         <div class="kpi-card">
           <div class="kpi-top">
             <span class="kpi-label">Today's Sales</span>
-            <span class="kpi-icon blue"><i class="pi pi-wallet"></i></span>
+            <span class="kpi-icon blue"><i class="pi pi-wallet" aria-hidden="true"></i></span>
           </div>
           <div class="kpi-value">{{ d['today_sales'] | currency: 'PHP':'symbol':'1.2-2' }}</div>
           <div class="kpi-sub">{{ d['today_orders_count'] }} completed order(s) today</div>
@@ -36,7 +36,7 @@ import { AdminApiService } from 'shared';
         <div class="kpi-card">
           <div class="kpi-top">
             <span class="kpi-label">Today's Gross Profit</span>
-            <span class="kpi-icon green"><i class="pi pi-chart-line"></i></span>
+            <span class="kpi-icon green"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
           </div>
           <div class="kpi-value profit">{{ d['today_gross_profit'] | currency: 'PHP':'symbol':'1.2-2' }}</div>
           <div class="kpi-sub">Revenue minus snapshot COGS</div>
@@ -45,7 +45,7 @@ import { AdminApiService } from 'shared';
         <div class="kpi-card">
           <div class="kpi-top">
             <span class="kpi-label">Active Online Orders</span>
-            <span class="kpi-icon amber"><i class="pi pi-shopping-bag"></i></span>
+            <span class="kpi-icon amber"><i class="pi pi-shopping-bag" aria-hidden="true"></i></span>
           </div>
           <div class="kpi-value">{{ d['pending_online_orders'] }}</div>
           <a routerLink="/orders" class="kpi-link">Review queue →</a>
@@ -54,7 +54,7 @@ import { AdminApiService } from 'shared';
         <div class="kpi-card">
           <div class="kpi-top">
             <span class="kpi-label">Available Inventory</span>
-            <span class="kpi-icon slate"><i class="pi pi-warehouse"></i></span>
+            <span class="kpi-icon slate"><i class="pi pi-warehouse" aria-hidden="true"></i></span>
           </div>
           <div class="kpi-value">{{ d['total_available_units'] }}</div>
           <div class="kpi-sub">
@@ -69,13 +69,13 @@ import { AdminApiService } from 'shared';
           <div class="panel-head">
             <div>
               <h2>Low-Stock Alerts</h2>
-              <p>Variants at or below alert threshold</p>
+              <p>Variants at or below their restock threshold</p>
             </div>
             <a routerLink="/inventory" class="panel-link">Manage stock →</a>
           </div>
           <p-table [value]="d['low_stock_items'] || []" styleClass="p-datatable-sm">
             <ng-template #header>
-              <tr><th>Product / Flavor</th><th>On Hand</th><th>Threshold</th></tr>
+              <tr><th>Product / Flavor</th><th>On Hand</th><th>Min Alert</th></tr>
             </ng-template>
             <ng-template #body let-row>
               <tr>
@@ -84,11 +84,16 @@ import { AdminApiService } from 'shared';
                   <div class="muted">{{ row.variant?.flavor }}</div>
                 </td>
                 <td><p-tag [value]="'' + row.on_hand" severity="danger" /></td>
-                <td class="mono">{{ row.variant?.low_stock_threshold }}</td>
+                <td class="mono">{{ row.variant?.low_stock_threshold ?? '—' }}</td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
-              <tr><td colspan="3" class="muted">All active variants are healthy above threshold.</td></tr>
+              <tr>
+                <td colspan="3" class="empty-cell">
+                  <i class="pi pi-check-circle" style="color: #059669; margin-right: 0.4rem" aria-hidden="true"></i>
+                  All active variants are healthy above threshold.
+                </td>
+              </tr>
             </ng-template>
           </p-table>
         </div>
@@ -101,114 +106,102 @@ import { AdminApiService } from 'shared';
             </div>
             <a routerLink="/orders" class="panel-link">View all →</a>
           </div>
-          <p-table [value]="d['recent_orders'] || []" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr><th>Order #</th><th>Channel</th><th>Status</th><th>Total</th><th>Time</th></tr>
-            </ng-template>
-            <ng-template #body let-o>
-              <tr>
-                <td><code>{{ o.order_number }}</code></td>
-                <td><p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" /></td>
-                <td><p-tag [value]="o.status" severity="info" /></td>
-                <td class="mono"><strong>{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
-                <td class="muted">{{ o.created_at | date: 'shortTime' }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr><td colspan="5" class="muted">No orders recorded yet.</td></tr>
-            </ng-template>
-          </p-table>
+
+          @if ((d['recent_orders'] || []).length === 0) {
+            <div class="empty-box">
+              <i class="pi pi-receipt" aria-hidden="true"></i>
+              <strong>No orders yet</strong>
+              <p>Orders from your counter POS and online storefront will appear here in real time.</p>
+              <a routerLink="/pos"><p-button label="Start First POS Sale" icon="pi pi-calculator" size="small" /></a>
+            </div>
+          } @else {
+            <p-table [value]="d['recent_orders'] || []" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr><th>Order #</th><th>Channel</th><th>Status</th><th>Total</th><th>Time</th></tr>
+              </ng-template>
+              <ng-template #body let-o>
+                <tr>
+                  <td><code>{{ o.order_number }}</code></td>
+                  <td><p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" /></td>
+                  <td><p-tag [value]="o.status" severity="info" /></td>
+                  <td class="mono"><strong>{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
+                  <td class="muted">{{ o.created_at | date: 'shortTime' }}</td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
         </div>
       </section>
     } @else {
-      <div class="kpi-grid">
+      <!-- Exact-size skeleton matching final 4-col + 2-col layout (zero CLS) -->
+      <section class="kpi-grid" aria-hidden="true">
         @for (i of [1, 2, 3, 4]; track i) {
           <div class="kpi-skeleton"></div>
         }
-      </div>
+      </section>
+      <section class="panels-grid" aria-hidden="true">
+        <div class="panel-skeleton"></div>
+        <div class="panel-skeleton"></div>
+      </section>
     }
   `,
   styles: `
     .dash-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 1rem;
-      margin-bottom: 1.4rem;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.35rem;
       h1 { margin: 0; font-size: 1.5rem; font-weight: 700; }
       p { margin: 0.2rem 0 0; font-size: 0.88rem; color: var(--text-secondary); }
     }
 
-    .quick-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; a { text-decoration: none; } }
+    .quick-actions { display: flex; gap: 0.55rem; flex-wrap: wrap; a { text-decoration: none; } }
 
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.35rem;
-    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.35rem; }
+    @media (max-width: 1120px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .kpi-grid { grid-template-columns: 1fr; } }
 
     .kpi-card {
       background: #ffffff;
       border: 1px solid var(--surface-border);
       border-radius: var(--radius-md);
       padding: 1.15rem 1.25rem;
-      box-shadow: var(--shadow-sm);
       display: flex;
       flex-direction: column;
       gap: 0.4rem;
-      transition: box-shadow 180ms ease, border-color 180ms ease;
+      min-height: 122px;
+      transition: border-color 150ms ease;
+    }
 
-      &:hover {
-        border-color: #cbd5e1;
-        box-shadow: var(--shadow-md);
-      }
+    @media (hover: hover) and (pointer: fine) {
+      .kpi-card:hover { border-color: #cbd5e1; }
     }
 
     .kpi-top { display: flex; justify-content: space-between; align-items: center; }
-    .kpi-label { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-label { font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
 
     .kpi-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.95rem;
+      width: 34px; height: 34px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.95rem;
       &.blue { background: #eff6ff; color: #1e40af; }
       &.green { background: #ecfdf5; color: #059669; }
       &.amber { background: #fffbeb; color: #d97706; }
       &.slate { background: #f1f5f9; color: #334155; }
     }
 
-    .kpi-value { font-size: 1.65rem; font-weight: 700; color: var(--text-primary); line-height: 1.2; &.profit { color: #059669; } }
+    .kpi-value { font-size: 1.6rem; font-weight: 700; color: var(--text-primary); line-height: 1.2; &.profit { color: #059669; } }
     .kpi-sub { font-size: 0.8rem; color: var(--text-secondary); }
     .warn-text { color: #dc2626; }
-    .kpi-link, .panel-link { font-size: 0.82rem; font-weight: 600; color: #1e40af; text-decoration: none; &:hover { text-decoration: underline; } }
+    .kpi-link, .panel-link { font-size: 0.82rem; font-weight: 600; color: #1e40af; text-decoration: none; }
 
-    .panels-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
-      gap: 1.25rem;
-    }
-
-    @media (max-width: 500px) {
-      .panels-grid { grid-template-columns: 1fr; }
-    }
+    .panels-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    @media (max-width: 960px) { .panels-grid { grid-template-columns: 1fr; } }
 
     .panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 0.9rem;
+      display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.9rem;
       h2 { margin: 0; font-size: 1rem; font-weight: 700; }
       p { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--text-secondary); }
     }
 
     .muted { font-size: 0.8rem; color: var(--text-secondary); }
-    .kpi-skeleton { height: 120px; border-radius: var(--radius-md); background: #e2e8f0; }
+    .kpi-skeleton { height: 122px; border-radius: var(--radius-md); background: #e2e8f0; }
+    .panel-skeleton { height: 260px; border-radius: var(--radius-md); background: #e2e8f0; }
   `,
 })
 export class DashboardComponent implements OnInit {

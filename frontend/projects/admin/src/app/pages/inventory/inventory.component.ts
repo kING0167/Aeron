@@ -30,7 +30,7 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
   template: `
     <div class="page-header">
       <div>
-        <h2>Inventory & Stocktake</h2>
+        <h1>Inventory &amp; Stocktake</h1>
         <p>Available = On Hand − Reserved. Every change writes an immutable stock movement.</p>
       </div>
       <p-button label="Refresh" icon="pi pi-refresh" [outlined]="true" (onClick)="loadAll()" />
@@ -38,15 +38,15 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
 
     <p-tabs value="0">
       <p-tablist>
-        <p-tab value="0">Live Stock ({{ items().length }})</p-tab>
-        <p-tab value="1">Stock Movements Ledger</p-tab>
-        <p-tab value="2">Physical Stocktake</p-tab>
+        <p-tab value="0">Stock ({{ items().length }})</p-tab>
+        <p-tab value="1">Ledger</p-tab>
+        <p-tab value="2">Stocktake</p-tab>
       </p-tablist>
 
       <p-tabpanels>
         <p-tabpanel value="0">
           <div class="toolbar">
-            <input pInputText [(ngModel)]="search" (keyup.enter)="loadInventory()" placeholder="Search product, flavor, SKU..." class="search-input" />
+            <input pInputText [(ngModel)]="search" (keyup.enter)="loadInventory()" placeholder="Search product, flavor, SKU..." class="search-input" aria-label="Search inventory" />
             <div class="check-row">
               <p-checkbox [(ngModel)]="lowStockOnly" [binary]="true" inputId="lowOnly" (onChange)="loadInventory()" />
               <label for="lowOnly">Low Stock Only</label>
@@ -54,134 +54,226 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
             <p-button label="Filter" icon="pi pi-search" (onClick)="loadInventory()" />
           </div>
 
-          <p-table [value]="items()" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr>
-                <th>Product / Flavor</th>
-                <th>SKU</th>
-                <th>Price / Cost</th>
-                <th>On Hand</th>
-                <th>Reserved</th>
-                <th>Available</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>
-                  <strong>{{ row.variant?.product?.name }}</strong>
-                  <div class="muted">{{ row.variant?.flavor }}</div>
-                </td>
-                <td><code>{{ row.variant?.sku }}</code></td>
-                <td>
-                  {{ row.variant?.price | currency: 'PHP':'symbol':'1.2-2' }}
-                  <div class="muted">Cost: {{ row.variant?.cost_price | currency: 'PHP':'symbol':'1.2-2' }}</div>
-                </td>
-                <td><strong>{{ row.on_hand }}</strong></td>
-                <td>{{ row.reserved }}</td>
-                <td><strong>{{ row.available }}</strong></td>
-                <td>
+          <div class="desktop-table">
+            <p-table [value]="items()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr>
+                  <th>Product / Flavor</th>
+                  <th>SKU</th>
+                  <th>Price / Cost</th>
+                  <th>On Hand</th>
+                  <th>Reserved</th>
+                  <th>Available</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-row>
+                <tr>
+                  <td>
+                    <strong>{{ row.variant?.product?.name }}</strong>
+                    <div class="muted">{{ row.variant?.flavor }}</div>
+                  </td>
+                  <td><code>{{ row.variant?.sku }}</code></td>
+                  <td class="mono">
+                    {{ row.variant?.price | currency: 'PHP':'symbol':'1.2-2' }}
+                    <div class="muted">Cost: {{ row.variant?.cost_price | currency: 'PHP':'symbol':'1.2-2' }}</div>
+                  </td>
+                  <td class="mono"><strong>{{ row.on_hand }}</strong></td>
+                  <td class="mono">{{ row.reserved }}</td>
+                  <td class="mono"><strong>{{ row.available }}</strong></td>
+                  <td>
+                    @if (row.on_hand <= (row.variant?.low_stock_threshold ?? 5)) {
+                      <p-tag value="LOW STOCK" severity="danger" />
+                    } @else {
+                      <p-tag value="OK" severity="success" />
+                    }
+                  </td>
+                  <td>
+                    <p-button label="Adjust" icon="pi pi-sliders-h" size="small" [outlined]="true" (onClick)="openAdjust(row)" />
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="8" class="empty-cell">No stock items match your filter. Add products in Catalog first.</td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </div>
+
+          <div class="mobile-cards">
+            @for (row of items(); track row.variant_id) {
+              <div class="m-card">
+                <div class="m-card-head">
+                  <div>
+                    <strong>{{ row.variant?.product?.name }}</strong>
+                    <div class="muted">{{ row.variant?.flavor }} · <code>{{ row.variant?.sku }}</code></div>
+                  </div>
                   @if (row.on_hand <= (row.variant?.low_stock_threshold ?? 5)) {
-                    <p-tag value="LOW STOCK" severity="danger" />
+                    <p-tag value="LOW" severity="danger" />
                   } @else {
                     <p-tag value="OK" severity="success" />
                   }
-                </td>
-                <td>
-                  <p-button label="Adjust" icon="pi pi-sliders-h" size="small" [outlined]="true" (onClick)="openAdjust(row)" />
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+                </div>
+                <div class="stock-triplet mono">
+                  <div><span class="muted">On Hand</span><strong>{{ row.on_hand }}</strong></div>
+                  <div><span class="muted">Reserved</span><strong>{{ row.reserved }}</strong></div>
+                  <div><span class="muted">Available</span><strong>{{ row.available }}</strong></div>
+                </div>
+                <div class="m-card-actions">
+                  <p-button label="Adjust Stock" icon="pi pi-sliders-h" size="small" [outlined]="true" (onClick)="openAdjust(row)" fluid />
+                </div>
+              </div>
+            } @empty {
+              <div class="empty-box">
+                <i class="pi pi-warehouse" aria-hidden="true"></i>
+                <strong>No inventory items found</strong>
+                <p>Create products in Catalog or adjust your filter to view live stock.</p>
+              </div>
+            }
+          </div>
         </p-tabpanel>
 
         <p-tabpanel value="1">
-          <p-table [value]="movements()" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr>
-                <th>Date</th>
-                <th>Product / Flavor</th>
-                <th>Type</th>
-                <th>Delta</th>
-                <th>Balance After</th>
-                <th>Reason</th>
-                <th>By</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-m>
-              <tr>
-                <td>{{ m.created_at | date: 'short' }}</td>
-                <td>{{ m.variant?.product?.name }} — {{ m.variant?.flavor }}</td>
-                <td><p-tag [value]="m.type" severity="info" /></td>
-                <td [class.pos]="m.quantity > 0" [class.neg]="m.quantity < 0">
-                  <strong>{{ m.quantity > 0 ? '+' + m.quantity : m.quantity }}</strong>
-                </td>
-                <td>{{ m.balance_after }}</td>
-                <td>{{ m.reason || '—' }}</td>
-                <td>{{ m.user?.name || 'System' }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <div class="desktop-table">
+            <p-table [value]="movements()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr>
+                  <th>Date</th>
+                  <th>Product / Flavor</th>
+                  <th>Type</th>
+                  <th>Delta</th>
+                  <th>Balance</th>
+                  <th>Reason</th>
+                  <th>By</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-m>
+                <tr>
+                  <td>{{ m.created_at | date: 'short' }}</td>
+                  <td>{{ m.variant?.product?.name }} — {{ m.variant?.flavor }}</td>
+                  <td><p-tag [value]="m.type" severity="info" /></td>
+                  <td class="mono" [class.pos]="m.quantity > 0" [class.neg]="m.quantity < 0">
+                    <strong>{{ m.quantity > 0 ? '+' + m.quantity : m.quantity }}</strong>
+                  </td>
+                  <td class="mono">{{ m.balance_after }}</td>
+                  <td>{{ m.reason || '—' }}</td>
+                  <td>{{ m.user?.name || 'System' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="7" class="empty-cell">No stock movements recorded yet.</td></tr>
+              </ng-template>
+            </p-table>
+          </div>
+
+          <div class="mobile-cards">
+            @for (m of movements(); track m.id) {
+              <div class="m-card">
+                <div class="m-card-head">
+                  <div>
+                    <strong>{{ m.variant?.product?.name }} — {{ m.variant?.flavor }}</strong>
+                    <div class="muted">{{ m.created_at | date: 'short' }}</div>
+                  </div>
+                  <strong class="mono" [class.pos]="m.quantity > 0" [class.neg]="m.quantity < 0">
+                    {{ m.quantity > 0 ? '+' + m.quantity : m.quantity }}
+                  </strong>
+                </div>
+                <div class="m-card-meta">
+                  <p-tag [value]="m.type" severity="info" />
+                  <span class="mono">Balance: {{ m.balance_after }}</span>
+                </div>
+                @if (m.reason) {
+                  <div class="muted">{{ m.reason }}</div>
+                }
+              </div>
+            } @empty {
+              <div class="empty-box">
+                <i class="pi pi-history" aria-hidden="true"></i>
+                <strong>No stock movements yet</strong>
+                <p>Purchases, sales, returns, and adjustments will log here automatically.</p>
+              </div>
+            }
+          </div>
         </p-tabpanel>
 
         <p-tabpanel value="2">
           <div class="stocktake-bar">
-            <input pInputText [(ngModel)]="stocktakeNotes" placeholder="Stocktake notes (e.g., Weekly shelf audit)" style="width: 340px" />
-            <p-button label="Submit Physical Count" icon="pi pi-check-square" (onClick)="submitStocktake()" [disabled]="items().length === 0" />
+            <input pInputText [(ngModel)]="stocktakeNotes" placeholder="Stocktake notes (e.g., Weekly shelf audit)" class="search-input" />
+            <p-button label="Submit Count" icon="pi pi-check-square" (onClick)="submitStocktake()" [disabled]="items().length === 0" />
           </div>
 
-          <p-table [value]="items()" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr>
-                <th>Product / Flavor</th>
-                <th>System On Hand</th>
-                <th>Physical Count</th>
-                <th>Discrepancy</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td><strong>{{ row.variant?.product?.name }}</strong> — {{ row.variant?.flavor }}</td>
-                <td>{{ row.on_hand }}</td>
-                <td>
-                  <p-inputnumber [(ngModel)]="countedMap[row.variant_id]" [min]="0" [inputStyle]="{ width: '100px' }" />
-                </td>
-                <td>
-                  @let diff = (countedMap[row.variant_id] ?? row.on_hand) - row.on_hand;
-                  <p-tag
-                    [value]="diff > 0 ? '+' + diff : '' + diff"
-                    [severity]="diff === 0 ? 'secondary' : diff > 0 ? 'success' : 'danger'"
-                  />
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <div class="desktop-table">
+            <p-table [value]="items()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr>
+                  <th>Product / Flavor</th>
+                  <th>System On Hand</th>
+                  <th>Physical Count</th>
+                  <th>Discrepancy</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-row>
+                <tr>
+                  <td><strong>{{ row.variant?.product?.name }}</strong> — {{ row.variant?.flavor }}</td>
+                  <td class="mono">{{ row.on_hand }}</td>
+                  <td>
+                    <p-inputnumber [(ngModel)]="countedMap[row.variant_id]" [min]="0" [inputStyle]="{ width: '100px' }" />
+                  </td>
+                  <td>
+                    @let diff = (countedMap[row.variant_id] ?? row.on_hand) - row.on_hand;
+                    <p-tag
+                      [value]="diff > 0 ? '+' + diff : '' + diff"
+                      [severity]="diff === 0 ? 'secondary' : diff > 0 ? 'success' : 'danger'"
+                    />
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="empty-cell">No items available for stocktake.</td></tr>
+              </ng-template>
+            </p-table>
+          </div>
 
-          <h3 style="margin-top: 1.5rem">Past Stocktakes</h3>
+          <div class="mobile-cards">
+            @for (row of items(); track row.variant_id) {
+              @let diff = (countedMap[row.variant_id] ?? row.on_hand) - row.on_hand;
+              <div class="m-card">
+                <div class="m-card-head">
+                  <strong>{{ row.variant?.product?.name }} — {{ row.variant?.flavor }}</strong>
+                  <p-tag [value]="diff > 0 ? '+' + diff : '' + diff" [severity]="diff === 0 ? 'secondary' : diff > 0 ? 'success' : 'danger'" />
+                </div>
+                <div class="m-card-meta">
+                  <span class="mono">System: {{ row.on_hand }}</span>
+                  <p-inputnumber [(ngModel)]="countedMap[row.variant_id]" [min]="0" [inputStyle]="{ width: '90px' }" />
+                </div>
+              </div>
+            }
+          </div>
+
+          <h2 class="section-sub">Past Stocktakes</h2>
           <p-table [value]="stocktakes()" styleClass="p-datatable-sm">
             <ng-template #header>
-              <tr>
-                <th>Reference</th>
-                <th>Completed</th>
-                <th>Items Counted</th>
-                <th>Notes</th>
-              </tr>
+              <tr><th>Reference</th><th>Completed</th><th>Items</th><th>Notes</th></tr>
             </ng-template>
             <ng-template #body let-s>
               <tr>
                 <td><code>{{ s.reference_number }}</code></td>
                 <td>{{ s.completed_at | date: 'short' }}</td>
-                <td>{{ s.items_count }}</td>
+                <td class="mono">{{ s.items_count }}</td>
                 <td>{{ s.notes || '—' }}</td>
               </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr><td colspan="4" class="empty-cell">No stocktakes submitted yet.</td></tr>
             </ng-template>
           </p-table>
         </p-tabpanel>
       </p-tabpanels>
     </p-tabs>
 
-    <p-dialog [(visible)]="adjustDialog" header="Manual Stock Adjustment" [modal]="true" [style]="{ width: '440px' }">
+    <p-dialog [(visible)]="adjustDialog" header="Manual Stock Adjustment" [modal]="true" [style]="{ width: '440px', maxWidth: '94vw' }">
       <div class="form-stack">
         <div><strong>{{ adjustTargetLabel }}</strong></div>
         <div class="field">
@@ -190,7 +282,7 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
         </div>
         <div class="field">
           <label>Reason *</label>
-          <input pInputText [(ngModel)]="adjustForm.reason" placeholder="e.g., Damaged bottle, Found extra unit" fluid />
+          <input pInputText [(ngModel)]="adjustForm.reason" placeholder="e.g., Opening stock, Damaged bottle" fluid />
         </div>
       </div>
       <ng-template #footer>
@@ -200,15 +292,17 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
     </p-dialog>
   `,
   styles: `
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; h2 { margin: 0; } p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9rem; } }
-    .toolbar, .stocktake-bar { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
-    .search-input { width: 300px; max-width: 100%; }
-    .check-row { display: flex; align-items: center; gap: 0.4rem; }
-    .muted { font-size: 0.8rem; color: var(--text-secondary); }
-    .pos { color: #16a34a; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
+    .toolbar, .stocktake-bar { display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+    .search-input { width: 300px; max-width: 100%; flex: 1 1 200px; }
+    .check-row { display: flex; align-items: center; gap: 0.45rem; }
+    .muted { font-size: 0.78rem; color: var(--text-secondary); }
+    .pos { color: #059669; }
     .neg { color: #dc2626; }
+    .stock-triplet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; padding: 0.6rem; background: #f8fafc; border-radius: 8px; text-align: center; div { display: flex; flex-direction: column; gap: 0.15rem; } }
+    .section-sub { margin: 1.5rem 0 0.75rem; font-size: 1.05rem; }
     .form-stack { display: flex; flex-direction: column; gap: 0.9rem; }
-    .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.85rem; font-weight: 600; } }
+    .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.84rem; font-weight: 600; } }
   `,
 })
 export class InventoryComponent implements OnInit {
@@ -241,7 +335,7 @@ export class InventoryComponent implements OnInit {
   loadInventory(): void {
     this.api.getInventory(this.search, this.lowStockOnly).subscribe((res) => {
       this.items.set(res.data);
-      const map: Record<number, number> = {};
+      const map: Record<number, number | undefined> = {};
       for (const row of res.data) {
         map[row.variant_id] = row.on_hand;
       }

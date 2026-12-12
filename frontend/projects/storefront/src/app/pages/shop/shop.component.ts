@@ -15,30 +15,29 @@ import { CartService } from '../../services/cart.service';
     '(window:focus)': 'loadCatalog()',
   },
   template: `
-    <!-- Editorial Hero Banner -->
-    <section class="hero animate-in">
+    <!-- Compact Editorial Hero (no banned eyebrow; product grid visible above fold on mobile) -->
+    <section class="hero animate-enter">
       <div class="hero-content">
-        <div class="hero-eyebrow">18+ ADULT CATALOG · SAME-DAY CITY DISPATCH</div>
         <h1>Curated Vapor Essentials, Delivered Direct.</h1>
         <p class="hero-sub">
-          Live inventory synchronized with our physical shop. Pin your delivery location, choose COD
-          or GCash/Maya, and track your rider in real time.
+          Live stock synced with our physical counter. Pin your delivery address, pay via COD or
+          GCash/Maya, and follow your rider on a live map.
         </p>
         <div class="hero-meta">
-          <span class="meta-item"><i class="pi pi-map-marker"></i> Live Delivery Pin</span>
-          <span class="meta-item"><i class="pi pi-wallet"></i> COD · GCash · Maya</span>
-          <span class="meta-item"><i class="pi pi-verified"></i> Live Stock Only</span>
+          <span><i class="pi pi-map-marker" aria-hidden="true"></i> Live Delivery Pin</span>
+          <span><i class="pi pi-wallet" aria-hidden="true"></i> COD · GCash · Maya</span>
+          <span><i class="pi pi-verified" aria-hidden="true"></i> Adults 18+ · In-Stock Only</span>
         </div>
       </div>
       <div class="hero-cta">
         <a routerLink="/track" class="track-btn">
-          <i class="pi pi-compass"></i>
+          <i class="pi pi-compass" aria-hidden="true"></i>
           <span>Track an Order</span>
         </a>
       </div>
     </section>
 
-    <!-- Category & Search Bar -->
+    <!-- Category Pills + Search -->
     <section class="filter-bar">
       <div class="cat-pills" role="tablist" aria-label="Product categories">
         <button
@@ -62,51 +61,57 @@ import { CartService } from '../../services/cart.service';
       </div>
 
       <div class="search-wrap">
-        <i class="pi pi-search search-icon"></i>
+        <i class="pi pi-search search-icon" aria-hidden="true"></i>
         <input
           pInputText
           [(ngModel)]="search"
           (keyup.enter)="loadCatalog()"
-          placeholder="Search product, brand, or flavor..."
+          placeholder="Search flavor or product..."
+          enterkeyhint="search"
           class="search-input"
           aria-label="Search catalog"
         />
         @if (search) {
           <button type="button" class="clear-btn" (click)="search = ''; loadCatalog()" aria-label="Clear search">
-            <i class="pi pi-times"></i>
+            <i class="pi pi-times" aria-hidden="true"></i>
           </button>
         }
       </div>
     </section>
 
-    <!-- Product Grid -->
+    <!-- Catalog Grid -->
     @if (loading()) {
       <div class="product-grid">
         @for (s of [1, 2, 3]; track s) {
-          <div class="skeleton-card"></div>
+          <div class="skeleton-card" aria-hidden="true"></div>
         }
       </div>
     } @else if (products().length === 0) {
       <div class="empty-state">
-        <div class="empty-icon"><i class="pi pi-box"></i></div>
-        <h3>No In-Stock Products Found</h3>
-        <p>Items currently out of stock are hidden automatically. Try another category or check back soon.</p>
+        <div class="empty-icon"><i class="pi pi-box" aria-hidden="true"></i></div>
+        <h2>No In-Stock Products Found</h2>
+        <p>Out-of-stock flavors are hidden automatically. Try another category or check back soon.</p>
         @if (search || selectedCategory() !== null) {
           <p-button label="Show All Products" [outlined]="true" (onClick)="search = ''; pickCategory(null)" />
         }
       </div>
     } @else {
-      <div class="product-grid">
+      <div class="product-grid" [class.single-item]="products().length === 1">
         @for (p of products(); track p.id) {
           @let activeVar = getSelectedVariant(p);
-          <article class="product-card animate-in">
+          <article class="product-card">
             <div class="media-frame">
               @if (p.image_url) {
                 <img [src]="p.image_url" [alt]="p.name" loading="lazy" />
               } @else {
                 <div class="media-placeholder">
-                  <span class="placeholder-brand">{{ p.brand || p.category?.name || 'VAPE HUB' }}</span>
-                  <span class="placeholder-name">{{ p.name }}</span>
+                  <div class="emblem-ring">
+                    <i [class]="p.is_device ? 'pi pi-bolt' : 'pi pi-sparkles'" aria-hidden="true"></i>
+                  </div>
+                  @if (activeVar) {
+                    <span class="placeholder-flavor">{{ activeVar.flavor }}</span>
+                  }
+                  <span class="placeholder-cat">{{ p.category?.name || 'Vapor Craft' }}</span>
                 </div>
               }
               <span class="cat-tag">{{ p.category?.name }}</span>
@@ -114,19 +119,20 @@ import { CartService } from '../../services/cart.service';
 
             <div class="card-body">
               <div class="card-head">
-                @if (p.brand) {
-                  <span class="brand-overline">{{ p.brand }}</span>
-                }
-                <h2 class="product-title">{{ p.name }}</h2>
+                <div class="title-row">
+                  <h2 class="product-title">{{ p.name }}</h2>
+                  @if (p.brand) {
+                    <span class="brand-chip">{{ p.brand }}</span>
+                  }
+                </div>
                 @if (p.description) {
                   <p class="product-desc">{{ p.description }}</p>
                 }
               </div>
 
-              <!-- Flavor Selector Pills -->
               <div class="flavor-block">
                 <div class="flavor-label">
-                  <span>Flavor / Option</span>
+                  <span>Select Flavor</span>
                   @if (activeVar) {
                     <span class="stock-note tabular-nums">{{ activeVar.inventory?.available ?? 0 }} in stock</span>
                   }
@@ -145,7 +151,6 @@ import { CartService } from '../../services/cart.service';
                 </div>
               </div>
 
-              <!-- Price + CTA Footer -->
               @if (activeVar) {
                 <div class="card-footer">
                   <div class="price-block">
@@ -168,90 +173,90 @@ import { CartService } from '../../services/cart.service';
       </div>
     }
 
-    <!-- Floating Bag Bar -->
+    <!-- Floating Bag Pill (safe-area aware) -->
     @if (cart.count() > 0) {
-      <div class="floating-bag animate-in">
+      <div class="floating-bag animate-enter">
         <div class="floating-bag-info">
           <span class="floating-count tabular-nums">{{ cart.count() }} item(s)</span>
           <strong class="floating-total tabular-nums">{{ cart.subtotal() | currency: 'PHP':'symbol':'1.2-2' }}</strong>
         </div>
         <a routerLink="/checkout" class="checkout-link">
           <span>Checkout</span>
-          <i class="pi pi-arrow-right"></i>
+          <i class="pi pi-arrow-right" aria-hidden="true"></i>
         </a>
       </div>
     }
   `,
   styles: `
     .hero {
-      background: linear-gradient(135deg, #1c1917 0%, #292524 65%, #3b2610 100%);
+      background: linear-gradient(135deg, #1c1917 0%, #292524 62%, #3b2610 100%);
       color: #fafaf9;
       border-radius: var(--radius-lg);
-      padding: 2.25rem 2.5rem;
-      margin-bottom: 1.75rem;
+      padding: 2rem 2.25rem;
+      margin-bottom: 1.5rem;
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      gap: 2rem;
+      gap: 1.5rem;
       flex-wrap: wrap;
-      border: 1px solid rgba(234, 179, 8, 0.2);
-      box-shadow: var(--shadow-lg);
+      border: 1px solid rgba(234, 179, 8, 0.22);
     }
 
-    .hero-content { max-width: 660px; }
-
-    .hero-eyebrow {
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      color: #eab308;
-      margin-bottom: 0.55rem;
-    }
+    .hero-content { max-width: 650px; }
 
     .hero h1 {
-      margin: 0 0 0.6rem;
-      font-size: clamp(2rem, 4vw, 2.9rem);
+      margin: 0 0 0.55rem;
+      font-size: clamp(1.8rem, 3.6vw, 2.75rem);
       line-height: 1.08;
       font-weight: 600;
       color: #ffffff;
     }
 
     .hero-sub {
-      margin: 0 0 1.25rem;
+      margin: 0 0 1.1rem;
       color: #d6d3d1;
-      font-size: 0.92rem;
-      line-height: 1.6;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      max-width: 62ch;
     }
 
     .hero-meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 1.1rem;
+      gap: 0.9rem 1.25rem;
       font-size: 0.8rem;
       color: #e7e5e4;
-
       i { color: #eab308; margin-right: 0.3rem; }
     }
 
     .track-btn {
       display: inline-flex;
       align-items: center;
-      gap: 0.55rem;
+      gap: 0.5rem;
       min-height: 44px;
-      padding: 0.65rem 1.2rem;
+      padding: 0.6rem 1.15rem;
       border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.24);
       background: rgba(255, 255, 255, 0.08);
       color: #ffffff;
       text-decoration: none;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       font-weight: 600;
-      transition: background 180ms ease, border-color 180ms ease;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 120ms var(--ease-out);
 
-      &:hover {
+      &:active { transform: scale(0.97); }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .track-btn:hover {
         background: rgba(161, 98, 7, 0.35);
         border-color: #eab308;
       }
+      .cat-pill:hover { border-color: #1c1917; }
+      .flavor-pill:hover { border-color: #1c1917; }
+      .product-card:hover { border-color: #a8a29e; }
+      .product-card:hover .media-frame img { transform: scale(1.03); }
+      .checkout-link:hover { background: #854d0e; }
     }
 
     .filter-bar {
@@ -259,18 +264,18 @@ import { CartService } from '../../services/cart.service';
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 1rem;
-      margin-bottom: 1.75rem;
+      gap: 0.85rem;
+      margin-bottom: 1.5rem;
     }
 
     .cat-pills {
       display: flex;
-      gap: 0.5rem;
+      gap: 0.45rem;
       flex-wrap: wrap;
     }
 
     .cat-pill {
-      min-height: 40px;
+      min-height: 42px;
       padding: 0.45rem 1rem;
       border-radius: 999px;
       border: 1px solid var(--color-border-strong);
@@ -279,11 +284,6 @@ import { CartService } from '../../services/cart.service';
       font-family: var(--font-body);
       font-size: 0.84rem;
       font-weight: 600;
-      transition: all 180ms ease;
-
-      &:hover {
-        border-color: #1c1917;
-      }
 
       &.active {
         background: #1c1917;
@@ -296,13 +296,13 @@ import { CartService } from '../../services/cart.service';
       position: relative;
       display: flex;
       align-items: center;
-      width: 300px;
+      width: 340px;
       max-width: 100%;
     }
 
     .search-icon {
       position: absolute;
-      left: 0.85rem;
+      left: 0.9rem;
       color: #78716c;
       font-size: 0.88rem;
       pointer-events: none;
@@ -310,25 +310,33 @@ import { CartService } from '../../services/cart.service';
 
     .search-input {
       width: 100%;
-      padding-left: 2.4rem !important;
-      padding-right: 2.2rem !important;
-      min-height: 42px;
+      padding-left: 2.45rem !important;
+      padding-right: 2.35rem !important;
+      min-height: 44px;
       border-radius: 999px !important;
     }
 
     .clear-btn {
       position: absolute;
-      right: 0.6rem;
+      right: 0.45rem;
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       background: none;
       border: none;
       color: #78716c;
-      padding: 0.3rem;
     }
 
     .product-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-      gap: 1.5rem;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 1.35rem;
+
+      &.single-item {
+        grid-template-columns: minmax(300px, 440px);
+      }
     }
 
     .product-card {
@@ -338,18 +346,12 @@ import { CartService } from '../../services/cart.service';
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      box-shadow: var(--shadow-sm);
-      transition: box-shadow 220ms ease, border-color 220ms ease;
-
-      &:hover {
-        border-color: var(--color-border-strong);
-        box-shadow: var(--shadow-md);
-      }
+      transition: border-color 180ms ease;
     }
 
     .media-frame {
       position: relative;
-      aspect-ratio: 4 / 3;
+      aspect-ratio: 16 / 10;
       background: #1c1917;
       overflow: hidden;
 
@@ -358,50 +360,61 @@ import { CartService } from '../../services/cart.service';
         height: 100%;
         object-fit: cover;
         display: block;
+        transition: transform 280ms var(--ease-out);
       }
     }
 
     .media-placeholder {
       width: 100%;
       height: 100%;
-      background: radial-gradient(circle at 20% 20%, #3b2f26 0%, #1c1917 70%);
+      background: radial-gradient(circle at 25% 20%, #3b2f26 0%, #1c1917 72%);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 1.5rem;
-      text-align: center;
-      gap: 0.35rem;
+      padding: 1.25rem;
+      gap: 0.45rem;
     }
 
-    .placeholder-brand {
-      font-size: 0.7rem;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
+    .emblem-ring {
+      width: 48px;
+      height: 48px;
+      border-radius: 999px;
+      border: 1px solid rgba(234, 179, 8, 0.45);
+      background: rgba(161, 98, 7, 0.16);
       color: #eab308;
-      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
     }
 
-    .placeholder-name {
+    .placeholder-flavor {
       font-family: var(--font-heading);
-      font-size: 1.75rem;
+      font-size: 1.55rem;
       font-weight: 600;
       color: #fafaf9;
       line-height: 1.15;
+    }
+
+    .placeholder-cat {
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #a8a29e;
+      font-weight: 600;
     }
 
     .cat-tag {
       position: absolute;
       top: 0.75rem;
       left: 0.75rem;
-      padding: 0.25rem 0.65rem;
+      padding: 0.22rem 0.65rem;
       border-radius: 999px;
-      background: rgba(12, 10, 9, 0.72);
-      backdrop-filter: blur(6px);
+      background: rgba(12, 10, 9, 0.76);
       color: #fafaf9;
-      font-size: 0.7rem;
+      font-size: 0.72rem;
       font-weight: 600;
-      letter-spacing: 0.04em;
     }
 
     .card-body {
@@ -412,74 +425,54 @@ import { CartService } from '../../services/cart.service';
       flex: 1;
     }
 
-    .brand-overline {
-      display: block;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: #a16207;
-      margin-bottom: 0.15rem;
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
     }
 
     .product-title {
       margin: 0;
-      font-size: 1.45rem;
+      font-size: 1.5rem;
       font-weight: 700;
-      line-height: 1.2;
+      line-height: 1.15;
       color: var(--color-foreground);
+    }
+
+    .brand-chip {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #854d0e;
+      background: #fef9c3;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      white-space: nowrap;
     }
 
     .product-desc {
       margin: 0.35rem 0 0;
       font-size: 0.84rem;
       color: var(--color-muted-foreground);
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
     }
 
-    .flavor-block {
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-    }
+    .flavor-block { display: flex; flex-direction: column; gap: 0.45rem; }
+    .flavor-label { display: flex; justify-content: space-between; font-size: 0.76rem; font-weight: 600; color: var(--color-muted-foreground); }
+    .stock-note { color: #059669; font-weight: 600; }
 
-    .flavor-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.76rem;
-      font-weight: 600;
-      color: var(--color-muted-foreground);
-    }
-
-    .stock-note {
-      color: #059669;
-      font-weight: 600;
-    }
-
-    .flavor-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.4rem;
-    }
-
+    .flavor-pills { display: flex; flex-wrap: wrap; gap: 0.45rem; }
     .flavor-pill {
-      min-height: 34px;
-      padding: 0.3rem 0.7rem;
+      min-height: 38px;
+      padding: 0.35rem 0.75rem;
       border-radius: 8px;
       border: 1px solid var(--color-border-strong);
       background: var(--color-surface-subtle);
       color: #292524;
       font-family: var(--font-body);
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       font-weight: 500;
-      transition: all 160ms ease;
-
-      &:hover {
-        border-color: #1c1917;
-      }
 
       &.selected {
         background: #1c1917;
@@ -499,111 +492,85 @@ import { CartService } from '../../services/cart.service';
       gap: 0.75rem;
     }
 
-    .price-block {
-      display: flex;
-      flex-direction: column;
-    }
+    .price-block { display: flex; flex-direction: column; }
+    .price-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-muted-foreground); }
+    .price-val { font-size: 1.25rem; font-weight: 700; color: #0c0a09; }
 
-    .price-label {
-      font-size: 0.7rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--color-muted-foreground);
-    }
-
-    .price-val {
-      font-size: 1.2rem;
-      font-weight: 700;
-      color: #0c0a09;
+    ::ng-deep .add-cta {
+      min-height: 44px !important;
+      padding-inline: 1.1rem !important;
     }
 
     .empty-state {
       background: #ffffff;
       border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
-      padding: 3.5rem 1.5rem;
+      padding: 3rem 1.5rem;
       text-align: center;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 0.65rem;
-
-      h3 { margin: 0; font-size: 1.6rem; }
+      h2 { margin: 0; font-size: 1.65rem; }
       p { margin: 0; max-width: 420px; color: var(--color-muted-foreground); font-size: 0.9rem; }
     }
 
     .empty-icon {
-      width: 56px;
-      height: 56px;
-      border-radius: 14px;
-      background: var(--color-surface-subtle);
-      color: #a16207;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.4rem;
+      width: 54px; height: 54px; border-radius: 14px; background: var(--color-surface-subtle);
+      color: #a16207; display: inline-flex; align-items: center; justify-content: center; font-size: 1.35rem;
     }
 
     .skeleton-card {
-      height: 380px;
+      height: 360px;
       border-radius: var(--radius-md);
-      background: linear-gradient(90deg, #f5f5f4 25%, #e7e5e4 50%, #f5f5f4 75%);
+      background: #eceae7;
     }
 
     .floating-bag {
       position: fixed;
-      bottom: 1.25rem;
+      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
       right: 1.25rem;
       background: #1c1917;
       color: #fafaf9;
-      padding: 0.65rem 0.8rem 0.65rem 1.15rem;
+      padding: 0.55rem 0.65rem 0.55rem 1.1rem;
       border-radius: 999px;
       border: 1px solid rgba(234, 179, 8, 0.35);
       display: flex;
       align-items: center;
       gap: 1.1rem;
-      box-shadow: var(--shadow-lg);
+      box-shadow: var(--shadow-float);
       z-index: 45;
     }
 
-    .floating-bag-info {
-      display: flex;
-      flex-direction: column;
-      line-height: 1.2;
-    }
-
-    .floating-count {
-      font-size: 0.72rem;
-      color: #a8a29e;
-    }
-
-    .floating-total {
-      font-size: 0.98rem;
-      color: #ffffff;
-    }
+    .floating-bag-info { display: flex; flex-direction: column; line-height: 1.2; }
+    .floating-count { font-size: 0.72rem; color: #a8a29e; }
+    .floating-total { font-size: 0.98rem; color: #ffffff; }
 
     .checkout-link {
       display: inline-flex;
       align-items: center;
       gap: 0.45rem;
-      min-height: 40px;
-      padding: 0.5rem 1.1rem;
+      min-height: 44px;
+      padding: 0.5rem 1.15rem;
       border-radius: 999px;
       background: #a16207;
       color: #ffffff;
       text-decoration: none;
-      font-size: 0.85rem;
+      font-size: 0.86rem;
       font-weight: 600;
-      transition: background 180ms ease;
+      transition: background-color 160ms ease, transform 120ms var(--ease-out);
 
-      &:hover {
-        background: #854d0e;
-      }
+      &:active { transform: scale(0.96); }
     }
 
     @media (max-width: 640px) {
-      .hero { padding: 1.5rem; }
+      .hero { padding: 1.25rem 1.25rem; margin-bottom: 1.1rem; gap: 0.9rem; }
+      .hero h1 { font-size: 1.7rem; }
+      .hero-sub { font-size: 0.84rem; margin-bottom: 0.75rem; }
+      .hero-cta { width: 100%; }
+      .track-btn { width: 100%; justify-content: center; }
       .search-wrap { width: 100%; }
+      .product-grid, .product-grid.single-item { grid-template-columns: 1fr; }
       .floating-bag { left: 1rem; right: 1rem; justify-content: space-between; }
     }
   `,

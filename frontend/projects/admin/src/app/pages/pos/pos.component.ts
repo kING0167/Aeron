@@ -7,6 +7,7 @@ import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { AdminApiService, InventoryRecord, Order, PosShift } from 'shared';
 
@@ -30,6 +31,7 @@ interface CartLine {
     SelectModule,
     DialogModule,
     TagModule,
+    TableModule,
   ],
   template: `
     <!-- Shift Status Bar -->
@@ -66,12 +68,61 @@ interface CartLine {
       </div>
     </section>
 
-    @if (shift()) {
+    @if (!shift()) {
+      <!-- Purposeful Closed-Shift Workspace (no blank canvas!) -->
+      <div class="closed-grid">
+        <section class="ops-panel start-card">
+          <div class="start-icon"><i class="pi pi-calculator" aria-hidden="true"></i></div>
+          <h2>Ready for Counter Sales</h2>
+          <p>
+            Opening a shift records your starting cash drawer, enables split payments (Cash, GCash,
+            Maya, Bank), manual discounts, and automatically calculates your end-of-day cash variance.
+          </p>
+          <p-button label="Open Shift & Start Selling" icon="pi pi-play" (onClick)="openShiftDialog = true" />
+        </section>
+
+        <section class="ops-panel">
+          <div class="panel-head">
+            <h2>Recent Shifts &amp; EOD Closings</h2>
+          </div>
+          @if (pastShifts().length === 0) {
+            <div class="empty-box">
+              <i class="pi pi-clock" aria-hidden="true"></i>
+              <strong>No previous shifts yet</strong>
+              <p>Closed shift summaries and cash drawer variance logs will appear here.</p>
+            </div>
+          } @else {
+            <p-table [value]="pastShifts()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr><th>Opened</th><th>Closed</th><th>Opening</th><th>Expected</th><th>Counted</th><th>Variance</th></tr>
+              </ng-template>
+              <ng-template #body let-sh>
+                <tr>
+                  <td>{{ sh.opened_at | date: 'short' }}</td>
+                  <td>{{ sh.closed_at ? (sh.closed_at | date: 'short') : 'Open' }}</td>
+                  <td class="mono">{{ sh.opening_cash | currency: 'PHP':'symbol':'1.2-2' }}</td>
+                  <td class="mono">{{ sh.expected_cash != null ? (sh.expected_cash | currency: 'PHP':'symbol':'1.2-2') : '—' }}</td>
+                  <td class="mono">{{ sh.counted_cash != null ? (sh.counted_cash | currency: 'PHP':'symbol':'1.2-2') : '—' }}</td>
+                  <td>
+                    @if (sh.variance != null) {
+                      <p-tag
+                        [value]="'₱' + sh.variance"
+                        [severity]="+sh.variance === 0 ? 'success' : +sh.variance > 0 ? 'info' : 'danger'"
+                      />
+                    } @else { — }
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          }
+        </section>
+      </div>
+    } @else {
       <div class="pos-layout">
         <!-- Product Picker -->
         <section class="ops-panel picker-panel">
           <div class="search-wrap">
-            <i class="pi pi-search"></i>
+            <i class="pi pi-search" aria-hidden="true"></i>
             <input
               pInputText
               [(ngModel)]="search"
@@ -92,7 +143,7 @@ interface CartLine {
               >
                 <div class="tile-top">
                   <span class="tile-sku mono">{{ row.variant?.sku }}</span>
-                  <span class="stock-pill mono" [class.empty]="row.available <= 0">
+                  <span class="stock-pill mono" [class.empty]="row.available <= 0" [class.low-pill]="row.available > 0 && row.available <= (row.variant?.low_stock_threshold ?? 5)">
                     {{ row.available }}
                   </span>
                 </div>
@@ -117,7 +168,7 @@ interface CartLine {
 
           @if (cart().length === 0) {
             <div class="empty-cart">
-              <i class="pi pi-shopping-cart"></i>
+              <i class="pi pi-shopping-cart" aria-hidden="true"></i>
               <p>Tap items on the left to add them to the counter ticket.</p>
             </div>
           } @else {
@@ -129,12 +180,12 @@ interface CartLine {
                     <div class="muted mono">{{ line.price | currency: 'PHP':'symbol':'1.2-2' }} ea</div>
                   </div>
                   <div class="qty-stepper">
-                    <button type="button" (click)="changeQty(line.variant_id, -1)" aria-label="Decrease">
-                      <i class="pi pi-minus"></i>
+                    <button type="button" (click)="changeQty(line.variant_id, -1)" aria-label="Decrease quantity">
+                      <i class="pi pi-minus" aria-hidden="true"></i>
                     </button>
                     <span class="mono">{{ line.quantity }}</span>
-                    <button type="button" (click)="changeQty(line.variant_id, 1)" aria-label="Increase">
-                      <i class="pi pi-plus"></i>
+                    <button type="button" (click)="changeQty(line.variant_id, 1)" aria-label="Increase quantity">
+                      <i class="pi pi-plus" aria-hidden="true"></i>
                     </button>
                   </div>
                   <strong class="mono line-sub">{{ line.price * line.quantity | currency: 'PHP':'symbol':'1.2-2' }}</strong>
@@ -170,7 +221,7 @@ interface CartLine {
                   <p-select [options]="paymentMethods" [(ngModel)]="p.method" optionLabel="label" optionValue="value" />
                   <p-inputnumber [(ngModel)]="p.amount" mode="currency" currency="PHP" />
                   @if (payments.length > 1) {
-                    <p-button icon="pi pi-times" severity="danger" [text]="true" (onClick)="payments.splice($index, 1)" />
+                    <p-button icon="pi pi-times" severity="danger" [text]="true" ariaLabel="Remove payment row" (onClick)="payments.splice($index, 1)" />
                   }
                 </div>
               }
@@ -184,7 +235,7 @@ interface CartLine {
 
             <div class="section grid-2">
               <input pInputText [(ngModel)]="customerName" placeholder="Customer (optional)" fluid />
-              <input pInputText [(ngModel)]="customerPhone" placeholder="Phone (optional)" fluid />
+              <input pInputText type="tel" inputmode="tel" [(ngModel)]="customerPhone" placeholder="Phone (optional)" fluid />
             </div>
 
             <p-button
@@ -193,7 +244,6 @@ interface CartLine {
               [loading]="submitting()"
               [disabled]="totalPaid() + 0.001 < grandTotal() || submitting()"
               (onClick)="completeSale()"
-              styleClass="complete-btn"
               fluid
             />
           }
@@ -202,7 +252,7 @@ interface CartLine {
     }
 
     <!-- Open Shift Dialog -->
-    <p-dialog [(visible)]="openShiftDialog" header="Open POS Shift" [modal]="true" [style]="{ width: '400px' }">
+    <p-dialog [(visible)]="openShiftDialog" header="Open POS Shift" [modal]="true" [style]="{ width: '400px', maxWidth: '94vw' }">
       <div class="form-stack">
         <div class="field">
           <label>Opening Cash Drawer (PHP)</label>
@@ -220,7 +270,7 @@ interface CartLine {
     </p-dialog>
 
     <!-- Close Shift Dialog -->
-    <p-dialog [(visible)]="closeShiftDialog" header="End-of-Day Cash Count" [modal]="true" [style]="{ width: '420px' }">
+    <p-dialog [(visible)]="closeShiftDialog" header="End-of-Day Cash Count" [modal]="true" [style]="{ width: '420px', maxWidth: '94vw' }">
       <div class="form-stack">
         @if (shiftSummary(); as sum) {
           <div class="expected-box">
@@ -244,7 +294,7 @@ interface CartLine {
     </p-dialog>
 
     <!-- Thermal-Style Receipt Modal -->
-    <p-dialog [(visible)]="receiptDialog" header="Counter Receipt" [modal]="true" [style]="{ width: '400px' }">
+    <p-dialog [(visible)]="receiptDialog" header="Counter Receipt" [modal]="true" [style]="{ width: '400px', maxWidth: '94vw' }">
       @if (lastReceipt(); as r) {
         <div class="receipt mono">
           <div class="receipt-head">
@@ -274,30 +324,15 @@ interface CartLine {
   `,
   styles: `
     .shift-banner {
-      background: #0b1120;
-      color: #f8fafc;
-      border-radius: var(--radius-md);
-      padding: 1.15rem 1.35rem;
-      margin-bottom: 1.25rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 1rem;
-
-      h1 { margin: 0; font-size: 1.3rem; }
+      background: #0b1120; color: #f8fafc; border-radius: var(--radius-md); padding: 1.15rem 1.35rem;
+      margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;
+      h1 { margin: 0; font-size: 1.35rem; }
     }
 
     .shift-title-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
     .shift-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.2rem 0.6rem;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
+      display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.22rem 0.65rem; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em;
       &.open { background: rgba(16, 185, 129, 0.18); color: #34d399; .dot { width: 6px; height: 6px; border-radius: 999px; background: #10b981; } }
       &.closed { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
     }
@@ -305,58 +340,53 @@ interface CartLine {
     .shift-metrics { display: flex; gap: 1.15rem; flex-wrap: wrap; margin-top: 0.4rem; font-size: 0.84rem; color: #cbd5e1; strong { color: #ffffff; } }
     .shift-sub { margin: 0.3rem 0 0; font-size: 0.84rem; color: #94a3b8; }
 
+    .closed-grid { display: grid; grid-template-columns: 360px 1fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 960px) { .closed-grid { grid-template-columns: 1fr; } }
+
+    .start-card {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; padding: 1.5rem;
+      h2 { margin: 0; font-size: 1.15rem; }
+      p { margin: 0; font-size: 0.86rem; color: var(--text-secondary); line-height: 1.55; }
+    }
+
+    .start-icon {
+      width: 44px; height: 44px; border-radius: 11px; background: #eff6ff; color: #1e40af;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 1.2rem;
+    }
+
+    .panel-head { margin-bottom: 0.85rem; h2 { margin: 0; font-size: 1rem; } }
+
     .pos-layout { display: grid; grid-template-columns: 1.45fr 1fr; gap: 1.25rem; align-items: start; }
     @media (max-width: 1020px) { .pos-layout { grid-template-columns: 1fr; } }
 
-    .search-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-      margin-bottom: 1rem;
-      i { position: absolute; left: 0.85rem; color: #64748b; z-index: 1; }
-      input { padding-left: 2.35rem !important; }
-    }
+    .search-wrap { position: relative; display: flex; align-items: center; margin-bottom: 1rem; i { position: absolute; left: 0.85rem; color: #64748b; z-index: 1; } input { padding-left: 2.35rem !important; } }
 
     .product-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 0.7rem;
-      max-height: 66vh;
-      overflow-y: auto;
-      padding-right: 0.25rem;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 0.7rem;
+      max-height: 66dvh; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.2rem;
     }
 
     .product-tile {
-      border: 1px solid var(--surface-border);
-      background: #ffffff;
-      border-radius: 10px;
-      padding: 0.8rem;
-      text-align: left;
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
-
-      &:hover:not(:disabled) {
-        border-color: #3b82f6;
-        background: #eff6ff;
-        box-shadow: var(--shadow-sm);
-      }
-
-      &.low { border-left: 3px solid #d97706; }
+      border: 1px solid var(--surface-border); background: #ffffff; border-radius: 10px; padding: 0.8rem;
+      text-align: left; display: flex; flex-direction: column; gap: 0.25rem;
+      &.low { border-color: #fcd34d; background: #fffdf5; }
       &:disabled { opacity: 0.42; cursor: not-allowed; }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .product-tile:hover:not(:disabled) { border-color: #3b82f6; background: #eff6ff; }
     }
 
     .tile-top { display: flex; justify-content: space-between; align-items: center; gap: 0.35rem; margin-bottom: 0.2rem; }
     .tile-sku { font-size: 0.68rem; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .stock-pill { font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 999px; background: #ecfdf5; color: #065f46; &.empty { background: #fee2e2; color: #991b1b; } }
+    .stock-pill { font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 999px; background: #ecfdf5; color: #065f46; &.low-pill { background: #fef3c7; color: #92400e; } &.empty { background: #fee2e2; color: #991b1b; } }
     .tile-name { font-weight: 700; font-size: 0.9rem; color: #0f172a; line-height: 1.25; }
     .tile-flavor { font-size: 0.8rem; color: #475569; }
     .tile-price { margin-top: auto; padding-top: 0.45rem; font-size: 0.96rem; font-weight: 700; color: #1e40af; }
 
     .cart-panel { position: sticky; top: 80px; display: flex; flex-direction: column; gap: 0.85rem; }
     .cart-head { display: flex; justify-content: space-between; align-items: center; h2 { margin: 0; font-size: 1.05rem; } }
-    .clear-link { background: none; border: none; color: #dc2626; font-size: 0.8rem; font-weight: 600; }
+    .clear-link { background: none; border: none; color: #dc2626; font-size: 0.82rem; font-weight: 600; min-height: 36px; padding: 0 0.5rem; }
 
     .empty-cart { text-align: center; padding: 2.5rem 1rem; color: var(--text-secondary); i { font-size: 1.8rem; color: #94a3b8; margin-bottom: 0.5rem; } p { margin: 0; font-size: 0.86rem; } }
     .cart-lines { display: flex; flex-direction: column; gap: 0.6rem; }
@@ -365,16 +395,12 @@ interface CartLine {
     .line-sub { min-width: 78px; text-align: right; font-size: 0.88rem; }
 
     .qty-stepper {
-      display: inline-flex;
-      align-items: center;
-      border: 1px solid var(--surface-border);
-      border-radius: 7px;
-      overflow: hidden;
-      button { width: 28px; height: 28px; border: none; background: #f8fafc; &:hover { background: #e2e8f0; } }
-      span { min-width: 24px; text-align: center; font-size: 0.82rem; font-weight: 700; }
+      display: inline-flex; align-items: center; border: 1px solid var(--surface-border); border-radius: 7px; overflow: hidden;
+      button { width: 34px; height: 34px; border: none; background: #f8fafc; }
+      span { min-width: 26px; text-align: center; font-size: 0.84rem; font-weight: 700; }
     }
 
-    .section { display: flex; flex-direction: column; gap: 0.4rem; label { font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; } }
+    .section { display: flex; flex-direction: column; gap: 0.4rem; label { font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; } }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
     .totals-box { background: #f8fafc; border: 1px solid var(--surface-border); border-radius: 10px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.35rem; }
     .t-row { display: flex; justify-content: space-between; font-size: 0.88rem; &.disc { color: #d97706; } &.grand { font-size: 1.15rem; font-weight: 700; padding-top: 0.45rem; border-top: 1px solid #cbd5e1; color: #0f172a; } }
@@ -397,6 +423,7 @@ export class PosComponent implements OnInit {
 
   readonly shift = signal<PosShift | null>(null);
   readonly shiftSummary = signal<any>(null);
+  readonly pastShifts = signal<PosShift[]>([]);
   readonly inventory = signal<InventoryRecord[]>([]);
   readonly filteredInventory = signal<InventoryRecord[]>([]);
   readonly cart = signal<CartLine[]>([]);
@@ -462,6 +489,7 @@ export class PosComponent implements OnInit {
       this.shift.set(res.shift);
       this.shiftSummary.set(res.summary);
     });
+    this.api.getShifts().subscribe((res) => this.pastShifts.set(res.data));
     this.api.getInventory().subscribe((res) => {
       this.inventory.set(res.data);
       this.filterItems();

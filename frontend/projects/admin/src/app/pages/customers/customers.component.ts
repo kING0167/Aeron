@@ -15,7 +15,7 @@ import { AdminApiService, Customer } from 'shared';
   template: `
     <div class="page-header">
       <div>
-        <h2>Customers & Blocklist</h2>
+        <h1>Customers &amp; Blocklist</h1>
         <p>Automatically grouped by phone number from guest checkouts and POS sales</p>
       </div>
     </div>
@@ -97,7 +97,7 @@ import { AdminApiService, Customer } from 'shared';
     </p-dialog>
   `,
   styles: `
-    .page-header { margin-bottom: 1.25rem; h2 { margin: 0; } p { margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.9rem; } }
+    .page-header { margin-bottom: 1.25rem; h1 { margin: 0; font-size: 1.5rem; font-weight: 700; } p { margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.88rem; } }
     .toolbar, .btn-row { display: flex; gap: 0.5rem; align-items: center; }
     .toolbar { margin-bottom: 1rem; }
     .muted { font-size: 0.78rem; color: var(--text-secondary); }

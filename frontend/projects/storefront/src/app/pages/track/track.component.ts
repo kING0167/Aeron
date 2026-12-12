@@ -15,13 +15,13 @@ import { StorefrontApiService } from 'shared';
   imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, ButtonModule, InputTextModule, TagModule, MessageModule],
   template: `
     <div class="track-wrap">
-      <div class="track-head">
-        <a routerLink="/" class="back-link"><i class="pi pi-arrow-left"></i> Back to Catalog</a>
+      <div class="track-head" [class.centered]="!order()">
+        <a routerLink="/" class="back-link"><i class="pi pi-arrow-left" aria-hidden="true"></i> Back to Catalog</a>
         <h1>Order Tracking &amp; Receipt</h1>
       </div>
 
       @if (!order()) {
-        <section class="lookup-card animate-in">
+        <section class="lookup-card animate-enter">
           <h2>Look Up Your Order</h2>
           <p class="muted">Enter your order number and the mobile number used during guest checkout.</p>
           @if (errorMsg()) {
@@ -29,20 +29,22 @@ import { StorefrontApiService } from 'shared';
           }
           <div class="field">
             <label for="onum">Order Number</label>
-            <input pInputText id="onum" [(ngModel)]="lookupOrderNumber" placeholder="ORD-2026..." fluid />
+            <input pInputText id="onum" [(ngModel)]="lookupOrderNumber" autocapitalize="characters" enterkeyhint="next" placeholder="ORD-2026..." fluid />
           </div>
           <div class="field">
             <label for="ophone">Mobile Number</label>
-            <input pInputText id="ophone" [(ngModel)]="lookupPhone" placeholder="0917XXXXXXX" fluid />
+            <input pInputText id="ophone" type="tel" inputmode="tel" [(ngModel)]="lookupPhone" (keyup.enter)="lookup()" enterkeyhint="search" placeholder="0917XXXXXXX" fluid />
           </div>
           <p-button label="Track Order" icon="pi pi-search" (onClick)="lookup()" fluid />
+          <div class="lookup-tips">
+            <span><i class="pi pi-info-circle" aria-hidden="true"></i> You can also open the direct tracking link sent via SMS when your order is out for delivery.</span>
+          </div>
         </section>
       } @else {
         @let o = order()!;
-        <section class="order-card animate-in">
+        <section class="order-card animate-enter">
           <div class="order-top">
             <div>
-              <span class="order-overline">ORDER NUMBER</span>
               <h2 class="order-num">{{ o.order_number }}</h2>
               <div class="muted">Placed {{ o.created_at | date: 'medium' }}</div>
             </div>
@@ -52,12 +54,11 @@ import { StorefrontApiService } from 'shared';
             </div>
           </div>
 
-          <!-- Visual Progress Stepper -->
           @if (o.status !== 'cancelled' && o.status !== 'failed_delivery') {
             <div class="stepper">
               @for (step of progressSteps; track step.key; let i = $index) {
                 <div class="step" [class.done]="stepIndex(o.status) >= i" [class.current]="stepIndex(o.status) === i">
-                  <div class="step-dot"><i [class]="step.icon"></i></div>
+                  <div class="step-dot"><i [class]="step.icon" aria-hidden="true"></i></div>
                   <span>{{ step.label }}</span>
                 </div>
               }
@@ -122,8 +123,12 @@ import { StorefrontApiService } from 'shared';
   `,
   styles: `
     .track-wrap { max-width: 780px; margin: 0 auto; }
-    .track-head { margin-bottom: 1.5rem; h1 { margin: 0.35rem 0 0; font-size: 2.2rem; } }
-    .back-link { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.84rem; font-weight: 600; color: var(--color-muted-foreground); text-decoration: none; &:hover { color: var(--color-primary); } }
+    .track-head {
+      margin-bottom: 1.5rem;
+      h1 { margin: 0.35rem 0 0; font-size: 2.15rem; }
+      &.centered { text-align: center; }
+    }
+    .back-link { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.84rem; font-weight: 600; color: var(--color-muted-foreground); text-decoration: none; }
 
     .lookup-card,
     .order-card {
@@ -131,147 +136,66 @@ import { StorefrontApiService } from 'shared';
       border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
       padding: 1.75rem;
-      box-shadow: var(--shadow-sm);
       display: flex;
       flex-direction: column;
       gap: 1rem;
     }
 
-    .lookup-card { max-width: 480px; h2 { margin: 0; font-size: 1.65rem; } }
+    .lookup-card {
+      max-width: 500px;
+      margin: 0 auto;
+      h2 { margin: 0; font-size: 1.65rem; }
+    }
+
+    .lookup-tips {
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--color-border);
+      font-size: 0.8rem;
+      color: var(--color-muted-foreground);
+      i { color: #a16207; margin-right: 0.35rem; }
+    }
+
     .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.82rem; font-weight: 600; } }
     .muted { font-size: 0.82rem; color: var(--color-muted-foreground); }
 
     .order-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
-    .order-overline { font-size: 0.7rem; letter-spacing: 0.12em; color: #a16207; font-weight: 700; }
-    .order-num { margin: 0.15rem 0; font-family: var(--font-body); font-size: 1.35rem; font-weight: 700; }
+    .order-num { margin: 0 0 0.2rem; font-family: var(--font-body); font-size: 1.35rem; font-weight: 700; }
     .order-badges { display: flex; gap: 0.45rem; flex-wrap: wrap; }
 
     .stepper {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 0.5rem;
-      padding: 1rem;
-      background: #fafaf9;
-      border: 1px solid var(--color-border);
-      border-radius: 12px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem;
+      padding: 1rem; background: #fafaf9; border: 1px solid var(--color-border); border-radius: 12px;
     }
 
     .step {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      gap: 0.4rem;
-      font-size: 0.76rem;
-      color: #a8a29e;
-      font-weight: 600;
-
-      &.done {
-        color: #1c1917;
-        .step-dot { background: #1c1917; color: #eab308; border-color: #1c1917; }
-      }
-
-      &.current .step-dot {
-        box-shadow: 0 0 0 4px rgba(161, 98, 7, 0.22);
-      }
+      display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.4rem;
+      font-size: 0.76rem; color: #a8a29e; font-weight: 600;
+      &.done { color: #1c1917; .step-dot { background: #1c1917; color: #eab308; border-color: #1c1917; } }
+      &.current .step-dot { box-shadow: 0 0 0 4px rgba(161, 98, 7, 0.22); }
     }
 
     .step-dot {
-      width: 36px;
-      height: 36px;
-      border-radius: 999px;
-      background: #ffffff;
-      border: 2px solid #d6d3d1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.9rem;
+      width: 36px; height: 36px; border-radius: 999px; background: #ffffff; border: 2px solid #d6d3d1;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem;
     }
 
     .cancel-banner {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      padding: 0.8rem 1rem;
-      background: #fef2f2;
-      border: 1px solid #fecaca;
-      border-radius: 10px;
-      font-size: 0.84rem;
-      color: #991b1b;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;
+      padding: 0.8rem 1rem; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px;
+      font-size: 0.84rem; color: #991b1b;
     }
 
-    .live-map-card {
-      border: 1px solid #d6d3d1;
-      border-radius: 12px;
-      overflow: hidden;
-      background: #fafaf9;
-    }
+    .live-map-card { border: 1px solid #d6d3d1; border-radius: 12px; overflow: hidden; background: #fafaf9; }
+    .live-head { padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; border-bottom: 1px solid var(--color-border); }
+    .live-pill { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; color: #065f46; }
+    .pulse { width: 8px; height: 8px; border-radius: 999px; background: #10b981; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25); }
+    .live-map { height: 290px; background: #e7e5e4; }
 
-    .live-head {
-      padding: 0.75rem 1rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      border-bottom: 1px solid var(--color-border);
-    }
-
-    .live-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      color: #065f46;
-    }
-
-    .pulse {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: #10b981;
-      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25);
-    }
-
-    .live-map { height: 290px; }
-
-    .receipt-box,
-    .timeline-box {
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--color-border);
-      h3 { margin: 0 0 0.75rem; font-size: 1.35rem; }
-    }
-
-    .r-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 0.35rem 0;
-      font-size: 0.9rem;
-      &.grand { font-size: 1.1rem; font-weight: 700; padding-top: 0.6rem; }
-    }
-
+    .receipt-box, .timeline-box { padding-top: 0.75rem; border-top: 1px solid var(--color-border); h3 { margin: 0 0 0.75rem; font-size: 1.35rem; } }
+    .r-row { display: flex; justify-content: space-between; padding: 0.35rem 0; font-size: 0.9rem; &.grand { font-size: 1.1rem; font-weight: 700; padding-top: 0.6rem; } }
     .r-divider { height: 1px; background: var(--color-border); margin: 0.5rem 0; }
-
-    .tl-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.65rem;
-      padding: 0.45rem 0;
-      font-size: 0.86rem;
-    }
-
-    .tl-dot {
-      width: 9px;
-      height: 9px;
-      margin-top: 6px;
-      border-radius: 999px;
-      background: #a16207;
-      flex-shrink: 0;
-    }
+    .tl-row { display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.45rem 0; font-size: 0.86rem; }
+    .tl-dot { width: 9px; height: 9px; margin-top: 6px; border-radius: 999px; background: #a16207; flex-shrink: 0; }
   `,
 })
 export class TrackComponent implements OnInit, OnDestroy {
@@ -407,6 +331,7 @@ export class TrackComponent implements OnInit, OnDestroy {
     this.map = L.map(this.liveMapEl.nativeElement).setView([lat, lng], 14);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
+      crossOrigin: true,
     }).addTo(this.map);
 
     if (order.latitude && order.longitude) {
@@ -419,5 +344,7 @@ export class TrackComponent implements OnInit, OnDestroy {
         .bindPopup('Your Delivery Pin')
         .addTo(this.map);
     }
+
+    setTimeout(() => this.map?.invalidateSize(), 250);
   }
 }
