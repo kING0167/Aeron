@@ -74,7 +74,7 @@ class ProductController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
             'is_device' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'model_3d' => ['nullable', 'file', 'max:25600', function (string $attr, mixed $value, \Closure $fail): void {
                 if ($value && ! in_array(strtolower($value->getClientOriginalExtension()), ['glb', 'gltf'], true)) {
                     $fail('The 3D model must be a .glb or .gltf file.');
@@ -182,7 +182,7 @@ class ProductController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
             'is_device' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'model_3d' => ['nullable', 'file', 'max:25600', function (string $attr, mixed $value, \Closure $fail): void {
                 if ($value && ! in_array(strtolower($value->getClientOriginalExtension()), ['glb', 'gltf'], true)) {
                     $fail('The 3D model must be a .glb or .gltf file.');

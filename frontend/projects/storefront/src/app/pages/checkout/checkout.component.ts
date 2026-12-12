@@ -10,7 +10,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
-import { StorefrontApiService } from 'shared';
+import { compressImageIfNeeded, StorefrontApiService } from 'shared';
 import { CartService } from '../../services/cart.service';
 
 @Component({
@@ -795,9 +795,15 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  onProofSelected(e: Event): void {
+  async onProofSelected(e: Event): Promise<void> {
     const input = e.target as HTMLInputElement;
-    this.proofFile = input.files?.[0] ?? null;
+    const raw = input.files?.[0] ?? null;
+    if (!raw) {
+      this.proofFile = null;
+      return;
+    }
+    const res = await compressImageIfNeeded(raw, { maxBytes: 4 * 1024 * 1024, maxDimension: 1800 });
+    this.proofFile = res.file;
   }
 
   placeOrder(): void {

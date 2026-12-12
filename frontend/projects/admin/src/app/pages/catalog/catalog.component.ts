@@ -12,7 +12,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
-import { AdminApiService, Category, Product, ProductVariant } from 'shared';
+import { AdminApiService, Category, compressImageIfNeeded, formatFileSize, Product, ProductVariant } from 'shared';
 
 @Component({
   selector: 'app-catalog',
@@ -324,8 +324,11 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
         </div>
         <div class="grid-2">
           <div class="field">
-            <label>Product Photo (Transparent PNG recommended for Hero)</label>
+            <label>Product Photo (Transparent PNG/WebP — auto-compressed if large)</label>
             <input type="file" accept="image/*" (change)="onProductImageSelected($event)" />
+            @if (imageStatusNote()) {
+              <span class="muted">{{ imageStatusNote() }}</span>
+            }
           </div>
           <div class="check-row" style="align-self: end">
             <p-checkbox [(ngModel)]="prodForm.is_device" [binary]="true" inputId="prodDevice" />
@@ -400,8 +403,11 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
           <textarea pTextarea [(ngModel)]="editProdForm.description" rows="2" fluid></textarea>
         </div>
         <div class="field">
-          <label>Replace Product Photo (Transparent PNG recommended for Hero)</label>
+          <label>Replace Product Photo (Transparent PNG/WebP — auto-compressed if large)</label>
           <input type="file" accept="image/*" (change)="onEditImageSelected($event)" />
+          @if (editImageStatusNote()) {
+            <span class="muted">{{ editImageStatusNote() }}</span>
+          }
         </div>
         <div class="check-row">
           <p-checkbox [(ngModel)]="editProdForm.is_device" [binary]="true" inputId="editDev" />
@@ -690,6 +696,7 @@ export class CatalogComponent implements OnInit {
 
   productDialog = false;
   selectedImage: File | null = null;
+  readonly imageStatusNote = signal<string | null>(null);
   prodForm = {
     category_id: 0,
     name: '',
@@ -702,6 +709,7 @@ export class CatalogComponent implements OnInit {
   editProductDialog = false;
   editingProductId: number | null = null;
   editImage: File | null = null;
+  readonly editImageStatusNote = signal<string | null>(null);
   editProdForm = {
     category_id: 0,
     name: '',
@@ -800,6 +808,7 @@ export class CatalogComponent implements OnInit {
 
   openProductDialog(): void {
     this.selectedImage = null;
+    this.imageStatusNote.set(null);
     this.prodForm = {
       category_id: this.categories()[0]?.id ?? 0,
       name: '',
@@ -815,9 +824,22 @@ export class CatalogComponent implements OnInit {
     this.prodForm.variants.push({ flavor: '', price: 350, cost_price: 180, initial_stock: 0, low_stock_threshold: 5 });
   }
 
-  onProductImageSelected(event: Event): void {
+  async onProductImageSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
-    this.selectedImage = input.files?.[0] ?? null;
+    const raw = input.files?.[0] ?? null;
+    if (!raw) {
+      this.selectedImage = null;
+      this.imageStatusNote.set(null);
+      return;
+    }
+    this.imageStatusNote.set('Optimizing image...');
+    const res = await compressImageIfNeeded(raw);
+    this.selectedImage = res.file;
+    this.imageStatusNote.set(
+      res.compressed
+        ? `Auto-compressed: ${formatFileSize(res.originalBytes)} → ${formatFileSize(res.finalBytes)} (transparency preserved)`
+        : `Ready: ${formatFileSize(res.finalBytes)}`,
+    );
   }
 
   saveProduct(): void {
@@ -850,6 +872,7 @@ export class CatalogComponent implements OnInit {
   openEditProduct(p: Product): void {
     this.editingProductId = p.id;
     this.editImage = null;
+    this.editImageStatusNote.set(null);
     this.editProdForm = {
       category_id: p.category_id,
       name: p.name,
@@ -861,9 +884,22 @@ export class CatalogComponent implements OnInit {
     this.editProductDialog = true;
   }
 
-  onEditImageSelected(event: Event): void {
+  async onEditImageSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
-    this.editImage = input.files?.[0] ?? null;
+    const raw = input.files?.[0] ?? null;
+    if (!raw) {
+      this.editImage = null;
+      this.editImageStatusNote.set(null);
+      return;
+    }
+    this.editImageStatusNote.set('Optimizing image...');
+    const res = await compressImageIfNeeded(raw);
+    this.editImage = res.file;
+    this.editImageStatusNote.set(
+      res.compressed
+        ? `Auto-compressed: ${formatFileSize(res.originalBytes)} → ${formatFileSize(res.finalBytes)} (transparency preserved)`
+        : `Ready: ${formatFileSize(res.finalBytes)}`,
+    );
   }
 
   updateProduct(): void {

@@ -6,3 +6,4 @@ export * from './lib/services/admin-api.service';
 export * from './lib/services/storefront-api.service';
 export * from './lib/interceptors/auth.interceptor';
 export * from './lib/guards/auth.guard';
+export * from './lib/utils/image-compress';
