@@ -6,22 +6,22 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { Category, Product, ProductVariant, StorefrontApiService } from 'shared';
-import { Featured3dHeroComponent } from '../../components/featured-3d-hero/featured-3d-hero.component';
+import { ProductStageHeroComponent } from '../../components/product-stage-hero/product-stage-hero.component';
 import { CartService } from '../../services/cart.service';
 
 @Component({
   selector: 'app-shop',
-  imports: [CurrencyPipe, FormsModule, RouterLink, ButtonModule, InputTextModule, Featured3dHeroComponent],
+  imports: [CurrencyPipe, FormsModule, RouterLink, ButtonModule, InputTextModule, ProductStageHeroComponent],
   host: {
     '(window:focus)': 'loadCatalog()',
   },
   template: `
-    <!-- Interactive 3D Featured Product Hero -->
-    <app-featured-3d-hero
-      [product]="featuredProduct()"
-      [selectedVariant]="featuredVariant()"
-      (variantChange)="onFeaturedVariantChange($event)"
-      (addToBag)="addFeaturedToCart()"
+    <!-- Depth-Layered Transparent Product Showcase Carousel -->
+    <app-product-stage-hero
+      [products]="heroProducts()"
+      [selectedVariantMap]="selectedVariantMap()"
+      (selectVariant)="selectVariant($event.productId, $event.variantId)"
+      (addToBag)="addToCart($event.product, $event.variant)"
     />
 
     <!-- Catalog Header + Filter Bar -->
@@ -534,15 +534,15 @@ export class ShopComponent implements OnInit {
 
   readonly categories = signal<Category[]>([]);
   readonly products = signal<Product[]>([]);
+  readonly allInStockProducts = signal<Product[]>([]);
   readonly selectedCategory = signal<number | null>(null);
   readonly selectedVariantMap = signal<Record<number, number>>({});
   readonly loading = signal(true);
   search = '';
 
-  readonly featuredProduct = computed(() => this.products()[0] ?? null);
-  readonly featuredVariant = computed(() => {
-    const p = this.featuredProduct();
-    return p ? this.getSelectedVariant(p) : null;
+  readonly heroProducts = computed(() => {
+    const all = this.allInStockProducts();
+    return all.length > 0 ? all : this.products();
   });
 
   ngOnInit(): void {
@@ -559,6 +559,9 @@ export class ShopComponent implements OnInit {
       next: (res) => {
         this.categories.set(res.categories);
         this.products.set(res.products);
+        if (this.selectedCategory() === null && !this.search.trim()) {
+          this.allInStockProducts.set(res.products);
+        }
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
@@ -567,17 +570,6 @@ export class ShopComponent implements OnInit {
 
   selectVariant(productId: number, variantId: number): void {
     this.selectedVariantMap.update((m) => ({ ...m, [productId]: variantId }));
-  }
-
-  onFeaturedVariantChange(variantId: number): void {
-    const p = this.featuredProduct();
-    if (p) this.selectVariant(p.id, variantId);
-  }
-
-  addFeaturedToCart(): void {
-    const p = this.featuredProduct();
-    const v = this.featuredVariant();
-    if (p && v) this.addToCart(p, v);
   }
 
   getSelectedVariant(product: Product): ProductVariant | null {
