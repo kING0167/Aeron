@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { AdminApiService, AiAction, AiConversation } from 'shared';
 
 @Component({
   selector: 'app-ai-assistant',
-  imports: [DatePipe, JsonPipe, FormsModule, ButtonModule, InputTextModule, TagModule],
+  imports: [DatePipe, JsonPipe, FormsModule, ButtonModule, InputTextModule, SelectModule, TagModule],
   template: `
     <div class="page-head">
       <div>
@@ -20,8 +21,18 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
         @if (status(); as st) {
           <span class="ollama-pill" [class.online]="st.ollama.online">
             <span class="dot"></span>
-            {{ st.ollama.online ? 'OLLAMA ONLINE · ' + st.configured_model : 'OLLAMA OFFLINE' }}
+            {{ st.ollama.online ? 'OLLAMA ONLINE' : 'OLLAMA OFFLINE' }}
           </span>
+          @if (chatModels().length > 0) {
+            <p-select
+              [options]="chatModels()"
+              [(ngModel)]="selectedModel"
+              (onChange)="switchModel($event.value)"
+              placeholder="Select model"
+              styleClass="model-select"
+              ariaLabel="Select Ollama model"
+            />
+          }
         }
         <p-button label="New Chat" icon="pi pi-plus" size="small" (onClick)="newConversation()" />
       </div>
@@ -140,8 +151,9 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
       &.online { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; .dot { background: #10b981; } }
     }
 
-    .ai-layout { display: grid; grid-template-columns: 235px 1fr 315px; gap: 1rem; align-items: start; }
-    @media (max-width: 1120px) { .ai-layout { grid-template-columns: 1fr; } }
+    .ai-layout { display: grid; grid-template-columns: 235px minmax(0, 1fr) 315px; gap: 1rem; align-items: start; }
+    @media (max-width: 1120px) { .ai-layout { grid-template-columns: minmax(0, 1fr); } }
+    .ops-panel { min-width: 0; max-width: 100%; }
 
     .rail-title { font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); margin-bottom: 0.75rem; }
     .rail-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; .rail-title { margin-bottom: 0; } }
@@ -209,11 +221,13 @@ export class AiAssistantComponent implements OnInit {
   private readonly toast = inject(MessageService);
 
   readonly status = signal<any>(null);
+  readonly chatModels = signal<string[]>([]);
   readonly conversations = signal<AiConversation[]>([]);
   readonly activeConversation = signal<AiConversation | null>(null);
   readonly pendingActions = signal<AiAction[]>([]);
   readonly sending = signal(false);
 
+  selectedModel = '';
   draft = '';
   readonly quickPrompts = [
     'Which items are low on stock?',
@@ -223,9 +237,28 @@ export class AiAssistantComponent implements OnInit {
   ];
 
   ngOnInit(): void {
-    this.api.getAiStatus().subscribe((s) => this.status.set(s));
+    this.api.getAiStatus().subscribe((s) => {
+      this.status.set(s);
+      const installed = (s?.ollama?.models || []).filter((m: string) => !/embed|minilm|bge|e5/i.test(m));
+      this.chatModels.set(installed);
+      this.selectedModel = installed.includes(s?.configured_model)
+        ? s.configured_model
+        : (installed[0] ?? s?.configured_model ?? '');
+    });
     this.loadConversations();
     this.loadPendingActions();
+  }
+
+  switchModel(model: string): void {
+    if (!model) return;
+    this.api.updateSettings({ ollama_model: model }).subscribe({
+      next: () => {
+        this.toast.add({ severity: 'success', summary: 'AI Model Updated', detail: `Now using ${model}` });
+      },
+      error: () => {
+        this.toast.add({ severity: 'error', summary: 'Error', detail: 'Could not switch Ollama model.' });
+      },
+    });
   }
 
   loadConversations(): void {

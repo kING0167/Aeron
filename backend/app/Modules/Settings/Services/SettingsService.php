@@ -26,7 +26,7 @@ class SettingsService
             'gcash_account' => ['value' => 'GCash: 0917-000-0000 (Store Owner)', 'type' => 'string', 'group' => 'payments', 'is_public' => true],
             'maya_account' => ['value' => 'Maya: 0917-000-0000 (Store Owner)', 'type' => 'string', 'group' => 'payments', 'is_public' => true],
             'bank_account' => ['value' => 'BPI: 0000-0000-00 (Store Owner)', 'type' => 'string', 'group' => 'payments', 'is_public' => true],
-            'ollama_model' => ['value' => 'qwen3:4b', 'type' => 'string', 'group' => 'ai', 'is_public' => false],
+            'ollama_model' => ['value' => 'llama3.1:8b', 'type' => 'string', 'group' => 'ai', 'is_public' => false],
         ];
     }
 

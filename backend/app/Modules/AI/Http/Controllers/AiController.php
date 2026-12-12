@@ -19,7 +19,7 @@ class AiController extends Controller
     public function status(OllamaClient $ollama, SettingsService $settings): JsonResponse
     {
         return response()->json([
-            'configured_model' => $settings->getString('ollama_model', 'qwen3:4b'),
+            'configured_model' => $settings->getString('ollama_model', 'llama3.1:8b'),
             'ollama' => $ollama->status(),
         ]);
     }
@@ -46,7 +46,7 @@ class AiController extends Controller
         $conversation = AiConversation::query()->create([
             'user_id' => $request->user()->id,
             'title' => $data['title'] ?? 'New Conversation',
-            'model' => $data['model'] ?? $settings->getString('ollama_model', 'qwen3:4b'),
+            'model' => $data['model'] ?? $settings->getString('ollama_model', 'llama3.1:8b'),
         ]);
 
         return response()->json(['data' => $conversation], 201);

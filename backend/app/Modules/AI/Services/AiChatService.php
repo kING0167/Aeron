@@ -21,7 +21,12 @@ class AiChatService
      */
     public function send(AiConversation $conversation, string $userPrompt): array
     {
-        $model = $conversation->model ?: $this->settings->getString('ollama_model', 'qwen3:4b');
+        $configuredModel = $this->settings->getString('ollama_model', 'llama3.1:8b');
+        $model = $this->resolveAvailableModel($configuredModel);
+
+        if ($conversation->model !== $model) {
+            $conversation->update(['model' => $model]);
+        }
 
         if ($conversation->messages()->count() === 0 && $conversation->title === 'New Conversation') {
             $conversation->update([
@@ -105,6 +110,28 @@ class AiChatService
             'message' => $finalAssistantMessage,
             'created_actions' => $createdActions,
         ];
+    }
+
+    private function resolveAvailableModel(string $preferred): string
+    {
+        $status = $this->ollama->status();
+        $installed = $status['models'] ?? [];
+        if (! ($status['online'] ?? false) || $installed === []) {
+            return $preferred;
+        }
+
+        if (in_array($preferred, $installed, true)) {
+            return $preferred;
+        }
+
+        // Fall back to the first installed chat model (skipping embedding-only models)
+        foreach ($installed as $name) {
+            if (! preg_match('/embed|minilm|bge|e5/i', (string) $name)) {
+                return (string) $name;
+            }
+        }
+
+        return $preferred;
     }
 
     /**
