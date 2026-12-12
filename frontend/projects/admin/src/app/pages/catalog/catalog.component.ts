@@ -133,14 +133,16 @@ import { AdminApiService, Category, compressImageIfNeeded, formatFileSize, Produ
                           }
                           <span class="meta-chip">{{ p.category?.name }}</span>
                           <span class="meta-chip">{{ p.is_device ? 'Device' : 'Consumable' }}</span>
-                          <span class="meta-stat mono">{{ (p.variants || []).length }} flavor(s)</span>
+                          <span class="meta-stat mono">
+                            {{ (p.variants || []).length }} {{ p.is_device ? 'option(s)' : 'flavor(s)' }}
+                          </span>
                           <span class="meta-stat mono">{{ totalProductStock(p) }} in stock</span>
                         </div>
                       </div>
                     </div>
 
                     <div class="pg-actions">
-                      <p-button label="Add Flavor" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="openAddVariant(p)" />
+                      <p-button [label]="p.is_device ? 'Add Option' : 'Add Flavor'" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="openAddVariant(p)" />
                       <p-button
                         icon="pi pi-pencil"
                         label="Edit"
@@ -164,7 +166,7 @@ import { AdminApiService, Category, compressImageIfNeeded, formatFileSize, Produ
                   <!-- Razor-Aligned Variant Table -->
                   <div class="variant-table">
                     <div class="vt-head">
-                      <span>Flavor</span>
+                      <span>{{ p.is_device ? 'Color / Option' : 'Flavor' }}</span>
                       <span>SKU</span>
                       <span class="num">Price</span>
                       <span class="num">Cost / Margin</span>
@@ -209,8 +211,8 @@ import { AdminApiService, Category, compressImageIfNeeded, formatFileSize, Produ
                             icon="pi pi-pencil"
                             [text]="true"
                             size="small"
-                            [ariaLabel]="'Edit flavor ' + v.flavor"
-                            (onClick)="openEditVariant(v)"
+                            [ariaLabel]="'Edit ' + (p.is_device ? 'option ' : 'flavor ') + v.flavor"
+                            (onClick)="openEditVariant(v, p.is_device)"
                           />
                         </div>
                       </div>
@@ -302,21 +304,29 @@ import { AdminApiService, Category, compressImageIfNeeded, formatFileSize, Produ
     </p-dialog>
 
     <!-- New Product Dialog -->
-    <p-dialog [(visible)]="productDialog" header="New Product & Flavors" [modal]="true" [style]="{ width: '780px', maxWidth: '95vw' }">
+    <p-dialog [(visible)]="productDialog" [header]="prodForm.is_device ? 'New Hardware / Device' : 'New Product & Flavors'" [modal]="true" [style]="{ width: '780px', maxWidth: '95vw' }">
       <div class="form-stack">
         <div class="grid-2">
           <div class="field">
             <label>Category *</label>
-            <p-select [options]="categories()" [(ngModel)]="prodForm.category_id" optionLabel="name" optionValue="id" placeholder="Select category" fluid />
+            <p-select
+              [options]="categories()"
+              [(ngModel)]="prodForm.category_id"
+              (onChange)="onProductCategoryChange($event.value)"
+              optionLabel="name"
+              optionValue="id"
+              placeholder="Select category"
+              fluid
+            />
           </div>
           <div class="field">
             <label>Brand</label>
-            <input pInputText [(ngModel)]="prodForm.brand" placeholder="e.g., RELX, Flava" fluid />
+            <input pInputText [(ngModel)]="prodForm.brand" placeholder="e.g., RELX, Flava, BLCK MNL" fluid />
           </div>
         </div>
         <div class="field">
           <label>Product Name *</label>
-          <input pInputText [(ngModel)]="prodForm.name" placeholder="e.g., Flava 50000" fluid />
+          <input pInputText [(ngModel)]="prodForm.name" [placeholder]="prodForm.is_device ? 'e.g., BLCK MNL V5 Battery' : 'e.g., Flava 50000'" fluid />
         </div>
         <div class="field">
           <label>Description</label>
@@ -331,28 +341,39 @@ import { AdminApiService, Category, compressImageIfNeeded, formatFileSize, Produ
             }
           </div>
           <div class="check-row" style="align-self: end">
-            <p-checkbox [(ngModel)]="prodForm.is_device" [binary]="true" inputId="prodDevice" />
-            <label for="prodDevice">Hardware / Device (eligible for defective return)</label>
+            <p-checkbox [(ngModel)]="prodForm.is_device" [binary]="true" inputId="prodDevice" (onChange)="onDeviceToggle()" />
+            <label for="prodDevice">Hardware / Device (no flavors · eligible for defective return)</label>
           </div>
         </div>
 
         <div class="variants-box">
           <div class="variants-header">
-            <strong>Flavor Variants *</strong>
-            <p-button label="Add Flavor" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="addDraftVariant()" />
+            <strong>{{ prodForm.is_device ? 'Pricing, Stock & Color / Edition' : 'Flavor Variants *' }}</strong>
+            <p-button
+              [label]="prodForm.is_device ? 'Add Color / Option' : 'Add Flavor'"
+              icon="pi pi-plus"
+              size="small"
+              [outlined]="true"
+              (onClick)="addDraftVariant()"
+            />
           </div>
           @for (v of prodForm.variants; track $index) {
             <div class="draft-var-card">
               <div class="draft-var-top">
-                <span class="draft-var-num">Flavor {{ $index + 1 }}</span>
+                <span class="draft-var-num">{{ prodForm.is_device ? 'Option ' + ($index + 1) : 'Flavor ' + ($index + 1) }}</span>
                 @if (prodForm.variants.length > 1) {
-                  <p-button icon="pi pi-times" label="Remove" severity="danger" [text]="true" size="small" ariaLabel="Remove flavor row" (onClick)="prodForm.variants.splice($index, 1)" />
+                  <p-button icon="pi pi-times" label="Remove" severity="danger" [text]="true" size="small" ariaLabel="Remove row" (onClick)="prodForm.variants.splice($index, 1)" />
                 }
               </div>
               <div class="draft-var-grid">
                 <div class="sub-field draft-flavor">
-                  <label>Flavor / Option *</label>
-                  <input pInputText [(ngModel)]="v.flavor" placeholder="e.g., Menthol" fluid />
+                  <label>{{ prodForm.is_device ? 'Color / Edition (optional)' : 'Flavor *' }}</label>
+                  <input
+                    pInputText
+                    [(ngModel)]="v.flavor"
+                    [placeholder]="prodForm.is_device ? 'Leave blank for Standard, or e.g. Matte Black' : 'e.g., Menthol'"
+                    fluid
+                  />
                 </div>
                 <div class="sub-field">
                   <label>Selling Price</label>
@@ -425,11 +446,16 @@ import { AdminApiService, Category, compressImageIfNeeded, formatFileSize, Produ
     </p-dialog>
 
     <!-- Variant Dialog (Add or Edit) -->
-    <p-dialog [(visible)]="variantDialog" [header]="editingVariantId ? 'Edit Flavor Variant' : 'Add Flavor Variant'" [modal]="true" [style]="{ width: '460px', maxWidth: '94vw' }">
+    <p-dialog
+      [(visible)]="variantDialog"
+      [header]="editingVariantId ? (targetProductIsDevice ? 'Edit Color / Option' : 'Edit Flavor Variant') : (targetProductIsDevice ? 'Add Color / Option' : 'Add Flavor Variant')"
+      [modal]="true"
+      [style]="{ width: '460px', maxWidth: '94vw' }"
+    >
       <div class="form-stack">
         <div class="field">
-          <label>Flavor / Option *</label>
-          <input pInputText [(ngModel)]="varForm.flavor" fluid />
+          <label>{{ targetProductIsDevice ? 'Color / Edition (leave blank for Standard)' : 'Flavor *' }}</label>
+          <input pInputText [(ngModel)]="varForm.flavor" [placeholder]="targetProductIsDevice ? 'e.g., Matte Black or Standard' : 'e.g., Menthol'" fluid />
         </div>
         <div class="grid-2">
           <div class="field">
@@ -765,6 +791,7 @@ export class CatalogComponent implements OnInit {
   variantDialog = false;
   editingVariantId: number | null = null;
   targetProductId: number | null = null;
+  targetProductIsDevice = false;
   varForm = { flavor: '', price: 350, cost_price: 180, low_stock_threshold: 5, is_active: true };
 
   ngOnInit(): void {
@@ -863,15 +890,39 @@ export class CatalogComponent implements OnInit {
   openProductDialog(): void {
     this.selectedImage = null;
     this.imageStatusNote.set(null);
+    const defaultCatId = this.categories()[0]?.id ?? 0;
+    const isHardware = this.isHardwareCategory(defaultCatId);
     this.prodForm = {
-      category_id: this.categories()[0]?.id ?? 0,
+      category_id: defaultCatId,
       name: '',
       brand: '',
       description: '',
-      is_device: false,
-      variants: [{ flavor: 'Menthol', price: 350, cost_price: 180, initial_stock: 0, low_stock_threshold: 5 }],
+      is_device: isHardware,
+      variants: [{ flavor: isHardware ? '' : 'Menthol', price: 350, cost_price: 180, initial_stock: 0, low_stock_threshold: 5 }],
     };
     this.productDialog = true;
+  }
+
+  onProductCategoryChange(categoryId: number): void {
+    const isHardware = this.isHardwareCategory(categoryId);
+    this.prodForm.is_device = isHardware;
+    this.onDeviceToggle();
+  }
+
+  onDeviceToggle(): void {
+    if (this.prodForm.is_device) {
+      for (const v of this.prodForm.variants) {
+        if (v.flavor.trim().toLowerCase() === 'menthol' || v.flavor.trim().toLowerCase() === 'original') {
+          v.flavor = '';
+        }
+      }
+    }
+  }
+
+  private isHardwareCategory(categoryId: number): boolean {
+    const cat = this.categories().find((c) => c.id === categoryId);
+    if (!cat) return false;
+    return /\b(battery|batteries|device|devices|mod|mods|kit|kits|hardware|charger|accessory|accessories|coil|coils)\b/i.test(cat.name);
   }
 
   addDraftVariant(): void {
@@ -906,7 +957,8 @@ export class CatalogComponent implements OnInit {
     if (this.selectedImage) fd.append('image', this.selectedImage);
 
     this.prodForm.variants.forEach((v, idx) => {
-      fd.append(`variants[${idx}][flavor]`, v.flavor);
+      const label = v.flavor.trim() || (this.prodForm.is_device ? (idx === 0 ? 'Standard' : `Option ${idx + 1}`) : '');
+      fd.append(`variants[${idx}][flavor]`, label);
       fd.append(`variants[${idx}][price]`, String(v.price));
       fd.append(`variants[${idx}][cost_price]`, String(v.cost_price));
       fd.append(`variants[${idx}][initial_stock]`, String(v.initial_stock ?? 0));
@@ -916,7 +968,11 @@ export class CatalogComponent implements OnInit {
     this.api.createProduct(fd).subscribe({
       next: () => {
         this.productDialog = false;
-        this.toast.add({ severity: 'success', summary: 'Created', detail: 'Product and flavor variants created.' });
+        this.toast.add({
+          severity: 'success',
+          summary: 'Created',
+          detail: this.prodForm.is_device ? 'Hardware product created.' : 'Product and flavor variants created.',
+        });
         this.loadProducts();
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Check required fields.' }),
@@ -998,13 +1054,15 @@ export class CatalogComponent implements OnInit {
   openAddVariant(p: Product): void {
     this.editingVariantId = null;
     this.targetProductId = p.id;
+    this.targetProductIsDevice = Boolean(p.is_device);
     this.varForm = { flavor: '', price: 350, cost_price: 180, low_stock_threshold: 5, is_active: true };
     this.variantDialog = true;
   }
 
-  openEditVariant(v: ProductVariant): void {
+  openEditVariant(v: ProductVariant, isDevice = false): void {
     this.editingVariantId = v.id;
     this.targetProductId = v.product_id;
+    this.targetProductIsDevice = isDevice;
     this.varForm = {
       flavor: v.flavor,
       price: Number(v.price),
@@ -1016,9 +1074,13 @@ export class CatalogComponent implements OnInit {
   }
 
   saveVariant(): void {
+    const payload = {
+      ...this.varForm,
+      flavor: this.varForm.flavor.trim() || (this.targetProductIsDevice ? 'Standard' : ''),
+    };
     const req = this.editingVariantId
-      ? this.api.updateVariant(this.editingVariantId, this.varForm)
-      : this.api.addVariant(this.targetProductId!, this.varForm);
+      ? this.api.updateVariant(this.editingVariantId, payload)
+      : this.api.addVariant(this.targetProductId!, payload);
 
     req.subscribe({
       next: () => {

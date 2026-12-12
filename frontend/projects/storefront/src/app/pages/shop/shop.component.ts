@@ -122,24 +122,27 @@ import { CartService } from '../../services/cart.service';
               </div>
 
               <div class="flavor-block">
+                @let singleStandardDevice = p.is_device && (p.variants?.length ?? 0) === 1 && (!activeVar?.flavor || activeVar?.flavor?.toLowerCase() === 'standard' || activeVar?.flavor?.toLowerCase() === 'default');
                 <div class="flavor-label">
-                  <span>Select Flavor</span>
+                  <span>{{ p.is_device ? (singleStandardDevice ? 'Hardware / Device' : 'Select Color / Option') : 'Select Flavor' }}</span>
                   @if (activeVar) {
                     <span class="stock-note mono">{{ activeVar.inventory?.available ?? 0 }} in stock</span>
                   }
                 </div>
-                <div class="flavor-pills">
-                  @for (v of p.variants || []; track v.id) {
-                    <button
-                      type="button"
-                      class="flavor-pill"
-                      [class.selected]="activeVar?.id === v.id"
-                      (click)="selectVariant(p.id, v.id)"
-                    >
-                      {{ v.flavor }}
-                    </button>
-                  }
-                </div>
+                @if (!singleStandardDevice) {
+                  <div class="flavor-pills">
+                    @for (v of p.variants || []; track v.id) {
+                      <button
+                        type="button"
+                        class="flavor-pill"
+                        [class.selected]="activeVar?.id === v.id"
+                        (click)="selectVariant(p.id, v.id)"
+                      >
+                        {{ v.flavor }}
+                      </button>
+                    }
+                  </div>
+                }
               </div>
 
               @if (activeVar) {

@@ -184,7 +184,7 @@ interface HeroSlide {
               }}
             </p>
 
-            <!-- Flavor selector when viewing product-level slides -->
+            <!-- Flavor / Option selector when viewing product-level slides -->
             @if ((cur.product.variants?.length ?? 0) > 1 && products.length > 1) {
               <div class="flavor-row">
                 @for (v of cur.product.variants || []; track v.id) {
@@ -198,9 +198,13 @@ interface HeroSlide {
                   </button>
                 }
               </div>
+            } @else if (cur.product.is_device && (!cur.variant.flavor || cur.variant.flavor.toLowerCase() === 'standard' || cur.variant.flavor.toLowerCase() === 'default')) {
+              <div class="active-flavor-tag mono">
+                <strong>Hardware / Device</strong>
+              </div>
             } @else {
               <div class="active-flavor-tag mono">
-                Flavor: <strong>{{ cur.variant.flavor }}</strong>
+                {{ cur.product.is_device ? 'Option:' : 'Flavor:' }} <strong>{{ cur.variant.flavor }}</strong>
               </div>
             }
           </div>
