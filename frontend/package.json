@@ -6,6 +6,8 @@
     "start": "ng serve admin --port 4201",
     "start:admin": "ng serve admin --port 4201",
     "start:storefront": "ng serve storefront --port 4200",
+    "start:admin:lan": "ng serve admin --port 4201 --host 0.0.0.0",
+    "start:storefront:lan": "ng serve storefront --port 4200 --host 0.0.0.0",
     "build": "ng build",
     "build:all": "ng build admin && ng build storefront",
     "watch": "ng build --watch --configuration development",

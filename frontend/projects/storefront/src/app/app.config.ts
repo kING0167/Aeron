@@ -38,7 +38,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     provideAnimationsAsync(),
     provideHttpClient(),
-    provideApiBaseUrl('http://127.0.0.1:8000/api/v1'),
+    provideApiBaseUrl(`http://${window.location.hostname}:8000/api/v1`),
     MessageService,
     providePrimeNG({
       theme: {

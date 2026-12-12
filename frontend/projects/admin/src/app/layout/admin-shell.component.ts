@@ -59,7 +59,7 @@ interface NavGroup {
         </nav>
 
         <div class="sidebar-foot">
-          <a href="http://localhost:4200" target="_blank" rel="noopener" class="store-link">
+          <a [href]="storefrontUrl" target="_blank" rel="noopener" class="store-link">
             <i class="pi pi-external-link" aria-hidden="true"></i>
             <span>Open Storefront</span>
           </a>
@@ -300,6 +300,7 @@ export class AdminShellComponent {
   readonly user = this.authService.user;
   readonly mobileMenuOpen = signal(false);
   readonly loggingOut = signal(false);
+  readonly storefrontUrl = `http://${window.location.hostname}:4200`;
 
   readonly navGroups: NavGroup[] = [
     {

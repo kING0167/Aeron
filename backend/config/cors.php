@@ -13,7 +13,9 @@ return [
         'http://127.0.0.1:4201',
     ]),
 
-    'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => env('APP_ENV') === 'local'
+        ? ['#^http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):(4200|4201)$#']
+        : [],
 
     'allowed_headers' => ['*'],
 
