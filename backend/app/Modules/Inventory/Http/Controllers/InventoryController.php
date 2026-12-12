@@ -21,7 +21,7 @@ class InventoryController extends Controller
         $query = Inventory::query()
             ->with(['variant.product.category:id,name', 'location:id,name,code'])
             ->where('location_id', $locationId)
-            ->whereHas('variant', fn ($q) => $q->whereNull('deleted_at'));
+            ->whereHas('variant', fn ($q) => $q->whereNull('deleted_at')->whereHas('product', fn ($pq) => $pq->whereNull('deleted_at')));
 
         if ($request->filled('search')) {
             $term = '%'.strtolower(trim($request->string('search')->toString())).'%';
@@ -50,8 +50,10 @@ class InventoryController extends Controller
             ->with(['variant.product.category:id,name'])
             ->where('location_id', $locationId)
             ->whereHas('variant', function ($vq): void {
-                $vq->where('is_active', true)
-                    ->whereColumn('inventory.on_hand', '<=', 'product_variants.low_stock_threshold');
+                $vq->whereNull('deleted_at')
+                    ->where('is_active', true)
+                    ->whereColumn('inventory.on_hand', '<=', 'product_variants.low_stock_threshold')
+                    ->whereHas('product', fn ($pq) => $pq->whereNull('deleted_at')->where('is_active', true));
             })
             ->orderBy('on_hand')
             ->get();

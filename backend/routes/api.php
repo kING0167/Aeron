@@ -105,6 +105,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/purchases', [PurchaseController::class, 'index'])->middleware('permission:purchasing.view');
         Route::get('/purchases/{purchase}', [PurchaseController::class, 'show'])->middleware('permission:purchasing.view');
         Route::post('/purchases', [PurchaseController::class, 'store'])->middleware('permission:purchasing.manage');
+        Route::delete('/purchases/{purchase}', [PurchaseController::class, 'destroy'])->middleware('permission:purchasing.manage');
 
         // POS
         Route::prefix('pos')->group(function (): void {

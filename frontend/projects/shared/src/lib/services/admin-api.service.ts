@@ -131,6 +131,10 @@ export class AdminApiService {
     return this.http.put<{ data: Supplier }>(`${this.base}/suppliers/${id}`, body);
   }
 
+  deleteSupplier(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/suppliers/${id}`);
+  }
+
   getPurchases(): Observable<PaginatedResponse<Purchase>> {
     return this.http.get<PaginatedResponse<Purchase>>(`${this.base}/purchases`);
   }
@@ -143,6 +147,10 @@ export class AdminApiService {
     items: Array<{ variant_id: number; quantity: number; unit_cost: number }>;
   }): Observable<{ data: Purchase; sms_queued: number }> {
     return this.http.post<{ data: Purchase; sms_queued: number }>(`${this.base}/purchases`, body);
+  }
+
+  deletePurchase(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/purchases/${id}`);
   }
 
   // POS

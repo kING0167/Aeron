@@ -153,7 +153,7 @@ class AiToolRegistry
         $query = Inventory::query()
             ->with(['variant.product:id,name,brand'])
             ->where('location_id', $locationId)
-            ->whereHas('variant', fn ($q) => $q->whereNull('deleted_at'));
+            ->whereHas('variant', fn ($q) => $q->whereNull('deleted_at')->whereHas('product', fn ($pq) => $pq->whereNull('deleted_at')));
 
         if ($search !== '') {
             $term = '%'.strtolower($search).'%';
@@ -204,7 +204,11 @@ class AiToolRegistry
         $items = Inventory::query()
             ->with(['variant.product:id,name,brand'])
             ->where('location_id', $locationId)
-            ->whereHas('variant', fn ($vq) => $vq->where('is_active', true)->whereColumn('inventory.on_hand', '<=', 'product_variants.low_stock_threshold'))
+            ->whereHas('variant', fn ($vq) => $vq
+                ->whereNull('deleted_at')
+                ->where('is_active', true)
+                ->whereColumn('inventory.on_hand', '<=', 'product_variants.low_stock_threshold')
+                ->whereHas('product', fn ($pq) => $pq->whereNull('deleted_at')->where('is_active', true)))
             ->orderBy('on_hand')
             ->limit(30)
             ->get()

@@ -58,6 +58,7 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
                   <th>Items</th>
                   <th>Total Cost</th>
                   <th>Notes</th>
+                  <th style="width: 90px">Action</th>
                 </tr>
               </ng-template>
               <ng-template #body let-p>
@@ -72,10 +73,20 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
                   </td>
                   <td class="mono"><strong>{{ p.total_cost | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
                   <td>{{ p.notes || '—' }}</td>
+                  <td>
+                    <p-button
+                      icon="pi pi-trash"
+                      severity="danger"
+                      [text]="true"
+                      size="small"
+                      [ariaLabel]="'Delete purchase ' + p.reference_number"
+                      (onClick)="deletePurchase(p)"
+                    />
+                  </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="6" class="empty-cell">No stock-in purchases recorded yet.</td></tr>
+                <tr><td colspan="7" class="empty-cell">No stock-in purchases recorded yet.</td></tr>
               </ng-template>
             </p-table>
           </div>
@@ -99,6 +110,9 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
                 @if (p.notes) {
                   <div class="muted">Notes: {{ p.notes }}</div>
                 }
+                <div class="m-card-actions">
+                  <p-button label="Delete Purchase" icon="pi pi-trash" severity="danger" [text]="true" size="small" (onClick)="deletePurchase(p)" />
+                </div>
               </div>
             } @empty {
               <div class="empty-box">
@@ -120,6 +134,7 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
                   <th>Phone / Email</th>
                   <th>Purchases</th>
                   <th>Status</th>
+                  <th style="width: 90px">Action</th>
                 </tr>
               </ng-template>
               <ng-template #body let-s>
@@ -129,10 +144,20 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
                   <td>{{ s.phone || '—' }} <div class="muted">{{ s.email || '' }}</div></td>
                   <td class="mono">{{ s.purchases_count ?? 0 }}</td>
                   <td><p-tag [value]="s.is_active ? 'Active' : 'Inactive'" [severity]="s.is_active ? 'success' : 'warn'" /></td>
+                  <td>
+                    <p-button
+                      icon="pi pi-trash"
+                      severity="danger"
+                      [text]="true"
+                      size="small"
+                      [ariaLabel]="'Delete supplier ' + s.name"
+                      (onClick)="deleteSupplier(s)"
+                    />
+                  </td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
-                <tr><td colspan="5" class="empty-cell">No suppliers added yet.</td></tr>
+                <tr><td colspan="6" class="empty-cell">No suppliers added yet.</td></tr>
               </ng-template>
             </p-table>
           </div>
@@ -150,6 +175,9 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
                 <div class="m-card-meta">
                   <span class="muted">{{ s.phone || 'No phone' }} @if (s.email) { · {{ s.email }} }</span>
                   <strong class="mono">{{ s.purchases_count ?? 0 }} PO(s)</strong>
+                </div>
+                <div class="m-card-actions">
+                  <p-button label="Delete Supplier" icon="pi pi-trash" severity="danger" [text]="true" size="small" (onClick)="deleteSupplier(s)" />
                 </div>
               </div>
             } @empty {
@@ -356,6 +384,26 @@ export class PurchasingComponent implements OnInit {
         this.loadAll();
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Check items and supplier.' }),
+    });
+  }
+
+  deletePurchase(p: Purchase): void {
+    this.api.deletePurchase(p.id).subscribe({
+      next: (res) => {
+        this.toast.add({ severity: 'info', summary: 'Purchase Deleted', detail: res.message });
+        this.loadAll();
+      },
+      error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete purchase.' }),
+    });
+  }
+
+  deleteSupplier(s: Supplier): void {
+    this.api.deleteSupplier(s.id).subscribe({
+      next: (res) => {
+        this.toast.add({ severity: 'info', summary: 'Supplier Updated', detail: res.message });
+        this.loadAll();
+      },
+      error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete supplier.' }),
     });
   }
 }

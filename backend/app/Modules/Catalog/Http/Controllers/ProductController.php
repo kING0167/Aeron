@@ -225,6 +225,8 @@ class ProductController extends Controller
 
     public function destroy(Product $product, AuditLogger $auditLogger): JsonResponse
     {
+        $product->variants()->update(['is_active' => false]);
+        $product->variants()->delete();
         $product->update(['is_active' => false]);
         $product->delete();
 

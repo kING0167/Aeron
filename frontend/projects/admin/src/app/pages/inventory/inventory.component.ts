@@ -90,7 +90,17 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
                     }
                   </td>
                   <td>
-                    <p-button label="Adjust" icon="pi pi-sliders-h" size="small" [outlined]="true" (onClick)="openAdjust(row)" />
+                    <div class="row-acts">
+                      <p-button label="Adjust" icon="pi pi-sliders-h" size="small" [outlined]="true" (onClick)="openAdjust(row)" />
+                      <p-button
+                        icon="pi pi-trash"
+                        severity="danger"
+                        [text]="true"
+                        size="small"
+                        [ariaLabel]="'Archive variant ' + (row.variant?.flavor ?? '')"
+                        (onClick)="archiveVariant(row)"
+                      />
+                    </div>
                   </td>
                 </tr>
               </ng-template>
@@ -122,7 +132,8 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
                   <div><span class="muted">Available</span><strong>{{ row.available }}</strong></div>
                 </div>
                 <div class="m-card-actions">
-                  <p-button label="Adjust Stock" icon="pi pi-sliders-h" size="small" [outlined]="true" (onClick)="openAdjust(row)" fluid />
+                  <p-button label="Adjust Stock" icon="pi pi-sliders-h" size="small" [outlined]="true" (onClick)="openAdjust(row)" />
+                  <p-button label="Archive" icon="pi pi-trash" size="small" severity="danger" [text]="true" (onClick)="archiveVariant(row)" />
                 </div>
               </div>
             } @empty {
@@ -253,22 +264,37 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
           </div>
 
           <h2 class="section-sub">Past Stocktakes</h2>
-          <p-table [value]="stocktakes()" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr><th>Reference</th><th>Completed</th><th>Items</th><th>Notes</th></tr>
-            </ng-template>
-            <ng-template #body let-s>
-              <tr>
-                <td><code>{{ s.reference_number }}</code></td>
-                <td>{{ s.completed_at | date: 'short' }}</td>
-                <td class="mono">{{ s.items_count }}</td>
-                <td>{{ s.notes || '—' }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr><td colspan="4" class="empty-cell">No stocktakes submitted yet.</td></tr>
-            </ng-template>
-          </p-table>
+          <div class="desktop-table">
+            <p-table [value]="stocktakes()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr><th>Reference</th><th>Completed</th><th>Items</th><th>Notes</th></tr>
+              </ng-template>
+              <ng-template #body let-s>
+                <tr>
+                  <td><code>{{ s.reference_number }}</code></td>
+                  <td>{{ s.completed_at | date: 'short' }}</td>
+                  <td class="mono">{{ s.items_count }}</td>
+                  <td>{{ s.notes || '—' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr><td colspan="4" class="empty-cell">No stocktakes submitted yet.</td></tr>
+              </ng-template>
+            </p-table>
+          </div>
+          <div class="mobile-cards">
+            @for (s of stocktakes(); track s.id) {
+              <div class="m-card">
+                <div class="m-card-head">
+                  <code>{{ s.reference_number }}</code>
+                  <span class="mono">{{ s.items_count }} item(s)</span>
+                </div>
+                <div class="muted">{{ s.completed_at | date: 'short' }} @if (s.notes) { · {{ s.notes }} }</div>
+              </div>
+            } @empty {
+              <div class="muted">No stocktakes submitted yet.</div>
+            }
+          </div>
         </p-tabpanel>
       </p-tabpanels>
     </p-tabs>
@@ -301,6 +327,7 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
     .neg { color: #dc2626; }
     .stock-triplet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; padding: 0.6rem; background: #f8fafc; border-radius: 8px; text-align: center; div { display: flex; flex-direction: column; gap: 0.15rem; } }
     .section-sub { margin: 1.5rem 0 0.75rem; font-size: 1.05rem; }
+    .row-acts { display: flex; align-items: center; gap: 0.35rem; }
     .form-stack { display: flex; flex-direction: column; gap: 0.9rem; }
     .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.84rem; font-weight: 600; } }
   `,
@@ -357,6 +384,20 @@ export class InventoryComponent implements OnInit {
         this.loadAll();
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Invalid adjustment.' }),
+    });
+  }
+
+  archiveVariant(row: InventoryRecord): void {
+    this.api.archiveVariant(row.variant_id).subscribe({
+      next: () => {
+        this.toast.add({
+          severity: 'info',
+          summary: 'Variant Archived',
+          detail: `${row.variant?.product?.name ?? 'Product'} — ${row.variant?.flavor ?? ''} removed from active inventory.`,
+        });
+        this.loadAll();
+      },
+      error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not archive variant.' }),
     });
   }
 

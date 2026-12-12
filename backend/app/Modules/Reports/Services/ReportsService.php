@@ -55,16 +55,24 @@ class ReportsService
         $lowStockItems = Inventory::query()
             ->with(['variant.product:id,name,brand'])
             ->where('location_id', $locationId)
-            ->whereHas('variant', fn ($q) => $q->where('is_active', true)->whereColumn('inventory.on_hand', '<=', 'product_variants.low_stock_threshold'))
+            ->whereHas('variant', fn ($q) => $q
+                ->whereNull('deleted_at')
+                ->where('is_active', true)
+                ->whereColumn('inventory.on_hand', '<=', 'product_variants.low_stock_threshold')
+                ->whereHas('product', fn ($pq) => $pq->whereNull('deleted_at')->where('is_active', true)))
             ->orderBy('on_hand')
             ->limit(10)
             ->get();
 
         $totalAvailableUnits = (int) Inventory::query()
             ->where('location_id', $locationId)
+            ->whereHas('variant', fn ($q) => $q->whereNull('deleted_at')->whereHas('product', fn ($pq) => $pq->whereNull('deleted_at')))
             ->sum(DB::raw('GREATEST(0, on_hand - reserved)'));
 
-        $activeVariantsCount = ProductVariant::query()->where('is_active', true)->count();
+        $activeVariantsCount = ProductVariant::query()
+            ->where('is_active', true)
+            ->whereHas('product', fn ($pq) => $pq->whereNull('deleted_at')->where('is_active', true))
+            ->count();
 
         $recentOrders = Order::query()
             ->with('items')

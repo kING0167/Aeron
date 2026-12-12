@@ -3,11 +3,16 @@
 namespace App\Modules\Purchasing\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Inventory\Actions\RecordStockMovementAction;
+use App\Modules\Inventory\Enums\StockMovementType;
+use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Notifications\Services\SmsNotificationService;
 use App\Modules\Purchasing\Actions\ReceivePurchaseAction;
 use App\Modules\Purchasing\Models\Purchase;
+use App\Modules\Settings\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PurchaseController extends Controller
 {
@@ -64,5 +69,53 @@ class PurchaseController extends Controller
             'data' => $purchase,
             'sms_queued' => $smsQueued,
         ], 201);
+    }
+
+    public function destroy(
+        Purchase $purchase,
+        RecordStockMovementAction $recordStockMovement,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
+        $ref = $purchase->reference_number;
+        $purchaseId = $purchase->id;
+
+        DB::transaction(function () use ($purchase, $recordStockMovement, $ref): void {
+            $purchase->load('items');
+
+            // Reverse received stock (clamped to current available so on_hand never goes negative)
+            foreach ($purchase->items as $item) {
+                $inv = Inventory::query()
+                    ->where('variant_id', $item->variant_id)
+                    ->where('location_id', $purchase->location_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($inv && $inv->available > 0) {
+                    $deduct = min($item->quantity, $inv->available);
+                    if ($deduct > 0) {
+                        $recordStockMovement->execute(
+                            variantId: $item->variant_id,
+                            type: StockMovementType::ADJUSTMENT,
+                            quantity: -$deduct,
+                            locationId: $purchase->location_id,
+                            unitCost: (float) $item->unit_cost,
+                            referenceType: Purchase::class,
+                            referenceId: $purchase->id,
+                            reason: "Reversed deleted purchase {$ref}",
+                            checkAvailable: true,
+                        );
+                    }
+                }
+            }
+
+            $purchase->items()->delete();
+            $purchase->delete();
+        });
+
+        $auditLogger->log('purchasing.purchase.deleted', Purchase::class, $purchaseId, [
+            'reference_number' => $ref,
+        ]);
+
+        return response()->json(['message' => "Purchase {$ref} deleted and stock reversed."]);
     }
 }
