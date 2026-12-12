@@ -146,6 +146,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/conversations', [AiController::class, 'conversations']);
             Route::post('/conversations', [AiController::class, 'createConversation']);
             Route::get('/conversations/{conversation}', [AiController::class, 'showConversation']);
+            Route::delete('/conversations/{conversation}', [AiController::class, 'deleteConversation']);
             Route::post('/conversations/{conversation}/messages', [AiController::class, 'sendMessage']);
             Route::get('/actions/pending', [AiController::class, 'pendingActions']);
             Route::post('/actions/{action}/approve', [AiController::class, 'approveAction'])->middleware('permission:ai.approve');

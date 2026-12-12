@@ -264,6 +264,10 @@ export class AdminApiService {
     return this.http.get<{ data: AiConversation }>(`${this.base}/ai/conversations/${id}`);
   }
 
+  deleteAiConversation(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/ai/conversations/${id}`);
+  }
+
   sendAiMessage(conversationId: number, message: string): Observable<{ data: any; created_actions: AiAction[]; conversation: AiConversation }> {
     return this.http.post<any>(`${this.base}/ai/conversations/${conversationId}/messages`, { message });
   }

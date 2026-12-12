@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
 import { AuthService } from 'shared';
+import { AiStateService } from '../services/ai-state.service';
 
 interface NavGroup {
   title: string;
@@ -82,6 +83,13 @@ interface NavGroup {
               <span class="live-full">Main Store · Live Sync</span>
               <span class="live-short">Live Sync</span>
             </div>
+            @if (aiState.sending()) {
+              <a routerLink="/ai" class="ai-busy-chip" aria-label="AI Assistant is processing in background">
+                <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+                <span class="live-full">AI Processing...</span>
+                <span class="live-short">AI...</span>
+              </a>
+            }
           </div>
 
           <div class="topbar-right">
@@ -249,6 +257,21 @@ interface NavGroup {
     .live-short { display: none; }
     .live-dot { width: 7px; height: 7px; border-radius: 999px; background: #10b981; flex-shrink: 0; }
 
+    .ai-busy-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.32rem 0.75rem;
+      border-radius: 999px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
     .user-pill { display: flex; align-items: center; gap: 0.55rem; }
     .avatar {
       width: 34px; height: 34px; border-radius: 999px; background: #dbeafe; color: #1e40af;
@@ -296,6 +319,7 @@ interface NavGroup {
 export class AdminShellComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  readonly aiState = inject(AiStateService);
 
   readonly user = this.authService.user;
   readonly mobileMenuOpen = signal(false);

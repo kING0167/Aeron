@@ -1,12 +1,11 @@
 import { DatePipe, JsonPipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
-import { AdminApiService, AiAction, AiConversation } from 'shared';
+import { AiStateService } from '../../services/ai-state.service';
 
 @Component({
   selector: 'app-ai-assistant',
@@ -15,26 +14,26 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
     <div class="page-head">
       <div>
         <h1>Private AI Business Assistant</h1>
-        <p>Local Ollama tool-calling assistant. Sensitive actions always queue here for your explicit approval.</p>
+        <p>Local Ollama tool-calling assistant. Runs in the background while you browse other tabs; write actions require your approval.</p>
       </div>
       <div class="head-right">
-        @if (status(); as st) {
+        @if (ai.status(); as st) {
           <span class="ollama-pill" [class.online]="st.ollama.online">
             <span class="dot"></span>
             {{ st.ollama.online ? 'OLLAMA ONLINE' : 'OLLAMA OFFLINE' }}
           </span>
-          @if (chatModels().length > 0) {
+          @if (ai.chatModels().length > 0) {
             <p-select
-              [options]="chatModels()"
-              [(ngModel)]="selectedModel"
-              (onChange)="switchModel($event.value)"
+              [options]="ai.chatModels()"
+              [ngModel]="ai.selectedModel()"
+              (onChange)="ai.switchModel($event.value)"
               placeholder="Select model"
               styleClass="model-select"
               ariaLabel="Select Ollama model"
             />
           }
         }
-        <p-button label="New Chat" icon="pi pi-plus" size="small" (onClick)="newConversation()" />
+        <p-button label="New Chat" icon="pi pi-plus" size="small" (onClick)="ai.newConversation()" />
       </div>
     </div>
 
@@ -43,16 +42,31 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
       <aside class="ops-panel conv-rail">
         <div class="rail-title">Conversations</div>
         <div class="conv-list">
-          @for (c of conversations(); track c.id) {
-            <button
-              type="button"
-              class="conv-item"
-              [class.active]="activeConversation()?.id === c.id"
-              (click)="selectConversation(c.id)"
-            >
-              <strong>{{ c.title }}</strong>
-              <span class="muted">{{ c.updated_at | date: 'short' }}</span>
-            </button>
+          @for (c of ai.conversations(); track c.id) {
+            <div class="conv-row" [class.active]="ai.activeConversation()?.id === c.id">
+              <button
+                type="button"
+                class="conv-item"
+                (click)="ai.selectConversation(c.id)"
+              >
+                <div class="conv-title-row">
+                  <strong>{{ c.title }}</strong>
+                  @if (ai.sending() && ai.sendingConversationId() === c.id) {
+                    <i class="pi pi-spin pi-spinner conv-spin" aria-label="Processing"></i>
+                  }
+                </div>
+                <span class="muted">{{ c.updated_at | date: 'short' }}</span>
+              </button>
+              <button
+                type="button"
+                class="conv-del"
+                [disabled]="ai.sending() && ai.sendingConversationId() === c.id"
+                [attr.aria-label]="'Delete conversation ' + c.title"
+                (click)="onDelete($event, c.id)"
+              >
+                <i class="pi pi-trash" aria-hidden="true"></i>
+              </button>
+            </div>
           } @empty {
             <p class="muted">Start a new chat to query stock, sales, or prepare business actions.</p>
           }
@@ -62,16 +76,16 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
       <!-- Main Chat Canvas -->
       <section class="ops-panel chat-panel">
         <div class="chat-top">
-          <strong>{{ activeConversation()?.title || 'Business Assistant' }}</strong>
+          <strong>{{ ai.activeConversation()?.title || 'Business Assistant' }}</strong>
           <div class="quick-prompts">
             @for (q of quickPrompts; track q) {
-              <button type="button" class="prompt-chip" (click)="useQuickPrompt(q)">{{ q }}</button>
+              <button type="button" class="prompt-chip" [disabled]="ai.sending()" (click)="useQuickPrompt(q)">{{ q }}</button>
             }
           </div>
         </div>
 
         <div class="chat-feed">
-          @for (m of activeConversation()?.messages || []; track m.id) {
+          @for (m of ai.activeConversation()?.messages || []; track m.id) {
             @if (m.role === 'user' || m.role === 'assistant') {
               <div class="bubble" [class.user]="m.role === 'user'" [class.assistant]="m.role === 'assistant'">
                 <div class="bubble-role">{{ m.role === 'user' ? 'Owner' : 'AI Assistant' }}</div>
@@ -79,19 +93,37 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
               </div>
             } @else if (m.role === 'tool') {
               <div class="tool-badge">
-                <i class="pi pi-wrench"></i>
+                <i class="pi pi-wrench" aria-hidden="true"></i>
                 <span>Tool executed:</span>
                 <code>{{ m.tool_name }}</code>
               </div>
             }
           } @empty {
-            <div class="empty-chat">
-              <div class="ai-emblem"><i class="pi pi-sparkles"></i></div>
-              <h3>Ready to Help Run Your Shop</h3>
-              <p>
-                Ask for live flavor stock counts, low-stock alerts, daily/monthly sales &amp; gross profit,
-                or ask me to draft a stock adjustment, purchase order, price change, or opted-in SMS notice.
-              </p>
+            @if (!isCurrentSending()) {
+              <div class="empty-chat">
+                <div class="ai-emblem"><i class="pi pi-sparkles" aria-hidden="true"></i></div>
+                <h3>Ready to Help Run Your Shop</h3>
+                <p>
+                  Ask for live flavor stock counts, low-stock alerts, daily/monthly sales &amp; gross profit,
+                  or ask me to draft a stock adjustment, purchase order, price change, or opted-in SMS notice.
+                </p>
+              </div>
+            }
+          }
+
+          @if (isCurrentSending()) {
+            @if (ai.pendingPrompt(); as prompt) {
+              <div class="bubble user">
+                <div class="bubble-role">Owner</div>
+                <div class="bubble-text">{{ prompt }}</div>
+              </div>
+            }
+            <div class="thinking-banner" role="status">
+              <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+              <div>
+                <strong>AI is processing your request...</strong>
+                <div class="muted">You can freely browse POS, Orders, or Catalog — this will keep running and notify you when ready.</div>
+              </div>
             </div>
           }
         </div>
@@ -103,9 +135,9 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
             name="draft"
             placeholder="Ask about stock, sales, profit, or propose an action..."
             fluid
-            [disabled]="sending()"
+            [disabled]="ai.sending()"
           />
-          <p-button type="submit" label="Send" icon="pi pi-send" [loading]="sending()" [disabled]="!draft.trim() || sending()" />
+          <p-button type="submit" label="Send" icon="pi pi-send" [loading]="ai.sending()" [disabled]="!draft.trim() || ai.sending()" />
         </form>
       </section>
 
@@ -113,11 +145,11 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
       <aside class="ops-panel approval-rail">
         <div class="rail-head">
           <span class="rail-title">Pending Approvals</span>
-          <span class="count-pill mono">{{ pendingActions().length }}</span>
+          <span class="count-pill mono">{{ ai.pendingActions().length }}</span>
         </div>
 
         <div class="actions-stack">
-          @for (a of pendingActions(); track a.id) {
+          @for (a of ai.pendingActions(); track a.id) {
             <div class="action-card">
               <div class="action-top">
                 <p-tag [value]="a.tool_name" severity="warn" />
@@ -126,13 +158,13 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
               <div class="action-summary"><strong>{{ a.summary }}</strong></div>
               <pre class="payload-box mono">{{ a.payload | json }}</pre>
               <div class="action-btns">
-                <p-button label="Approve" icon="pi pi-check" size="small" severity="success" (onClick)="approve(a.id)" />
-                <p-button label="Reject" icon="pi pi-times" size="small" severity="danger" [outlined]="true" (onClick)="reject(a.id)" />
+                <p-button label="Approve" icon="pi pi-check" size="small" severity="success" (onClick)="ai.approveAction(a.id)" />
+                <p-button label="Reject" icon="pi pi-times" size="small" severity="danger" [outlined]="true" (onClick)="ai.rejectAction(a.id)" />
               </div>
             </div>
           } @empty {
             <div class="empty-approvals">
-              <i class="pi pi-shield"></i>
+              <i class="pi pi-shield" aria-hidden="true"></i>
               <p>No pending write actions. Proposals appear here for your approval before anything changes.</p>
             </div>
           }
@@ -151,7 +183,7 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
       &.online { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; .dot { background: #10b981; } }
     }
 
-    .ai-layout { display: grid; grid-template-columns: 235px minmax(0, 1fr) 315px; gap: 1rem; align-items: start; }
+    .ai-layout { display: grid; grid-template-columns: 255px minmax(0, 1fr) 315px; gap: 1rem; align-items: start; }
     @media (max-width: 1120px) { .ai-layout { grid-template-columns: minmax(0, 1fr); } }
     .ops-panel { min-width: 0; max-width: 100%; }
 
@@ -160,12 +192,30 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
     .count-pill { padding: 0.12rem 0.5rem; border-radius: 999px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 0.76rem; font-weight: 700; }
 
     .conv-list { display: flex; flex-direction: column; gap: 0.4rem; }
-    .conv-item {
-      text-align: left; padding: 0.65rem 0.75rem; border: 1px solid var(--surface-border); border-radius: 9px;
-      background: #ffffff; display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.85rem;
-      transition: border-color 150ms ease, background 150ms ease;
-      &:hover { border-color: #93c5fd; }
+    .conv-row {
+      display: flex; align-items: stretch; border: 1px solid var(--surface-border); border-radius: 9px;
+      background: #ffffff; overflow: hidden; transition: border-color 150ms ease, background-color 150ms ease;
       &.active { border-color: #1e40af; background: #eff6ff; color: #1e3a8a; }
+    }
+    .conv-item {
+      flex: 1; min-width: 0; text-align: left; padding: 0.6rem 0.7rem; border: none; background: transparent;
+      display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.84rem; color: inherit;
+    }
+    .conv-title-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;
+      strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    }
+    .conv-spin { font-size: 0.78rem; color: #1e40af; flex-shrink: 0; }
+    .conv-del {
+      width: 38px; border: none; border-left: 1px solid var(--surface-border); background: transparent;
+      color: #94a3b8; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+      transition: color 150ms ease, background-color 150ms ease;
+      &:disabled { opacity: 0.35; cursor: not-allowed; }
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .conv-row:hover { border-color: #93c5fd; }
+      .conv-del:hover:not(:disabled) { color: #dc2626; background: #fef2f2; }
+      .prompt-chip:hover:not(:disabled) { border-color: #3b82f6; background: #eff6ff; color: #1e40af; }
     }
 
     .chat-panel { display: flex; flex-direction: column; gap: 0.85rem; }
@@ -174,8 +224,8 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
     .prompt-chip {
       padding: 0.32rem 0.7rem; border-radius: 999px; border: 1px solid var(--surface-border);
       background: #f8fafc; color: #334155; font-size: 0.78rem; font-weight: 500;
-      transition: border-color 150ms ease, background 150ms ease;
-      &:hover { border-color: #3b82f6; background: #eff6ff; color: #1e40af; }
+      transition: border-color 150ms ease, background-color 150ms ease;
+      &:disabled { opacity: 0.5; cursor: not-allowed; }
     }
 
     .chat-feed { min-height: 390px; max-height: 58vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.65rem; padding: 0.25rem 0; }
@@ -186,6 +236,12 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
     }
     .bubble-role { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.7; margin-bottom: 0.25rem; font-weight: 700; }
     .bubble-text { white-space: pre-wrap; font-size: 0.88rem; line-height: 1.5; }
+
+    .thinking-banner {
+      display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.8rem 0.95rem; border-radius: 10px;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; font-size: 0.84rem;
+      i { margin-top: 0.15rem; font-size: 0.95rem; color: #1d4ed8; flex-shrink: 0; }
+    }
 
     .tool-badge {
       display: inline-flex; align-items: center; gap: 0.4rem; align-self: flex-start;
@@ -217,17 +273,8 @@ import { AdminApiService, AiAction, AiConversation } from 'shared';
   `,
 })
 export class AiAssistantComponent implements OnInit {
-  private readonly api = inject(AdminApiService);
-  private readonly toast = inject(MessageService);
+  readonly ai = inject(AiStateService);
 
-  readonly status = signal<any>(null);
-  readonly chatModels = signal<string[]>([]);
-  readonly conversations = signal<AiConversation[]>([]);
-  readonly activeConversation = signal<AiConversation | null>(null);
-  readonly pendingActions = signal<AiAction[]>([]);
-  readonly sending = signal(false);
-
-  selectedModel = '';
   draft = '';
   readonly quickPrompts = [
     'Which items are low on stock?',
@@ -237,52 +284,14 @@ export class AiAssistantComponent implements OnInit {
   ];
 
   ngOnInit(): void {
-    this.api.getAiStatus().subscribe((s) => {
-      this.status.set(s);
-      const installed = (s?.ollama?.models || []).filter((m: string) => !/embed|minilm|bge|e5/i.test(m));
-      this.chatModels.set(installed);
-      this.selectedModel = installed.includes(s?.configured_model)
-        ? s.configured_model
-        : (installed[0] ?? s?.configured_model ?? '');
-    });
-    this.loadConversations();
-    this.loadPendingActions();
+    this.ai.init();
   }
 
-  switchModel(model: string): void {
-    if (!model) return;
-    this.api.updateSettings({ ollama_model: model }).subscribe({
-      next: () => {
-        this.toast.add({ severity: 'success', summary: 'AI Model Updated', detail: `Now using ${model}` });
-      },
-      error: () => {
-        this.toast.add({ severity: 'error', summary: 'Error', detail: 'Could not switch Ollama model.' });
-      },
-    });
-  }
-
-  loadConversations(): void {
-    this.api.getAiConversations().subscribe((res) => {
-      this.conversations.set(res.data);
-      if (!this.activeConversation() && res.data.length > 0) {
-        this.selectConversation(res.data[0].id);
-      }
-    });
-  }
-
-  loadPendingActions(): void {
-    this.api.getPendingAiActions().subscribe((res) => this.pendingActions.set(res.data));
-  }
-
-  newConversation(): void {
-    this.api.createAiConversation().subscribe((res) => {
-      this.activeConversation.set({ ...res.data, messages: [], actions: [] });
-      this.loadConversations();
-    });
-  }
-
-  selectConversation(id: number): void {
-    this.api.getAiConversation(id).subscribe((res) => this.activeConversation.set(res.data));
+  isCurrentSending(): boolean {
+    if (!this.ai.sending()) return false;
+    const sendingId = this.ai.sendingConversationId();
+    const activeId = this.ai.activeConversation()?.id ?? null;
+    return sendingId === null || sendingId === activeId;
   }
 
   useQuickPrompt(prompt: string): void {
@@ -291,55 +300,13 @@ export class AiAssistantComponent implements OnInit {
   }
 
   send(): void {
-    const text = this.draft.trim();
-    if (!text || this.sending()) return;
-
-    const ensureConvAndSend = (convId: number) => {
-      this.sending.set(true);
+    if (this.ai.sendMessage(this.draft)) {
       this.draft = '';
-      this.api.sendAiMessage(convId, text).subscribe({
-        next: (res) => {
-          this.sending.set(false);
-          this.activeConversation.set(res.conversation);
-          this.loadConversations();
-          this.loadPendingActions();
-        },
-        error: (err) => {
-          this.sending.set(false);
-          this.toast.add({
-            severity: 'error',
-            summary: 'AI Error',
-            detail: err.error?.message || 'Ensure Ollama is running with your configured model.',
-          });
-        },
-      });
-    };
-
-    const current = this.activeConversation();
-    if (current) {
-      ensureConvAndSend(current.id);
-    } else {
-      this.api.createAiConversation().subscribe((res) => {
-        this.activeConversation.set(res.data);
-        ensureConvAndSend(res.data.id);
-      });
     }
   }
 
-  approve(actionId: number): void {
-    this.api.approveAiAction(actionId).subscribe({
-      next: () => {
-        this.toast.add({ severity: 'success', summary: 'Executed', detail: `AI action #${actionId} approved and applied.` });
-        this.loadPendingActions();
-      },
-      error: (err) => this.toast.add({ severity: 'error', summary: 'Execution Failed', detail: err.error?.message || 'Failed.' }),
-    });
-  }
-
-  reject(actionId: number): void {
-    this.api.rejectAiAction(actionId).subscribe(() => {
-      this.toast.add({ severity: 'info', summary: 'Rejected', detail: `AI action #${actionId} dismissed.` });
-      this.loadPendingActions();
-    });
+  onDelete(event: Event, id: number): void {
+    event.stopPropagation();
+    this.ai.deleteConversation(id);
   }
 }

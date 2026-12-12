@@ -61,6 +61,22 @@ class AiController extends Controller
         return response()->json(['data' => $conversation]);
     }
 
+    public function deleteConversation(Request $request, AiConversation $conversation, AuditLogger $auditLogger): JsonResponse
+    {
+        abort_unless($conversation->user_id === $request->user()->id, 403);
+
+        $title = $conversation->title;
+        $id = $conversation->id;
+
+        $conversation->messages()->delete();
+        $conversation->actions()->delete();
+        $conversation->delete();
+
+        $auditLogger->log('ai.conversation.deleted', AiConversation::class, $id, ['title' => $title]);
+
+        return response()->json(['message' => 'Conversation deleted.']);
+    }
+
     public function sendMessage(Request $request, AiConversation $conversation, AiChatService $chatService): JsonResponse
     {
         abort_unless($conversation->user_id === $request->user()->id, 403);
