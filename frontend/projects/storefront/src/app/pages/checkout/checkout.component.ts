@@ -357,7 +357,7 @@ import { CartService } from '../../services/cart.service';
     .checkout-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 1.5rem; align-items: start; }
     @media (max-width: 920px) { .checkout-grid { grid-template-columns: 1fr; } }
 
-    .steps-col { display: flex; flex-direction: column; gap: 1.2rem; }
+    .steps-col { display: flex; flex-direction: column; gap: 1.2rem; min-width: 0; }
 
     .step-card,
     .summary-card {
@@ -368,6 +368,7 @@ import { CartService } from '../../services/cart.service';
       display: flex;
       flex-direction: column;
       gap: 1rem;
+      min-width: 0;
     }
 
     .summary-card { position: sticky; top: 82px; h2 { margin: 0; font-size: 1.6rem; } }
@@ -386,7 +387,7 @@ import { CartService } from '../../services/cart.service';
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
     @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
 
-    .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.82rem; font-weight: 600; color: #292524; } }
+    .field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; label { font-size: 0.82rem; font-weight: 600; color: #292524; } }
     .label-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
     .geo-badge {
       display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.74rem; font-weight: 600;
@@ -397,7 +398,7 @@ import { CartService } from '../../services/cart.service';
 
     .suggestions-list {
       margin-top: 0.25rem; border: 1px solid var(--color-border-strong); border-radius: 10px;
-      background: #ffffff; overflow: hidden;
+      background: #ffffff; overflow: hidden; width: 100%; max-width: 100%; min-width: 0;
     }
     .suggestions-head {
       display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0.75rem;
@@ -420,9 +421,9 @@ import { CartService } from '../../services/cart.service';
       .suggestion-item:hover { background: #fafaf9; }
     }
     .suggestion-text {
-      display: flex; flex-direction: column; gap: 0.1rem; min-width: 0;
-      strong { font-size: 0.85rem; color: #1c1917; }
-      small { font-size: 0.75rem; color: var(--color-muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      display: flex; flex-direction: column; gap: 0.12rem; flex: 1; min-width: 0;
+      strong { font-size: 0.85rem; color: #1c1917; overflow-wrap: anywhere; }
+      small { font-size: 0.75rem; color: var(--color-muted-foreground); line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
     }
 
     .date-input, .file-input {
