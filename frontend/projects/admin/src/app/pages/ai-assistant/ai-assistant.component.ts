@@ -86,10 +86,10 @@ import { AiStateService } from '../../services/ai-state.service';
 
         <div class="chat-feed">
           @for (m of ai.activeConversation()?.messages || []; track m.id) {
-            @if (m.role === 'user' || m.role === 'assistant') {
+            @if (m.role === 'user' || (m.role === 'assistant' && m.content)) {
               <div class="bubble" [class.user]="m.role === 'user'" [class.assistant]="m.role === 'assistant'">
                 <div class="bubble-role">{{ m.role === 'user' ? 'Owner' : 'AI Assistant' }}</div>
-                <div class="bubble-text">{{ m.content || (m.tool_calls ? 'Querying live Laravel endpoints...' : '') }}</div>
+                <div class="bubble-text">{{ m.content }}</div>
               </div>
             } @else if (m.role === 'tool') {
               <div class="tool-badge">
