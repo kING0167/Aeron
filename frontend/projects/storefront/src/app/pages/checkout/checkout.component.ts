@@ -77,40 +77,110 @@ import { CartService } from '../../services/cart.service';
               <span class="step-icon"><i class="pi pi-map-marker" aria-hidden="true"></i></span>
               <div>
                 <h2>Delivery Address &amp; Map Pin</h2>
-                <p>Tap the map or share your current GPS location for accurate rider drop-off.</p>
+                <p>Type your address or a nearby landmark and the map pin will move automatically, or drag/tap the map.</p>
               </div>
             </div>
 
             <div class="field">
-              <label for="caddr">Complete Address &amp; Landmarks *</label>
+              <div class="label-row">
+                <label for="caddr">Complete Address &amp; Landmarks *</label>
+                @if (geocoding()) {
+                  <span class="geo-badge searching"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Locating...</span>
+                } @else if (matchedPlace()) {
+                  <span class="geo-badge matched"><i class="pi pi-check" aria-hidden="true"></i> Map synced</span>
+                }
+              </div>
               <textarea
                 pTextarea
                 id="caddr"
                 [(ngModel)]="form.delivery_address"
+                (ngModelChange)="onAddressInput($event)"
                 rows="2"
-                placeholder="House/Unit, Street, Barangay, City, Landmark"
+                placeholder="House/Unit, Street, Barangay, City, or nearby landmark (e.g., SM North EDSA)"
                 fluid
               ></textarea>
+
+              @if (addressSuggestions().length > 0) {
+                <div class="suggestions-list" role="listbox" aria-label="Matching map locations">
+                  <div class="suggestions-head">
+                    <span>Matching places — tap to snap pin</span>
+                    <button type="button" class="dismiss-btn" (click)="addressSuggestions.set([])">Hide</button>
+                  </div>
+                  @for (s of addressSuggestions(); track s.place_id) {
+                    <button type="button" class="suggestion-item" (click)="selectSuggestion(s)">
+                      <i class="pi pi-map-marker" aria-hidden="true"></i>
+                      <span class="suggestion-text">
+                        <strong>{{ s.shortName }}</strong>
+                        <small>{{ s.display_name }}</small>
+                      </span>
+                    </button>
+                  }
+                </div>
+              }
             </div>
 
             <div class="map-toolbar">
               <span class="pin-status">
                 @if (form.latitude && form.longitude) {
                   <i class="pi pi-check-circle ok" aria-hidden="true"></i>
-                  <span class="tabular-nums">Pinned: {{ form.latitude.toFixed(5) }}, {{ form.longitude.toFixed(5) }}</span>
+                  <span>
+                    @if (matchedPlace()) {
+                      <strong class="matched-name">{{ matchedPlace() }}</strong> · Drag pin to fine-tune
+                    } @else {
+                      <span class="tabular-nums">Pinned ({{ form.latitude.toFixed(4) }}, {{ form.longitude.toFixed(4) }})</span> · Drag to adjust
+                    }
+                  </span>
                 } @else {
                   <i class="pi pi-map-marker" aria-hidden="true"></i>
-                  <span>Tap on the map to drop your pin</span>
+                  <span>Type a landmark above or tap the map to drop your pin</span>
                 }
               </span>
-              <p-button
-                label="Use My Current Location"
-                icon="pi pi-compass"
-                size="small"
-                [outlined]="true"
-                (onClick)="useMyLocation()"
-              />
+              <div class="map-btns">
+                @if (form.delivery_address.trim().length >= 3) {
+                  <p-button
+                    label="Find on Map"
+                    icon="pi pi-search"
+                    size="small"
+                    severity="secondary"
+                    [outlined]="true"
+                    [loading]="geocoding()"
+                    (onClick)="searchAddressNow()"
+                  />
+                }
+                <p-button
+                  label="Use My Current Location"
+                  icon="pi pi-compass"
+                  size="small"
+                  [outlined]="true"
+                  [loading]="locating()"
+                  (onClick)="useMyLocation()"
+                />
+              </div>
             </div>
+
+            @if (locationHint(); as hint) {
+              <div class="geo-hint" role="status">
+                <div class="geo-hint-top">
+                  <i class="pi pi-info-circle" aria-hidden="true"></i>
+                  <div class="geo-hint-body">
+                    <strong>{{ hint.title }}</strong>
+                    <p>{{ hint.detail }}</p>
+                    @if (hint.showSettingsTip) {
+                      <details class="settings-tip">
+                        <summary>How to turn GPS back on (optional)</summary>
+                        <p>
+                          <strong>iPhone Safari:</strong> Tap the icon on the left of the address bar → <em>Website Settings</em> → <em>Location</em> → <em>Allow</em>.<br />
+                          <strong>Android Chrome:</strong> Tap the tune/lock icon beside the address bar → <em>Permissions</em> → <em>Location</em> → <em>Allow</em>.
+                        </p>
+                      </details>
+                    }
+                  </div>
+                  <button type="button" class="hint-close" aria-label="Dismiss tip" (click)="locationHint.set(null)">
+                    <i class="pi pi-times" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+            }
 
             <div #mapEl class="map-box"></div>
           </section>
@@ -317,14 +387,87 @@ import { CartService } from '../../services/cart.service';
     @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
 
     .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.82rem; font-weight: 600; color: #292524; } }
+    .label-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .geo-badge {
+      display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.74rem; font-weight: 600;
+      padding: 0.14rem 0.5rem; border-radius: 999px;
+      &.searching { background: #fefce8; color: #854d0e; }
+      &.matched { background: #ecfdf5; color: #065f46; }
+    }
+
+    .suggestions-list {
+      margin-top: 0.25rem; border: 1px solid var(--color-border-strong); border-radius: 10px;
+      background: #ffffff; overflow: hidden;
+    }
+    .suggestions-head {
+      display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0.75rem;
+      background: #fafaf9; border-bottom: 1px solid var(--color-border);
+      font-size: 0.73rem; font-weight: 600; color: var(--color-muted-foreground);
+    }
+    .dismiss-btn {
+      border: none; background: transparent; color: #854d0e; font-size: 0.75rem; font-weight: 600;
+      padding: 0.2rem 0.4rem; min-height: 30px;
+    }
+    .suggestion-item {
+      width: 100%; display: flex; align-items: flex-start; gap: 0.6rem; text-align: left;
+      padding: 0.65rem 0.75rem; min-height: 44px; border: none; border-bottom: 1px solid var(--color-border);
+      background: #ffffff; color: #1c1917; font-family: inherit;
+      &:last-child { border-bottom: none; }
+      i { color: #a16207; margin-top: 0.15rem; flex-shrink: 0; }
+      &:active { background: #fefce8; }
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .suggestion-item:hover { background: #fafaf9; }
+    }
+    .suggestion-text {
+      display: flex; flex-direction: column; gap: 0.1rem; min-width: 0;
+      strong { font-size: 0.85rem; color: #1c1917; }
+      small { font-size: 0.75rem; color: var(--color-muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    }
+
     .date-input, .file-input {
       min-height: 44px; padding: 0.55rem 0.8rem; border: 1px solid #d6d3d1; border-radius: 8px;
       font-family: var(--font-body); font-size: 0.9rem; background: #ffffff; width: 100%;
     }
 
-    .map-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
-    .pin-status { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--color-muted-foreground); .ok { color: #059669; } }
-    .map-box { height: 260px; width: 100%; border-radius: 10px; border: 1px solid var(--color-border-strong); z-index: 1; background: #e7e5e4; }
+    .map-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
+    .map-btns { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .pin-status { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--color-muted-foreground); .ok { color: #059669; flex-shrink: 0; } }
+    .matched-name { color: #1c1917; }
+
+    .geo-hint {
+      padding: 0.75rem 0.85rem; border-radius: 10px; background: #fafaf9; border: 1px solid #e7e5e4;
+      font-size: 0.82rem; color: #44403c;
+    }
+    .geo-hint-top {
+      display: flex; align-items: flex-start; gap: 0.6rem;
+      > i { color: #a16207; margin-top: 0.15rem; flex-shrink: 0; }
+    }
+    .geo-hint-body {
+      flex: 1; min-width: 0;
+      strong { display: block; color: #1c1917; font-size: 0.84rem; }
+      p { margin: 0.2rem 0 0; line-height: 1.45; }
+    }
+    .settings-tip {
+      margin-top: 0.45rem;
+      summary { cursor: pointer; font-weight: 600; color: #854d0e; font-size: 0.78rem; padding: 0.15rem 0; }
+      p { margin-top: 0.35rem; font-size: 0.77rem; color: #57534e; }
+    }
+    .hint-close {
+      border: none; background: transparent; color: #78716c; width: 32px; height: 32px;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    .map-box { height: 290px; width: 100%; border-radius: 10px; border: 1px solid var(--color-border-strong); z-index: 1; background: #e7e5e4; }
+
+    :host ::ng-deep .gold-drop-pin {
+      background: transparent;
+      border: none;
+    }
+    :host ::ng-deep .gold-pin-svg {
+      filter: drop-shadow(0 3px 6px rgba(12, 10, 9, 0.38));
+      transition: transform 150ms ease;
+    }
 
     .transfer-box { padding: 1rem; border-radius: 10px; background: #fefce8; border: 1px solid #fde047; }
     .transfer-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; color: #854d0e; }
@@ -364,6 +507,11 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
 
   readonly submitting = signal(false);
   readonly errorMsg = signal<string | null>(null);
+  readonly locating = signal(false);
+  readonly geocoding = signal(false);
+  readonly matchedPlace = signal<string | null>(null);
+  readonly addressSuggestions = signal<Array<{ place_id: number; lat: number; lon: number; shortName: string; display_name: string }>>([]);
+  readonly locationHint = signal<{ title: string; detail: string; showSettingsTip: boolean } | null>(null);
 
   form = {
     customer_name: '',
@@ -387,8 +535,11 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
   ];
 
   private map?: L.Map;
-  private marker?: L.CircleMarker;
+  private marker?: L.Marker;
   private resizeObserver?: ResizeObserver;
+  private geocodeTimer?: ReturnType<typeof setTimeout>;
+  private geocodeAbort?: AbortController;
+  private manuallyPinned = false;
 
   ngAfterViewInit(): void {
     if (!this.mapEl) return;
@@ -400,7 +551,11 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     }).addTo(this.map);
 
     this.map.on('click', (e: L.LeafletMouseEvent) => {
+      this.manuallyPinned = true;
+      this.matchedPlace.set(null);
+      this.addressSuggestions.set([]);
       this.setPin(e.latlng.lat, e.latlng.lng);
+      void this.reverseGeocodeIfEmpty(e.latlng.lat, e.latlng.lng);
     });
 
     // Ensure tiles render cleanly after grid/font layout settles
@@ -413,38 +568,218 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.geocodeTimer) clearTimeout(this.geocodeTimer);
+    this.geocodeAbort?.abort();
     this.resizeObserver?.disconnect();
     this.map?.remove();
   }
 
+  onAddressInput(value: string): void {
+    if (this.geocodeTimer) clearTimeout(this.geocodeTimer);
+    const trimmed = value.trim();
+    if (trimmed.length < 4) {
+      this.addressSuggestions.set([]);
+      if (trimmed.length === 0) {
+        this.manuallyPinned = false;
+        this.matchedPlace.set(null);
+      }
+      return;
+    }
+
+    this.geocodeTimer = setTimeout(() => {
+      void this.geocodeAddress(trimmed, !this.manuallyPinned);
+    }, 650);
+  }
+
+  searchAddressNow(): void {
+    const trimmed = this.form.delivery_address.trim();
+    if (trimmed.length < 3) return;
+    if (this.geocodeTimer) clearTimeout(this.geocodeTimer);
+    this.manuallyPinned = false;
+    void this.geocodeAddress(trimmed, true);
+  }
+
+  selectSuggestion(item: { lat: number; lon: number; shortName: string }): void {
+    this.manuallyPinned = true;
+    this.matchedPlace.set(item.shortName);
+    this.addressSuggestions.set([]);
+    this.locationHint.set(null);
+    this.setPin(item.lat, item.lon);
+    this.map?.flyTo([item.lat, item.lon], 16, { duration: 0.65 });
+  }
+
+  private async geocodeAddress(rawQuery: string, autoMovePin: boolean): Promise<void> {
+    this.geocodeAbort?.abort();
+    const controller = new AbortController();
+    this.geocodeAbort = controller;
+    this.geocoding.set(true);
+
+    try {
+      let results = await this.queryNominatim(rawQuery, controller.signal);
+
+      // Fallback for PH addresses with leading unit/block/lot numbers (e.g., "Blk 4 Lot 5, Brgy San Antonio, Makati")
+      if (results.length === 0) {
+        const cleaned = this.simplifyPhAddress(rawQuery);
+        if (cleaned && cleaned.toLowerCase() !== rawQuery.toLowerCase()) {
+          results = await this.queryNominatim(cleaned, controller.signal);
+        }
+      }
+
+      if (controller.signal.aborted) return;
+
+      const mapped = results.map((r) => ({
+        place_id: r.place_id,
+        lat: Number(r.lat),
+        lon: Number(r.lon),
+        shortName: r.name || r.display_name.split(',')[0].trim(),
+        display_name: r.display_name,
+      }));
+
+      this.addressSuggestions.set(mapped);
+
+      if (autoMovePin && mapped.length > 0) {
+        const top = mapped[0];
+        this.matchedPlace.set(top.shortName);
+        this.setPin(top.lat, top.lon);
+        this.map?.flyTo([top.lat, top.lon], 15, { duration: 0.65 });
+      }
+    } catch {
+      // Silently ignore aborted or offline requests; user can always tap the map
+    } finally {
+      if (!controller.signal.aborted) {
+        this.geocoding.set(false);
+      }
+    }
+  }
+
+  private async queryNominatim(
+    q: string,
+    signal: AbortSignal,
+  ): Promise<Array<{ place_id: number; lat: string; lon: string; name?: string; display_name: string }>> {
+    const url =
+      'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ph&limit=4&addressdetails=1&q=' +
+      encodeURIComponent(q);
+    const resp = await fetch(url, {
+      signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!resp.ok) return [];
+    const data = (await resp.json()) as Array<{ place_id: number; lat: string; lon: string; name?: string; display_name: string }>;
+    return Array.isArray(data) ? data : [];
+  }
+
+  private simplifyPhAddress(input: string): string {
+    const parts = input.split(',').map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      return parts.slice(1).join(', ');
+    }
+    return input
+      .replace(/^(unit|blk|block|lot|phase|ph|house|room|rm|floor|flr|#)\s*[\w-]+\s*/gi, '')
+      .trim();
+  }
+
+  private async reverseGeocodeIfEmpty(lat: number, lng: number): Promise<void> {
+    if (this.form.delivery_address.trim().length > 0) return;
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`;
+      const resp = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!resp.ok) return;
+      const data = (await resp.json()) as { display_name?: string; name?: string };
+      if (data.display_name && this.form.delivery_address.trim().length === 0) {
+        this.form.delivery_address = data.display_name;
+        this.matchedPlace.set(data.name || data.display_name.split(',')[0].trim());
+      }
+    } catch {
+      // Optional enhancement; ignore offline failures
+    }
+  }
+
   useMyLocation(): void {
-    if (!navigator.geolocation) return;
+    this.locationHint.set(null);
+
+    if (!window.isSecureContext) {
+      this.locationHint.set({
+        title: 'Auto-GPS needs a secure (HTTPS) connection',
+        detail: 'No worries — just type your barangay or nearest landmark in the address box above, and the pin will jump right to it (you can also drag or tap the map).',
+        showSettingsTip: false,
+      });
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      this.locationHint.set({
+        title: 'GPS is not supported on this browser',
+        detail: 'Type your street or nearest landmark above to auto-pin the map, or tap directly on the map.',
+        showSettingsTip: false,
+      });
+      return;
+    }
+
+    this.locating.set(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        this.locating.set(false);
+        this.manuallyPinned = true;
+        this.locationHint.set(null);
         this.setPin(pos.coords.latitude, pos.coords.longitude);
-        this.map?.setView([pos.coords.latitude, pos.coords.longitude], 15);
+        this.map?.flyTo([pos.coords.latitude, pos.coords.longitude], 16, { duration: 0.65 });
+        void this.reverseGeocodeIfEmpty(pos.coords.latitude, pos.coords.longitude);
       },
-      () =>
-        this.toast.add({
-          severity: 'warn',
-          summary: 'Location Permission',
-          detail: 'Click directly on the map to place your delivery pin.',
-        }),
+      (err) => {
+        this.locating.set(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          this.locationHint.set({
+            title: 'Location access is turned off — no problem!',
+            detail: 'Simply type your street, barangay, or nearby landmark in the address box above and the map pin will move automatically. You can also drag or tap the pin on the map.',
+            showSettingsTip: true,
+          });
+        } else {
+          this.locationHint.set({
+            title: 'Could not lock onto your GPS signal',
+            detail: 'Type a nearby landmark in the address box above or tap directly on the map to place your pin.',
+            showSettingsTip: false,
+          });
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   }
 
   private setPin(lat: number, lng: number): void {
     this.form.latitude = lat;
     this.form.longitude = lng;
-    if (this.map) {
-      if (this.marker) this.marker.remove();
-      this.marker = L.circleMarker([lat, lng], {
-        radius: 9,
-        color: '#a16207',
-        fillColor: '#eab308',
-        fillOpacity: 0.9,
-      }).addTo(this.map);
+    if (!this.map) return;
+
+    if (this.marker) {
+      this.marker.setLatLng([lat, lng]);
+      return;
     }
+
+    const pinIcon = L.divIcon({
+      className: 'gold-drop-pin',
+      html: `<svg class="gold-pin-svg" width="32" height="42" viewBox="0 0 32 42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M16 1C7.716 1 1 7.716 1 16C1 26.8 16 41 16 41C16 41 31 26.8 31 16C31 7.716 24.284 1 16 1Z" fill="#1C1917" stroke="#EAB308" stroke-width="2.2"/>
+        <circle cx="16" cy="15.5" r="5.5" fill="#EAB308"/>
+      </svg>`,
+      iconSize: [32, 42],
+      iconAnchor: [16, 41],
+    });
+
+    this.marker = L.marker([lat, lng], {
+      icon: pinIcon,
+      draggable: true,
+      autoPan: true,
+    }).addTo(this.map);
+
+    this.marker.on('dragend', () => {
+      const pos = this.marker?.getLatLng();
+      if (!pos) return;
+      this.manuallyPinned = true;
+      this.form.latitude = pos.lat;
+      this.form.longitude = pos.lng;
+      this.matchedPlace.set(null);
+      void this.reverseGeocodeIfEmpty(pos.lat, pos.lng);
+    });
   }
 
   onProofSelected(e: Event): void {
