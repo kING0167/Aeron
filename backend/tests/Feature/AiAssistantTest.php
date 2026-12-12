@@ -95,3 +95,40 @@ it('executes read-only tools immediately and requires owner approval before muta
 
     $this->assertDatabaseHas('audit_logs', ['action' => 'ai.action.executed']);
 });
+
+it('sends multi-turn conversation history in chronological order with the latest user question last', function (): void {
+    $capturedPayloads = [];
+    Http::fake([
+        '*/api/tags' => Http::response(['models' => [['name' => 'llama3.1:8b']]], 200),
+        '*/api/chat' => function ($request) use (&$capturedPayloads) {
+            $capturedPayloads[] = $request->data();
+
+            return Http::response([
+                'message' => [
+                    'role' => 'assistant',
+                    'content' => 'Handled: '.end($request->data()['messages'])['content'],
+                ],
+            ], 200);
+        },
+    ]);
+
+    $conv = $this->postJson('/api/v1/admin/ai/conversations', ['title' => 'Multi-turn'])
+        ->assertCreated()
+        ->json('data');
+
+    $this->postJson("/api/v1/admin/ai/conversations/{$conv['id']}/messages", [
+        'message' => 'hello',
+    ])->assertOk();
+
+    $this->postJson("/api/v1/admin/ai/conversations/{$conv['id']}/messages", [
+        'message' => 'what product has a flavor mango',
+    ])->assertOk();
+
+    $secondTurnMessages = $capturedPayloads[1]['messages'];
+    $nonSystem = array_values(array_filter($secondTurnMessages, fn ($m) => $m['role'] !== 'system'));
+
+    expect($nonSystem[0]['role'])->toBe('user');
+    expect($nonSystem[0]['content'])->toBe('hello');
+    expect(end($nonSystem)['role'])->toBe('user');
+    expect(end($nonSystem)['content'])->toBe('what product has a flavor mango');
+});
