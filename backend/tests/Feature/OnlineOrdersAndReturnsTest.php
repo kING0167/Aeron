@@ -1,0 +1,207 @@
+<?php
+
+use App\Models\User;
+use App\Modules\Customers\Models\Customer;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+
+beforeEach(function (): void {
+    $this->seed(DatabaseSeeder::class);
+});
+
+function createProductWithStock($test, int $stock = 10, float $price = 400, float $cost = 200, bool $isDevice = true): array
+{
+    $owner = User::query()->where('email', 'owner@vapesystem.local')->firstOrFail();
+    Sanctum::actingAs($owner);
+
+    $cat = $test->postJson('/api/v1/admin/categories', ['name' => 'Devices '.uniqid()])->assertCreated()->json('data');
+    $product = $test->postJson('/api/v1/admin/products', [
+        'category_id' => $cat['id'],
+        'name' => 'PodPro Kit',
+        'is_device' => $isDevice,
+        'variants' => [
+            ['flavor' => 'Matte Black', 'price' => $price, 'cost_price' => $cost],
+            ['flavor' => 'Silver (Zero Stock)', 'price' => $price, 'cost_price' => $cost],
+        ],
+    ])->assertCreated()->json('data');
+
+    $inStockVariant = $product['variants'][0];
+    $zeroStockVariant = $product['variants'][1];
+
+    if ($stock > 0) {
+        $test->postJson('/api/v1/admin/inventory/adjust', [
+            'variant_id' => $inStockVariant['id'],
+            'quantity' => $stock,
+            'reason' => 'Seed stock',
+        ])->assertCreated();
+    }
+
+    return [$inStockVariant, $zeroStockVariant, $owner];
+}
+
+it('hides out-of-stock variants on storefront and runs full guest checkout, delivery tracking, ID check, return, and profit reports', function (): void {
+    Storage::fake('public');
+    [$variant, $zeroVariant, $owner] = createProductWithStock($this, stock: 5, price: 500, cost: 250);
+
+    // Public catalog hides zero-stock variant
+    $catalog = $this->getJson('/api/v1/storefront/catalog')->assertOk()->json();
+    expect($catalog['products'])->toHaveCount(1);
+    expect($catalog['products'][0]['variants'])->toHaveCount(1);
+    expect($catalog['products'][0]['variants'][0]['id'])->toBe($variant['id']);
+
+    // Underage (<18) checkout is rejected
+    $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Minor Test',
+        'customer_phone' => '09171112222',
+        'birthdate_declared' => now()->subYears(16)->toDateString(),
+        'delivery_address' => '123 Street',
+        'payment_method' => 'cod',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['birthdate_declared']);
+
+    // Valid guest checkout with GCash proof screenshot (2 x 500 = 1000 < 1500 => +60 delivery fee = 1060)
+    $proof = UploadedFile::fake()->image('gcash.jpg', 300, 300);
+    $placed = $this->post('/api/v1/storefront/checkout', [
+        'customer_name' => 'Maria Santos',
+        'customer_phone' => '+63 917 888 9999',
+        'birthdate_declared' => '1998-05-15',
+        'delivery_address' => 'Makati Ave',
+        'latitude' => 14.5547,
+        'longitude' => 121.0244,
+        'payment_method' => 'gcash',
+        'payment_reference' => 'GC-123456',
+        'proof_image' => $proof,
+        'sms_opt_in' => true,
+        'items' => json_encode([['variant_id' => $variant['id'], 'quantity' => 2]]),
+    ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+
+    expect((float) $placed['subtotal'])->toBe(1000.0);
+    expect((float) $placed['delivery_fee'])->toBe(60.0);
+    expect((float) $placed['total'])->toBe(1060.0);
+    expect($placed['payment_status'])->toBe('for_verification');
+
+    // Owner SMS queued for new order
+    $this->assertDatabaseHas('sms_logs', ['trigger_type' => 'new_order_owner']);
+
+    // Stock reserved: on_hand=5, reserved=2, available=3
+    Sanctum::actingAs($owner);
+    $this->getJson('/api/v1/admin/inventory')
+        ->assertOk()
+        ->assertJsonPath('data.0.on_hand', 5)
+        ->assertJsonPath('data.0.reserved', 2)
+        ->assertJsonPath('data.0.available', 3);
+
+    // Owner verifies payment proof
+    $paymentId = $placed['payments'][0]['id'];
+    $this->postJson("/api/v1/admin/payments/{$paymentId}/verify", ['approved' => true])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'paid');
+
+    // Confirm order -> commits reserved stock (on_hand=3, reserved=0)
+    $orderId = $placed['id'];
+    $this->postJson("/api/v1/admin/orders/{$orderId}/status", ['status' => 'confirmed'])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'confirmed');
+
+    $this->getJson('/api/v1/admin/inventory')
+        ->assertOk()
+        ->assertJsonPath('data.0.on_hand', 3)
+        ->assertJsonPath('data.0.reserved', 0);
+
+    // Out for delivery -> triggers customer SMS + allows live GPS ping
+    $this->postJson("/api/v1/admin/orders/{$orderId}/status", ['status' => 'out_for_delivery'])
+        ->assertOk();
+    $this->assertDatabaseHas('sms_logs', ['trigger_type' => 'out_for_delivery']);
+
+    $this->postJson("/api/v1/admin/orders/{$orderId}/location", [
+        'latitude' => 14.5600,
+        'longitude' => 121.0200,
+        'accuracy' => 12,
+    ])->assertCreated();
+
+    // Customer tracking sees live rider ping
+    $token = $placed['tracking_token'];
+    $this->getJson("/api/v1/storefront/orders/{$token}/location")
+        ->assertOk()
+        ->assertJsonPath('rider.latitude', 14.56);
+
+    // Deliver without ID verification fails
+    $this->postJson("/api/v1/admin/orders/{$orderId}/status", [
+        'status' => 'delivered',
+        'id_verified' => false,
+    ])->assertUnprocessable();
+
+    // Deliver WITH ID verification succeeds & purges GPS pings for privacy
+    $this->postJson("/api/v1/admin/orders/{$orderId}/status", [
+        'status' => 'delivered',
+        'id_verified' => true,
+    ])->assertOk()->assertJsonPath('data.status', 'delivered');
+
+    $this->assertDatabaseCount('delivery_locations', 0);
+
+    // Defective device return: 1 unit damaged write-off + zero-price replacement (deducts 1 unit => on_hand 2)
+    $orderItemId = $placed['items'][0]['id'];
+    $this->postJson("/api/v1/admin/orders/{$orderId}/returns", [
+        'reason' => 'Auto-firing defect',
+        'issue_replacement' => true,
+        'items' => [
+            ['order_item_id' => $orderItemId, 'quantity' => 1, 'disposition' => 'damaged'],
+        ],
+    ])->assertCreated()
+        ->assertJsonPath('data.replacement_order.total', '0.00');
+
+    $this->getJson('/api/v1/admin/inventory')
+        ->assertOk()
+        ->assertJsonPath('data.0.on_hand', 2);
+
+    // Sales & gross profit report: net_sales = 1000, cogs = 500, gross_profit = 500 (replacement order excluded from revenue!)
+    $report = $this->getJson('/api/v1/admin/reports/sales-profit?period=daily')
+        ->assertOk()
+        ->json('data.totals');
+
+    expect((float) $report['net_sales'])->toBe(1000.0);
+    expect((float) $report['cogs'])->toBe(500.0);
+    expect((float) $report['gross_profit'])->toBe(500.0);
+});
+
+it('allows guest self-cancellation while placed and blocks blacklisted phone numbers', function (): void {
+    [$variant, , $owner] = createProductWithStock($this, stock: 5, price: 400, cost: 200);
+
+    $placed = $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Prank Buyer',
+        'customer_phone' => '09170009999',
+        'birthdate_declared' => '1995-01-01',
+        'delivery_address' => 'Test Addr',
+        'payment_method' => 'cod',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 2]],
+    ])->assertCreated()->json('data');
+
+    // Customer self-cancels while placed -> releases reservation back to 0
+    $this->postJson("/api/v1/storefront/orders/{$placed['tracking_token']}/cancel", [
+        'reason' => 'Changed mind',
+    ])->assertOk()->assertJsonPath('data.status', 'cancelled');
+
+    Sanctum::actingAs($owner);
+    $this->getJson('/api/v1/admin/inventory')
+        ->assertOk()
+        ->assertJsonPath('data.0.reserved', 0)
+        ->assertJsonPath('data.0.available', 5);
+
+    // Owner blocks the phone number
+    $customer = Customer::query()->where('phone', '09170009999')->firstOrFail();
+    $this->postJson("/api/v1/admin/customers/{$customer->id}/block", [
+        'reason' => 'Repeated bogus orders',
+    ])->assertOk();
+
+    // Blocked customer can no longer check out
+    $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Prank Buyer',
+        'customer_phone' => '09170009999',
+        'birthdate_declared' => '1995-01-01',
+        'delivery_address' => 'Test Addr',
+        'payment_method' => 'cod',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['customer_phone']);
+});

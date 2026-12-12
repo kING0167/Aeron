@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'semaphore' => [
+        'api_key' => env('SEMAPHORE_API_KEY', ''),
+        'sender_name' => env('SEMAPHORE_SENDER_NAME', ''),
+    ],
+
+    'ollama' => [
+        'url' => env('OLLAMA_BASE_URL', 'http://127.0.0.1:11434'),
+    ],
+
 ];

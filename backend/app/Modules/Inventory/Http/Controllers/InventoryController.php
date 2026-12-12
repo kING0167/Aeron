@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Modules\Inventory\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Inventory\Actions\RecordStockMovementAction;
+use App\Modules\Inventory\Enums\StockMovementType;
+use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Inventory\Models\StockMovement;
+use App\Modules\Settings\Models\Location;
+use App\Modules\Settings\Services\AuditLogger;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class InventoryController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $locationId = $request->integer('location_id', Location::defaultId());
+
+        $query = Inventory::query()
+            ->with(['variant.product.category:id,name', 'location:id,name,code'])
+            ->where('location_id', $locationId)
+            ->whereHas('variant', fn ($q) => $q->whereNull('deleted_at'));
+
+        if ($request->filled('search')) {
+            $term = '%'.strtolower(trim($request->string('search')->toString())).'%';
+            $query->whereHas('variant', function ($vq) use ($term): void {
+                $vq->whereRaw('LOWER(flavor) LIKE ? OR LOWER(sku) LIKE ?', [$term, $term])
+                    ->orWhereHas('product', fn ($pq) => $pq->whereRaw('LOWER(name) LIKE ? OR LOWER(COALESCE(brand, \'\')) LIKE ?', [$term, $term]));
+            });
+        }
+
+        if ($request->boolean('low_stock_only')) {
+            $query->whereHas('variant', function ($vq): void {
+                $vq->whereColumn('inventory.on_hand', '<=', 'product_variants.low_stock_threshold');
+            });
+        }
+
+        $items = $query->orderBy('id')->get();
+
+        return response()->json(['data' => $items]);
+    }
+
+    public function lowStock(Request $request): JsonResponse
+    {
+        $locationId = $request->integer('location_id', Location::defaultId());
+
+        $items = Inventory::query()
+            ->with(['variant.product.category:id,name'])
+            ->where('location_id', $locationId)
+            ->whereHas('variant', function ($vq): void {
+                $vq->where('is_active', true)
+                    ->whereColumn('inventory.on_hand', '<=', 'product_variants.low_stock_threshold');
+            })
+            ->orderBy('on_hand')
+            ->get();
+
+        return response()->json(['data' => $items]);
+    }
+
+    public function movements(Request $request): JsonResponse
+    {
+        $movements = StockMovement::query()
+            ->with(['variant.product:id,name,brand', 'user:id,name', 'location:id,name'])
+            ->when($request->filled('variant_id'), fn ($q) => $q->where('variant_id', $request->integer('variant_id')))
+            ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')->toString()))
+            ->orderByDesc('id')
+            ->paginate($request->integer('per_page', 30));
+
+        return response()->json($movements);
+    }
+
+    public function adjust(
+        Request $request,
+        RecordStockMovementAction $recordStockMovement,
+        AuditLogger $auditLogger,
+    ): JsonResponse {
+        $data = $request->validate([
+            'variant_id' => ['required', 'integer', 'exists:product_variants,id'],
+            'quantity' => ['required', 'integer', 'not_in:0'],
+            'reason' => ['required', 'string', 'max:255'],
+            'unit_cost' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $movement = $recordStockMovement->execute(
+            variantId: (int) $data['variant_id'],
+            type: StockMovementType::ADJUSTMENT,
+            quantity: (int) $data['quantity'],
+            unitCost: isset($data['unit_cost']) ? (float) $data['unit_cost'] : null,
+            reason: $data['reason'],
+            checkAvailable: $data['quantity'] < 0,
+        );
+
+        $auditLogger->log('inventory.adjusted', StockMovement::class, $movement->id, [
+            'variant_id' => $movement->variant_id,
+            'quantity' => $movement->quantity,
+            'balance_after' => $movement->balance_after,
+            'reason' => $data['reason'],
+        ]);
+
+        return response()->json([
+            'data' => $movement->load(['variant.product:id,name', 'variant.inventory']),
+        ], 201);
+    }
+}

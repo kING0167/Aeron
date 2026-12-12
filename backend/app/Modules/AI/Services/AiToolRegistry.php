@@ -1,0 +1,327 @@
+<?php
+
+namespace App\Modules\AI\Services;
+
+use App\Modules\AI\Models\AiAction;
+use App\Modules\AI\Models\AiConversation;
+use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Orders\Models\Order;
+use App\Modules\Purchasing\Models\Supplier;
+use App\Modules\Reports\Services\ReportsService;
+use App\Modules\Settings\Models\Location;
+
+class AiToolRegistry
+{
+    public function __construct(
+        private readonly ReportsService $reportsService,
+    ) {}
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function toolDefinitions(): array
+    {
+        return [
+            $this->tool('get_stock_levels', 'Get live stock quantities (on_hand, reserved, available, price, cost) for products/flavors. Optional search filter.', [
+                'search' => ['type' => 'string', 'description' => 'Optional product name, flavor, brand, or SKU to filter by.'],
+            ]),
+            $this->tool('get_low_stock_items', 'List all active variants at or below their low-stock threshold.', []),
+            $this->tool('get_sales_and_profit_report', 'Get accurate sales, COGS, gross profit, margin, and channel breakdown calculated by Laravel.', [
+                'period' => ['type' => 'string', 'enum' => ['daily', 'weekly', 'monthly'], 'description' => 'Aggregation bucket.'],
+                'from' => ['type' => 'string', 'description' => 'Optional start date YYYY-MM-DD.'],
+                'to' => ['type' => 'string', 'description' => 'Optional end date YYYY-MM-DD.'],
+            ]),
+            $this->tool('get_best_sellers', 'Get top-selling products and flavors by units sold and gross profit.', [
+                'days' => ['type' => 'integer', 'description' => 'Lookback window in days (default 30).'],
+                'limit' => ['type' => 'integer', 'description' => 'Number of items (default 10).'],
+            ]),
+            $this->tool('list_recent_orders', 'List recent online or POS orders with status and totals.', [
+                'status' => ['type' => 'string', 'description' => 'Optional status filter (placed, confirmed, out_for_delivery, delivered, completed, cancelled).'],
+                'channel' => ['type' => 'string', 'enum' => ['online', 'pos'], 'description' => 'Optional channel filter.'],
+                'limit' => ['type' => 'integer', 'description' => 'Max rows (default 10).'],
+            ]),
+            $this->tool('get_order_details', 'Get full details of a specific order by its order_number.', [
+                'order_number' => ['type' => 'string', 'description' => 'Exact order number, e.g., ORD-... or POS-...'],
+            ], ['order_number']),
+
+            // Approval-gated proposal tools (never mutate immediately!)
+            $this->tool('propose_stock_adjustment', 'Prepare a stock adjustment proposal for owner approval. Does NOT change stock until approved.', [
+                'variant_id' => ['type' => 'integer', 'description' => 'ID of the product variant.'],
+                'quantity' => ['type' => 'integer', 'description' => 'Signed delta (+ to add, - to subtract).'],
+                'reason' => ['type' => 'string', 'description' => 'Reason for the stock adjustment.'],
+            ], ['variant_id', 'quantity', 'reason']),
+            $this->tool('propose_purchase', 'Prepare a supplier stock-in purchase proposal for owner approval.', [
+                'supplier_id' => ['type' => 'integer', 'description' => 'ID of the supplier.'],
+                'notes' => ['type' => 'string', 'description' => 'Optional purchase notes.'],
+                'items' => [
+                    'type' => 'array',
+                    'description' => 'List of {variant_id, quantity, unit_cost} items.',
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'variant_id' => ['type' => 'integer'],
+                            'quantity' => ['type' => 'integer'],
+                            'unit_cost' => ['type' => 'number'],
+                        ],
+                        'required' => ['variant_id', 'quantity', 'unit_cost'],
+                    ],
+                ],
+            ], ['supplier_id', 'items']),
+            $this->tool('propose_price_change', 'Prepare a selling price change proposal for a product variant for owner approval.', [
+                'variant_id' => ['type' => 'integer', 'description' => 'ID of the product variant.'],
+                'new_price' => ['type' => 'number', 'description' => 'Proposed new selling price in PHP.'],
+                'reason' => ['type' => 'string', 'description' => 'Reason for changing price.'],
+            ], ['variant_id', 'new_price']),
+            $this->tool('propose_order_status_update', 'Prepare an order status update proposal for owner approval.', [
+                'order_number' => ['type' => 'string', 'description' => 'Order number to update.'],
+                'new_status' => ['type' => 'string', 'enum' => ['confirmed', 'out_for_delivery', 'delivered', 'failed_delivery', 'cancelled']],
+                'note' => ['type' => 'string', 'description' => 'Optional status note or cancellation reason.'],
+                'id_verified' => ['type' => 'boolean', 'description' => 'Required true when new_status is delivered.'],
+            ], ['order_number', 'new_status']),
+            $this->tool('propose_sms_broadcast', 'Draft a new-stock SMS broadcast to opted-in customers for owner approval. Keep wording factual (RA 11900).', [
+                'message' => ['type' => 'string', 'description' => 'Factual SMS message (max 320 chars) for opted-in customers.'],
+            ], ['message']),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     * @return array<string, mixed>
+     */
+    public function execute(string $name, array $arguments, AiConversation $conversation): array
+    {
+        return match ($name) {
+            'get_stock_levels' => $this->getStockLevels($arguments),
+            'get_low_stock_items' => $this->getLowStockItems(),
+            'get_sales_and_profit_report' => $this->reportsService->salesAndProfit(
+                period: (string) ($arguments['period'] ?? 'daily'),
+                from: isset($arguments['from']) ? (string) $arguments['from'] : null,
+                to: isset($arguments['to']) ? (string) $arguments['to'] : null,
+            ),
+            'get_best_sellers' => [
+                'best_sellers' => $this->reportsService->bestSellers(
+                    days: max(1, min(365, (int) ($arguments['days'] ?? 30))),
+                    limit: max(1, min(25, (int) ($arguments['limit'] ?? 10))),
+                ),
+            ],
+            'list_recent_orders' => $this->listRecentOrders($arguments),
+            'get_order_details' => $this->getOrderDetails((string) ($arguments['order_number'] ?? '')),
+            'propose_stock_adjustment' => $this->createProposal($conversation, $name, $arguments, $this->summarizeStockAdjustment($arguments)),
+            'propose_purchase' => $this->createProposal($conversation, $name, $arguments, $this->summarizePurchase($arguments)),
+            'propose_price_change' => $this->createProposal($conversation, $name, $arguments, $this->summarizePriceChange($arguments)),
+            'propose_order_status_update' => $this->createProposal($conversation, $name, $arguments, "Update order {$arguments['order_number']} to '{$arguments['new_status']}'"),
+            'propose_sms_broadcast' => $this->createProposal($conversation, $name, $arguments, 'Broadcast new-stock SMS to opted-in customers'),
+            default => ['error' => "Unknown tool '{$name}'."],
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $properties
+     * @param  list<string>  $required
+     * @return array<string, mixed>
+     */
+    private function tool(string $name, string $description, array $properties, array $required = []): array
+    {
+        return [
+            'type' => 'function',
+            'function' => [
+                'name' => $name,
+                'description' => $description,
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => (object) $properties,
+                    'required' => $required,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     * @return array<string, mixed>
+     */
+    private function getStockLevels(array $args): array
+    {
+        $locationId = Location::defaultId();
+        $search = isset($args['search']) ? trim((string) $args['search']) : '';
+
+        $query = Inventory::query()
+            ->with(['variant.product:id,name,brand'])
+            ->where('location_id', $locationId)
+            ->whereHas('variant', fn ($q) => $q->whereNull('deleted_at'));
+
+        if ($search !== '') {
+            $term = '%'.strtolower($search).'%';
+            $query->whereHas('variant', function ($vq) use ($term): void {
+                $vq->whereRaw('LOWER(flavor) LIKE ? OR LOWER(sku) LIKE ?', [$term, $term])
+                    ->orWhereHas('product', fn ($pq) => $pq->whereRaw('LOWER(name) LIKE ? OR LOWER(COALESCE(brand, \'\')) LIKE ?', [$term, $term]));
+            });
+        }
+
+        $items = $query->limit(30)->get()->map(fn (Inventory $inv) => [
+            'variant_id' => $inv->variant_id,
+            'product' => $inv->variant?->product?->name,
+            'brand' => $inv->variant?->product?->brand,
+            'flavor' => $inv->variant?->flavor,
+            'sku' => $inv->variant?->sku,
+            'price' => (float) ($inv->variant?->price ?? 0),
+            'cost_price' => (float) ($inv->variant?->cost_price ?? 0),
+            'on_hand' => $inv->on_hand,
+            'reserved' => $inv->reserved,
+            'available' => $inv->available,
+            'low_stock_threshold' => $inv->variant?->low_stock_threshold,
+        ])->all();
+
+        return ['count' => count($items), 'items' => $items];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getLowStockItems(): array
+    {
+        $locationId = Location::defaultId();
+
+        $items = Inventory::query()
+            ->with(['variant.product:id,name,brand'])
+            ->where('location_id', $locationId)
+            ->whereHas('variant', fn ($vq) => $vq->where('is_active', true)->whereColumn('inventory.on_hand', '<=', 'product_variants.low_stock_threshold'))
+            ->orderBy('on_hand')
+            ->limit(30)
+            ->get()
+            ->map(fn (Inventory $inv) => [
+                'variant_id' => $inv->variant_id,
+                'product' => $inv->variant?->product?->name,
+                'flavor' => $inv->variant?->flavor,
+                'sku' => $inv->variant?->sku,
+                'on_hand' => $inv->on_hand,
+                'available' => $inv->available,
+                'threshold' => $inv->variant?->low_stock_threshold,
+            ])->all();
+
+        return ['low_stock_count' => count($items), 'items' => $items];
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     * @return array<string, mixed>
+     */
+    private function listRecentOrders(array $args): array
+    {
+        $limit = max(1, min(25, (int) ($args['limit'] ?? 10)));
+
+        $orders = Order::query()
+            ->when(! empty($args['status']), fn ($q) => $q->where('status', (string) $args['status']))
+            ->when(! empty($args['channel']), fn ($q) => $q->where('channel', (string) $args['channel']))
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (Order $o) => [
+                'order_number' => $o->order_number,
+                'channel' => $o->channel,
+                'status' => $o->status,
+                'payment_status' => $o->payment_status,
+                'customer_name' => $o->customer_name,
+                'total' => (float) $o->total,
+                'created_at' => $o->created_at?->toDateTimeString(),
+            ])->all();
+
+        return ['count' => count($orders), 'orders' => $orders];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getOrderDetails(string $orderNumber): array
+    {
+        $order = Order::query()
+            ->with(['items', 'payments'])
+            ->where('order_number', strtoupper(trim($orderNumber)))
+            ->first();
+
+        if (! $order) {
+            return ['error' => "Order '{$orderNumber}' not found."];
+        }
+
+        return [
+            'order_number' => $order->order_number,
+            'channel' => $order->channel,
+            'status' => $order->status,
+            'payment_status' => $order->payment_status,
+            'customer_name' => $order->customer_name,
+            'customer_phone' => $order->customer_phone,
+            'delivery_address' => $order->delivery_address,
+            'subtotal' => (float) $order->subtotal,
+            'discount' => (float) $order->discount,
+            'delivery_fee' => (float) $order->delivery_fee,
+            'total' => (float) $order->total,
+            'items' => $order->items->map(fn ($i) => [
+                'product' => $i->product_name_snapshot,
+                'flavor' => $i->flavor_snapshot,
+                'quantity' => $i->quantity,
+                'unit_price' => (float) $i->unit_price,
+                'line_total' => (float) $i->line_total,
+            ])->all(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function createProposal(AiConversation $conversation, string $toolName, array $payload, string $summary): array
+    {
+        $action = AiAction::query()->create([
+            'conversation_id' => $conversation->id,
+            'tool_name' => $toolName,
+            'summary' => $summary,
+            'payload' => $payload,
+            'status' => 'pending',
+        ]);
+
+        return [
+            'status' => 'pending_approval',
+            'action_id' => $action->id,
+            'summary' => $summary,
+            'message' => 'Proposal saved. The owner must click Approve in the UI before this action is executed.',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     */
+    private function summarizeStockAdjustment(array $args): string
+    {
+        $variant = ProductVariant::query()->with('product:id,name')->find((int) ($args['variant_id'] ?? 0));
+        $label = $variant ? "{$variant->product->name} ({$variant->flavor})" : "Variant #{$args['variant_id']}";
+        $qty = (int) ($args['quantity'] ?? 0);
+        $sign = $qty > 0 ? "+{$qty}" : (string) $qty;
+
+        return "Adjust stock for {$label} by {$sign} units ({$args['reason']})";
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     */
+    private function summarizePurchase(array $args): string
+    {
+        $supplier = Supplier::query()->find((int) ($args['supplier_id'] ?? 0));
+        $supplierName = $supplier ? $supplier->name : "Supplier #{$args['supplier_id']}";
+        $count = is_array($args['items'] ?? null) ? count($args['items']) : 0;
+
+        return "Receive purchase from {$supplierName} ({$count} line item(s))";
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     */
+    private function summarizePriceChange(array $args): string
+    {
+        $variant = ProductVariant::query()->with('product:id,name')->find((int) ($args['variant_id'] ?? 0));
+        $label = $variant ? "{$variant->product->name} ({$variant->flavor})" : "Variant #{$args['variant_id']}";
+        $price = number_format((float) ($args['new_price'] ?? 0), 2);
+
+        return "Change price of {$label} to PHP {$price}";
+    }
+}
