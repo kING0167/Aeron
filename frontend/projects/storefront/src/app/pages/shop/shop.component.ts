@@ -290,27 +290,34 @@ import { CartService } from '../../services/cart.service';
       .cat-pill:hover:not(.active) { border-color: rgba(255, 255, 255, 0.34); color: #ffffff; }
       .flavor-pill:hover:not(.selected) { border-color: rgba(255, 255, 255, 0.34); color: #ffffff; }
       .product-card:hover { border-color: rgba(212, 175, 55, 0.38); transform: translateY(-2px); }
-      .product-card:hover .media-frame img { transform: scale(1.03); }
+      .product-card:hover .media-frame img { transform: scale(1.05) translateY(-2px); }
       .checkout-link:hover { background: var(--color-accent-hover); }
     }
 
     .media-frame {
       position: relative;
-      aspect-ratio: 16 / 10;
-      background: #0d0d11;
+      aspect-ratio: 4 / 3;
+      background: radial-gradient(circle at 50% 48%, #1e1e26 0%, #111116 62%, #0a0a0d 100%);
       overflow: hidden;
       border-bottom: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.35rem 1.25rem 1.1rem;
 
       img {
         width: 100%;
         height: 100%;
-        object-fit: cover;
+        object-fit: contain;
         display: block;
+        filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.72));
         transition: transform 280ms var(--ease-out);
       }
     }
 
     .media-placeholder {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       background: radial-gradient(circle at 30% 25%, rgba(212, 175, 55, 0.14) 0%, #111116 62%, #0a0a0d 100%);

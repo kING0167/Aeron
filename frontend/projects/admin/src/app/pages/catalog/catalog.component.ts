@@ -509,7 +509,7 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
       width: 48px; height: 48px; border-radius: 10px; flex-shrink: 0;
     }
 
-    .pg-thumb { object-fit: cover; border: 1px solid var(--surface-border); }
+    .pg-thumb { object-fit: contain; background: #0f172a; padding: 3px; border: 1px solid var(--surface-border); }
 
     .pg-monogram {
       background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
