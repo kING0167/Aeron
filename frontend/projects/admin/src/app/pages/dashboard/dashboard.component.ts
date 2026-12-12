@@ -73,29 +73,51 @@ import { AdminApiService } from 'shared';
             </div>
             <a routerLink="/inventory" class="panel-link">Manage stock →</a>
           </div>
-          <p-table [value]="d['low_stock_items'] || []" styleClass="p-datatable-sm">
-            <ng-template #header>
-              <tr><th>Product / Flavor</th><th>On Hand</th><th>Min Alert</th></tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>
+          <div class="desktop-table">
+            <p-table [value]="d['low_stock_items'] || []" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr><th>Product / Flavor</th><th>On Hand</th><th>Min Alert</th></tr>
+              </ng-template>
+              <ng-template #body let-row>
+                <tr>
+                  <td>
+                    <strong>{{ row.variant?.product?.name }}</strong>
+                    <div class="muted">{{ row.variant?.flavor }}</div>
+                  </td>
+                  <td><p-tag [value]="'' + row.on_hand" severity="danger" /></td>
+                  <td class="mono">{{ row.variant?.low_stock_threshold ?? '—' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="3" class="empty-cell">
+                    <i class="pi pi-check-circle" style="color: #059669; margin-right: 0.4rem" aria-hidden="true"></i>
+                    All active variants are healthy above threshold.
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </div>
+
+          <div class="mobile-cards">
+            @for (row of d['low_stock_items'] || []; track row.id) {
+              <div class="alert-row">
+                <div class="alert-info">
                   <strong>{{ row.variant?.product?.name }}</strong>
                   <div class="muted">{{ row.variant?.flavor }}</div>
-                </td>
-                <td><p-tag [value]="'' + row.on_hand" severity="danger" /></td>
-                <td class="mono">{{ row.variant?.low_stock_threshold ?? '—' }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="3" class="empty-cell">
-                  <i class="pi pi-check-circle" style="color: #059669; margin-right: 0.4rem" aria-hidden="true"></i>
-                  All active variants are healthy above threshold.
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+                </div>
+                <div class="alert-qty">
+                  <p-tag [value]="row.on_hand + ' on hand'" severity="danger" />
+                  <span class="muted mono">Min: {{ row.variant?.low_stock_threshold ?? '—' }}</span>
+                </div>
+              </div>
+            } @empty {
+              <div class="healthy-note">
+                <i class="pi pi-check-circle" aria-hidden="true"></i>
+                <span>All active variants are healthy above threshold.</span>
+              </div>
+            }
+          </div>
         </div>
 
         <div class="ops-panel">
@@ -115,20 +137,40 @@ import { AdminApiService } from 'shared';
               <a routerLink="/pos"><p-button label="Start First POS Sale" icon="pi pi-calculator" size="small" /></a>
             </div>
           } @else {
-            <p-table [value]="d['recent_orders'] || []" styleClass="p-datatable-sm">
-              <ng-template #header>
-                <tr><th>Order #</th><th>Channel</th><th>Status</th><th>Total</th><th>Time</th></tr>
-              </ng-template>
-              <ng-template #body let-o>
-                <tr>
-                  <td><code>{{ o.order_number }}</code></td>
-                  <td><p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" /></td>
-                  <td><p-tag [value]="o.status" severity="info" /></td>
-                  <td class="mono"><strong>{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
-                  <td class="muted">{{ o.created_at | date: 'shortTime' }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <div class="desktop-table">
+              <p-table [value]="d['recent_orders'] || []" styleClass="p-datatable-sm">
+                <ng-template #header>
+                  <tr><th>Order #</th><th>Channel</th><th>Status</th><th>Total</th><th>Time</th></tr>
+                </ng-template>
+                <ng-template #body let-o>
+                  <tr>
+                    <td><code>{{ o.order_number }}</code></td>
+                    <td><p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" /></td>
+                    <td><p-tag [value]="o.status" severity="info" /></td>
+                    <td class="mono"><strong>{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong></td>
+                    <td class="muted">{{ o.created_at | date: 'shortTime' }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </div>
+
+            <div class="mobile-cards">
+              @for (o of d['recent_orders'] || []; track o.id) {
+                <div class="order-row">
+                  <div class="order-row-top">
+                    <code>{{ o.order_number }}</code>
+                    <strong class="mono">{{ o.total | currency: 'PHP':'symbol':'1.2-2' }}</strong>
+                  </div>
+                  <div class="order-row-bot">
+                    <div class="tag-pair">
+                      <p-tag [value]="o.channel.toUpperCase()" [severity]="o.channel === 'online' ? 'info' : 'secondary'" />
+                      <p-tag [value]="o.status" severity="info" />
+                    </div>
+                    <span class="muted">{{ o.created_at | date: 'shortTime' }}</span>
+                  </div>
+                </div>
+              }
+            </div>
           }
         </div>
       </section>
@@ -191,13 +233,29 @@ import { AdminApiService } from 'shared';
     .kpi-link, .panel-link { font-size: 0.82rem; font-weight: 600; color: #1e40af; text-decoration: none; }
 
     .panels-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
-    @media (max-width: 960px) { .panels-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 960px) { .panels-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .ops-panel { min-width: 0; max-width: 100%; overflow: hidden; }
+    .desktop-table { overflow-x: auto; }
 
     .panel-head {
-      display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.9rem;
+      display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem;
       h2 { margin: 0; font-size: 1rem; font-weight: 700; }
       p { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--text-secondary); }
     }
+    .panel-link { white-space: nowrap; }
+
+    .alert-row,
+    .order-row {
+      padding: 0.7rem 0.75rem; border: 1px solid var(--surface-border); border-radius: 9px; background: #f8fafc;
+    }
+    .alert-row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
+    .alert-info { min-width: 0; strong { display: block; font-size: 0.9rem; } }
+    .alert-qty { display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; flex-shrink: 0; }
+    .healthy-note { display: flex; align-items: center; gap: 0.45rem; font-size: 0.84rem; color: #065f46; i { color: #059669; } }
+    .order-row { display: flex; flex-direction: column; gap: 0.45rem; }
+    .order-row-top, .order-row-bot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .tag-pair { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
 
     .muted { font-size: 0.8rem; color: var(--text-secondary); }
     .kpi-skeleton { height: 122px; border-radius: var(--radius-md); background: #e2e8f0; }
