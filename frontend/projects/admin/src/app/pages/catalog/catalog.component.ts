@@ -130,15 +130,11 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
                         <div class="pg-meta">
                           @if (p.brand) {
                             <span class="meta-strong">{{ p.brand }}</span>
-                            <span class="sep">·</span>
                           }
-                          <span>{{ p.category?.name }}</span>
-                          <span class="sep">·</span>
-                          <span>{{ p.is_device ? 'Device' : 'Consumable' }}</span>
-                          <span class="sep">·</span>
-                          <span class="mono">{{ (p.variants || []).length }} flavor(s)</span>
-                          <span class="sep">·</span>
-                          <span class="mono">{{ totalProductStock(p) }} in stock</span>
+                          <span class="meta-chip">{{ p.category?.name }}</span>
+                          <span class="meta-chip">{{ p.is_device ? 'Device' : 'Consumable' }}</span>
+                          <span class="meta-stat mono">{{ (p.variants || []).length }} flavor(s)</span>
+                          <span class="meta-stat mono">{{ totalProductStock(p) }} in stock</span>
                         </div>
                       </div>
                     </div>
@@ -513,8 +509,10 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
 
     .pg-title-block { min-width: 0; }
     .pg-name-row { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; h2 { margin: 0; font-size: 1.08rem; font-weight: 700; color: var(--text-primary); } }
-    .pg-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.2rem; font-size: 0.8rem; color: var(--text-secondary); }
+    .pg-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.55rem; margin-top: 0.28rem; font-size: 0.8rem; color: var(--text-secondary); }
     .meta-strong { font-weight: 700; color: #334155; }
+    .meta-chip { background: #f1f5f9; color: #475569; padding: 0.1rem 0.45rem; border-radius: 5px; font-size: 0.74rem; font-weight: 600; }
+    .meta-stat { font-size: 0.76rem; color: #64748b; }
     .pg-actions { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
 
     /* Razor-Aligned Variant Table */
@@ -573,7 +571,18 @@ import { AdminApiService, Category, Product, ProductVariant } from 'shared';
 
     /* Responsive Mobile Stacking for Variant Rows */
     @media (max-width: 860px) {
+      .filter-left { width: 100%; }
       .search-wrap { width: 100%; }
+      :host ::ng-deep .filter-select { width: 100%; }
+      .seg-group {
+        width: 100%;
+        button { flex: 1; min-height: 44px; }
+      }
+      :host ::ng-deep .pg-actions .p-button,
+      :host ::ng-deep .vt-act .p-button {
+        min-height: 44px;
+        min-width: 44px;
+      }
       .vt-head { display: none; }
       .vt-row {
         grid-template-columns: 1fr auto;
