@@ -91,7 +91,14 @@
           "options": {
             "proxyConfig": "proxy.conf.json",
             "allowedHosts": [
-              ".trycloudflare.com"
+              ".trycloudflare.com",
+              ".lhr.life",
+              ".localhost.run",
+              ".loca.lt",
+              ".pinggy.link",
+              ".free.pinggy.link",
+              ".serveo.net",
+              ".serveousercontent.com"
             ]
           },
           "configurations": {
@@ -191,7 +198,14 @@
           "options": {
             "proxyConfig": "proxy.conf.json",
             "allowedHosts": [
-              ".trycloudflare.com"
+              ".trycloudflare.com",
+              ".lhr.life",
+              ".localhost.run",
+              ".loca.lt",
+              ".pinggy.link",
+              ".free.pinggy.link",
+              ".serveo.net",
+              ".serveousercontent.com"
             ]
           },
           "configurations": {
