@@ -19,6 +19,9 @@ class SettingsService
             'owner_sms_phone' => ['value' => '09170000000', 'type' => 'string', 'group' => 'notifications', 'is_public' => false],
             'delivery_fee' => ['value' => '60.00', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],
             'free_delivery_threshold' => ['value' => '1500.00', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],
+            'enable_delivery' => ['value' => '1', 'type' => 'boolean', 'group' => 'delivery', 'is_public' => true],
+            'enable_meetup' => ['value' => '1', 'type' => 'boolean', 'group' => 'delivery', 'is_public' => true],
+            'enable_stall_dropoff' => ['value' => '1', 'type' => 'boolean', 'group' => 'delivery', 'is_public' => true],
             'pickup_stall_name' => ['value' => 'Dropline Stall #10 Mabini Shopping Center', 'type' => 'string', 'group' => 'delivery', 'is_public' => true],
             'pickup_stall_location' => ['value' => 'Olympian Lifestyle Center, 5 Upper Mabini St, Baguio, 2600 Benguet', 'type' => 'string', 'group' => 'delivery', 'is_public' => true],
             'pickup_stall_lat' => ['value' => '16.41409', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],
@@ -67,6 +70,11 @@ class SettingsService
         return (string) $this->get($key, $default);
     }
 
+    public function getBool(string $key, bool $default = false): bool
+    {
+        return filter_var($this->get($key, $default), FILTER_VALIDATE_BOOLEAN);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -107,7 +115,13 @@ class SettingsService
             }
 
             $meta = $defaults[$key];
-            $storedValue = is_array($value) ? json_encode($value) : (string) $value;
+            if ($meta['type'] === 'boolean') {
+                $storedValue = filter_var($value, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+            } elseif (is_array($value)) {
+                $storedValue = json_encode($value);
+            } else {
+                $storedValue = (string) $value;
+            }
 
             Setting::query()->updateOrCreate(
                 ['key' => $key],

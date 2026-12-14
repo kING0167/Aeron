@@ -72,6 +72,25 @@ class PlaceOnlineOrderAction
             ]);
         }
 
+        // 2b. Enforce enabled fulfillment options from Store Settings
+        $fulfillmentEnabled = match ($fulfillmentType) {
+            'delivery' => $this->settings->getBool('enable_delivery', true),
+            'meetup' => $this->settings->getBool('enable_meetup', true),
+            'stall_pickup' => $this->settings->getBool('enable_stall_dropoff', true),
+            default => false,
+        };
+        if (! $fulfillmentEnabled) {
+            $label = match ($fulfillmentType) {
+                'delivery' => 'Door-to-door delivery',
+                'meetup' => 'Meet-up',
+                'stall_pickup' => 'Stall drop-off',
+                default => 'This fulfillment option',
+            };
+            throw ValidationException::withMessages([
+                'fulfillment_type' => ["{$label} is currently unavailable. Please choose another available option."],
+            ]);
+        }
+
         // 3. Payment proof requirement for online transfers (GCash / Maya / Bank)
         $isPayOnHandoff = in_array($paymentMethod, ['cod', 'pay_at_stall'], true);
         if (! $isPayOnHandoff && ! $proofImage) {

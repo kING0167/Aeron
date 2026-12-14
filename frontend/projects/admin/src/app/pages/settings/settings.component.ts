@@ -5,11 +5,12 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { AdminApiService, compressImageIfNeeded, StoreSettings } from 'shared';
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, CardModule, InputTextModule, InputNumberModule, ButtonModule],
+  imports: [FormsModule, CardModule, InputTextModule, InputNumberModule, ToggleSwitchModule, ButtonModule],
   template: `
     <div class="page-header">
       <div>
@@ -38,6 +39,39 @@ import { AdminApiService, compressImageIfNeeded, StoreSettings } from 'shared';
 
         <p-card header="Delivery, Orders & Inventory Rules">
           <div class="form-stack">
+            <div class="fulfillment-toggles">
+              <div class="toggle-head">
+                <strong>Online Checkout Fulfillment Options</strong>
+                <span class="muted">Turn any option off anytime (e.g., rain, class schedule, or stall closed).</span>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <label for="toggleDelivery">Door-to-Door Delivery</label>
+                  <span class="muted">Allow doorstep rider delivery orders</span>
+                </div>
+                <p-toggleswitch inputId="toggleDelivery" [(ngModel)]="form.enable_delivery" />
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <label for="toggleMeetup">Free Meet-Up</label>
+                  <span class="muted">Allow along-the-way ₱0 fee meet-up handoffs</span>
+                </div>
+                <p-toggleswitch inputId="toggleMeetup" [(ngModel)]="form.enable_meetup" />
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <label for="toggleStall">Stall Drop-Off</label>
+                  <span class="muted">Allow pickup at Dropline Stall #10</span>
+                </div>
+                <p-toggleswitch inputId="toggleStall" [(ngModel)]="form.enable_stall_dropoff" />
+              </div>
+              @if (!form.enable_delivery && !form.enable_meetup && !form.enable_stall_dropoff) {
+                <div class="paused-warn">
+                  <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+                  <span>All 3 fulfillment options are off — Storefront checkout will be paused until you turn at least one back on.</span>
+                </div>
+              }
+            </div>
             <div class="field"><label>Flat Delivery Fee (PHP)</label><p-inputnumber [(ngModel)]="form.delivery_fee" mode="currency" currency="PHP" fluid /></div>
             <div class="field"><label>Free Delivery Above (PHP)</label><p-inputnumber [(ngModel)]="form.free_delivery_threshold" mode="currency" currency="PHP" fluid /></div>
             <div class="field">
@@ -116,6 +150,22 @@ import { AdminApiService, compressImageIfNeeded, StoreSettings } from 'shared';
     .muted { font-size: 0.78rem; color: var(--text-secondary); }
     .qr-thumb-link { display: inline-block; width: fit-content; border-radius: 8px; overflow: hidden; border: 1px solid #cbd5e1; background: #ffffff; }
     .qr-thumb { display: block; max-height: 190px; max-width: 100%; object-fit: contain; }
+    .fulfillment-toggles {
+      padding: 0.85rem; border: 1px solid var(--surface-border); border-radius: 10px; background: #f8fafc;
+      display: flex; flex-direction: column; gap: 0.65rem;
+    }
+    .toggle-head { display: flex; flex-direction: column; gap: 0.1rem; strong { font-size: 0.9rem; } }
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+      padding-top: 0.55rem; border-top: 1px solid #e2e8f0;
+      > div { display: flex; flex-direction: column; gap: 0.08rem; }
+      label { font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    }
+    .paused-warn {
+      display: flex; align-items: flex-start; gap: 0.45rem; padding: 0.55rem 0.7rem; border-radius: 8px;
+      background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 0.78rem; line-height: 1.4;
+      i { margin-top: 0.12rem; flex-shrink: 0; }
+    }
   `,
 })
 export class SettingsComponent implements OnInit {
@@ -127,7 +177,14 @@ export class SettingsComponent implements OnInit {
   readonly uploadingQr = signal<'gcash' | 'bank_transfer' | null>(null);
 
   ngOnInit(): void {
-    this.api.getSettings().subscribe((res) => (this.form = { ...res.settings }));
+    this.api.getSettings().subscribe((res) => {
+      this.form = {
+        ...res.settings,
+        enable_delivery: res.settings.enable_delivery ?? true,
+        enable_meetup: res.settings.enable_meetup ?? true,
+        enable_stall_dropoff: res.settings.enable_stall_dropoff ?? true,
+      };
+    });
   }
 
   save(): void {

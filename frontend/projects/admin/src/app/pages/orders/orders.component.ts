@@ -84,6 +84,56 @@ import { NotificationStateService } from '../../services/notification-state.serv
       </div>
     }
 
+    <div class="fulfill-quick-bar ops-panel" role="group" aria-label="Quick fulfillment availability">
+      <div class="fulfill-quick-label">
+        <i class="pi pi-sliders-h" aria-hidden="true"></i>
+        <span>Storefront Checkout:</span>
+      </div>
+      <div class="fulfill-quick-pills">
+        <button
+          type="button"
+          class="fulfill-pill"
+          [class.is-on]="fulfillmentFlags().enable_delivery"
+          [disabled]="togglingFulfillment() === 'enable_delivery'"
+          (click)="toggleFulfillment('enable_delivery', 'Delivery')"
+        >
+          <span class="pill-dot" aria-hidden="true"></span>
+          <i class="pi pi-truck" aria-hidden="true"></i>
+          <span>Delivery</span>
+          <strong>{{ fulfillmentFlags().enable_delivery ? 'ON' : 'OFF' }}</strong>
+        </button>
+
+        <button
+          type="button"
+          class="fulfill-pill"
+          [class.is-on]="fulfillmentFlags().enable_meetup"
+          [disabled]="togglingFulfillment() === 'enable_meetup'"
+          (click)="toggleFulfillment('enable_meetup', 'Meet-up')"
+        >
+          <span class="pill-dot" aria-hidden="true"></span>
+          <i class="pi pi-directions" aria-hidden="true"></i>
+          <span>Meet-up</span>
+          <strong>{{ fulfillmentFlags().enable_meetup ? 'ON' : 'OFF' }}</strong>
+        </button>
+
+        <button
+          type="button"
+          class="fulfill-pill"
+          [class.is-on]="fulfillmentFlags().enable_stall_dropoff"
+          [disabled]="togglingFulfillment() === 'enable_stall_dropoff'"
+          (click)="toggleFulfillment('enable_stall_dropoff', 'Stall Drop-off')"
+        >
+          <span class="pill-dot" aria-hidden="true"></span>
+          <i class="pi pi-shop" aria-hidden="true"></i>
+          <span>Stall Drop-off</span>
+          <strong>{{ fulfillmentFlags().enable_stall_dropoff ? 'ON' : 'OFF' }}</strong>
+        </button>
+      </div>
+      @if (!fulfillmentFlags().enable_delivery && !fulfillmentFlags().enable_meetup && !fulfillmentFlags().enable_stall_dropoff) {
+        <span class="fulfill-paused-tag"><i class="pi pi-pause-circle" aria-hidden="true"></i> Checkout Paused</span>
+      }
+    </div>
+
     <div class="toolbar ops-panel">
       <div class="filter-selects">
         <p-select [options]="channelOptions" [(ngModel)]="channelFilter" optionLabel="label" optionValue="value" (onChange)="loadOrders()" styleClass="order-select" />
@@ -540,6 +590,38 @@ import { NotificationStateService } from '../../services/notification-state.serv
     .check-row { display: flex; align-items: center; gap: 0.5rem; }
     .field { display: flex; flex-direction: column; gap: 0.3rem; label { font-size: 0.84rem; font-weight: 600; } }
     .return-row { display: grid; grid-template-columns: 1.5fr auto 1fr; gap: 0.5rem; align-items: center; }
+    .fulfill-quick-bar {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem;
+      padding: 0.65rem 0.9rem; margin-bottom: 0.85rem;
+    }
+    .fulfill-quick-label {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); white-space: nowrap;
+      i { color: #1e40af; }
+    }
+    .fulfill-quick-pills { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; }
+    .fulfill-pill {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      min-height: 36px; padding: 0.35rem 0.72rem; border-radius: 999px;
+      border: 1px solid #cbd5e1; background: #f8fafc; color: #475569;
+      font-family: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+      strong { font-size: 0.72rem; letter-spacing: 0.04em; opacity: 0.85; }
+      &:disabled { opacity: 0.6; cursor: wait; }
+      &.is-on {
+        background: #ecfdf5; border-color: #34d399; color: #065f46;
+        .pill-dot { background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2); }
+      }
+    }
+    .pill-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; flex-shrink: 0;
+    }
+    .fulfill-paused-tag {
+      display: inline-flex; align-items: center; gap: 0.35rem; margin-left: auto;
+      padding: 0.25rem 0.65rem; border-radius: 999px;
+      background: #fef3c7; border: 1px solid #fcd34d; color: #92400e;
+      font-size: 0.76rem; font-weight: 700;
+    }
   `,
 })
 export class OrdersComponent implements OnInit, OnDestroy {
@@ -553,6 +635,12 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   readonly orders = signal<Order[]>([]);
   readonly selectedOrder = signal<Order | null>(null);
+  readonly fulfillmentFlags = signal({
+    enable_delivery: true,
+    enable_meetup: true,
+    enable_stall_dropoff: true,
+  });
+  readonly togglingFulfillment = signal<'enable_delivery' | 'enable_meetup' | 'enable_stall_dropoff' | null>(null);
   readonly sharingOrders = this.liveGps.sharingOrders;
   readonly gpsPings = this.liveGps.gpsPings;
   readonly lastPingAt = this.liveGps.lastPingAt;
@@ -610,6 +698,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadOrders();
+    this.loadFulfillmentFlags();
     this.querySub = this.route.queryParamMap.subscribe((params) => {
       const orderIdParam = params.get('orderId');
       if (orderIdParam) {
@@ -629,6 +718,47 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   isSharingFor(orderId: number): boolean {
     return this.liveGps.isSharingFor(orderId);
+  }
+
+  loadFulfillmentFlags(): void {
+    this.api.getSettings().subscribe({
+      next: (res) => {
+        this.fulfillmentFlags.set({
+          enable_delivery: res.settings.enable_delivery ?? true,
+          enable_meetup: res.settings.enable_meetup ?? true,
+          enable_stall_dropoff: res.settings.enable_stall_dropoff ?? true,
+        });
+      },
+      error: () => {
+        // ignore
+      },
+    });
+  }
+
+  toggleFulfillment(key: 'enable_delivery' | 'enable_meetup' | 'enable_stall_dropoff', label: string): void {
+    const nextValue = !this.fulfillmentFlags()[key];
+    this.togglingFulfillment.set(key);
+    this.api.updateSettings({ [key]: nextValue }).subscribe({
+      next: (res) => {
+        this.fulfillmentFlags.set({
+          enable_delivery: res.settings.enable_delivery ?? true,
+          enable_meetup: res.settings.enable_meetup ?? true,
+          enable_stall_dropoff: res.settings.enable_stall_dropoff ?? true,
+        });
+        this.togglingFulfillment.set(null);
+        this.toast.add({
+          severity: nextValue ? 'success' : 'warn',
+          summary: `${label} ${nextValue ? 'Enabled' : 'Disabled'}`,
+          detail: nextValue
+            ? `${label} is now visible on Storefront checkout.`
+            : `${label} is now hidden on Storefront checkout.`,
+        });
+      },
+      error: (err) => {
+        this.togglingFulfillment.set(null);
+        this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not update setting.' });
+      },
+    });
   }
 
   loadOrders(): void {

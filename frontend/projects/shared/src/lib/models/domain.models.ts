@@ -305,6 +305,9 @@ export interface StoreSettings {
   owner_sms_phone?: string;
   delivery_fee: number;
   free_delivery_threshold: number;
+  enable_delivery?: boolean;
+  enable_meetup?: boolean;
+  enable_stall_dropoff?: boolean;
   pickup_stall_name?: string;
   pickup_stall_location?: string;
   pickup_stall_lat?: number;

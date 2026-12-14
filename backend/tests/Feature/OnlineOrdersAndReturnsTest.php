@@ -329,3 +329,57 @@ it('supports stall drop-off (pay at stall or online), free meet-up, ready_for_pi
     expect((float) $waived['total'])->toBe(400.0);
     expect((float) $waived['payments'][0]['amount'])->toBe(400.0);
 });
+
+it('allows admin to disable delivery, meet-up, or stall drop-off and blocks disabled checkout options', function (): void {
+    [$variant, , $owner] = createProductWithStock($this, stock: 10, price: 400, cost: 200);
+
+    Sanctum::actingAs($owner);
+    $this->putJson('/api/v1/admin/settings', [
+        'settings' => [
+            'enable_delivery' => false,
+            'enable_meetup' => false,
+            'enable_stall_dropoff' => true,
+        ],
+    ])->assertOk()
+        ->assertJsonPath('settings.enable_delivery', false)
+        ->assertJsonPath('settings.enable_meetup', false)
+        ->assertJsonPath('settings.enable_stall_dropoff', true);
+
+    // Public storefront settings expose the toggles
+    $this->getJson('/api/v1/storefront/settings')
+        ->assertOk()
+        ->assertJsonPath('settings.enable_delivery', false)
+        ->assertJsonPath('settings.enable_meetup', false)
+        ->assertJsonPath('settings.enable_stall_dropoff', true);
+
+    // Disabled delivery is rejected
+    $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Rainy Day Buyer',
+        'customer_phone' => '09172226666',
+        'fulfillment_type' => 'delivery',
+        'delivery_address' => 'Session Road, Baguio',
+        'payment_method' => 'cod',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors(['fulfillment_type']);
+
+    // Disabled meet-up is rejected
+    $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Meetup Blocked Buyer',
+        'customer_phone' => '09172227777',
+        'fulfillment_type' => 'meetup',
+        'delivery_address' => 'Burnham Park',
+        'payment_method' => 'cod',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors(['fulfillment_type']);
+
+    // Enabled stall drop-off still succeeds
+    $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Stall Allowed Buyer',
+        'customer_phone' => '09172228888',
+        'fulfillment_type' => 'stall_pickup',
+        'payment_method' => 'pay_at_stall',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
+    ])->assertCreated();
+});

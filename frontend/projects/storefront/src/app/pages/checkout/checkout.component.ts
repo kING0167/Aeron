@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, inject, OnDestroy, signal, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, effect, ElementRef, inject, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
@@ -75,55 +75,76 @@ import { CartService } from '../../services/cart.service';
               <span class="step-icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
               <div>
                 <h2>How Would You Like to Receive Your Order?</h2>
-                <p>Choose doorstep delivery, a free meet-up along the way, or pickup at our drop-off stall.</p>
+                <p>Choose from our currently available fulfillment options below.</p>
               </div>
             </div>
 
-            <div class="fulfillment-grid" role="radiogroup" aria-label="Fulfillment method">
-              <button
-                type="button"
-                class="fulfill-opt"
-                [class.active]="form.fulfillment_type === 'delivery'"
-                (click)="selectFulfillment('delivery')"
-              >
-                <div class="fulfill-top">
-                  <i class="pi pi-truck" aria-hidden="true"></i>
-                  <span class="fee-tag">
-                    {{ cart.deliveryFee() === 0 ? 'FREE' : (cart.deliveryFee() | currency: 'PHP':'symbol':'1.0-0') }}
-                  </span>
+            @if (noFulfillmentAvailable()) {
+              <div class="fulfillment-paused" role="alert">
+                <i class="pi pi-clock" aria-hidden="true"></i>
+                <div>
+                  <strong>Online Ordering Temporarily Paused</strong>
+                  <p>
+                    All fulfillment options are currently turned off. Please check back shortly
+                    @if (cart.settings()?.store_phone) {
+                      or contact us at <strong>{{ cart.settings()!.store_phone }}</strong>
+                    }.
+                  </p>
                 </div>
-                <strong>Delivery</strong>
-                <small>Doorstep rider delivery with live tracking</small>
-              </button>
+              </div>
+            } @else {
+              <div class="fulfillment-grid" role="radiogroup" aria-label="Fulfillment method">
+                @if (isDeliveryEnabled()) {
+                  <button
+                    type="button"
+                    class="fulfill-opt"
+                    [class.active]="form.fulfillment_type === 'delivery'"
+                    (click)="selectFulfillment('delivery')"
+                  >
+                    <div class="fulfill-top">
+                      <i class="pi pi-truck" aria-hidden="true"></i>
+                      <span class="fee-tag">
+                        {{ cart.deliveryFee() === 0 ? 'FREE' : (cart.deliveryFee() | currency: 'PHP':'symbol':'1.0-0') }}
+                      </span>
+                    </div>
+                    <strong>Delivery</strong>
+                    <small>Doorstep rider delivery with live tracking</small>
+                  </button>
+                }
 
-              <button
-                type="button"
-                class="fulfill-opt"
-                [class.active]="form.fulfillment_type === 'meetup'"
-                (click)="selectFulfillment('meetup')"
-              >
-                <div class="fulfill-top">
-                  <i class="pi pi-directions" aria-hidden="true"></i>
-                  <span class="fee-tag free">FREE</span>
-                </div>
-                <strong>Meet-up</strong>
-                <small>Along the way handoff (₱0 delivery fee)</small>
-              </button>
+                @if (isMeetupEnabled()) {
+                  <button
+                    type="button"
+                    class="fulfill-opt"
+                    [class.active]="form.fulfillment_type === 'meetup'"
+                    (click)="selectFulfillment('meetup')"
+                  >
+                    <div class="fulfill-top">
+                      <i class="pi pi-directions" aria-hidden="true"></i>
+                      <span class="fee-tag free">FREE</span>
+                    </div>
+                    <strong>Meet-up</strong>
+                    <small>Along the way handoff (₱0 delivery fee)</small>
+                  </button>
+                }
 
-              <button
-                type="button"
-                class="fulfill-opt"
-                [class.active]="form.fulfillment_type === 'stall_pickup'"
-                (click)="selectFulfillment('stall_pickup')"
-              >
-                <div class="fulfill-top">
-                  <i class="pi pi-shop" aria-hidden="true"></i>
-                  <span class="fee-tag free">FREE</span>
-                </div>
-                <strong>Stall Drop-off</strong>
-                <small>Pay online or pay cash at the stall</small>
-              </button>
-            </div>
+                @if (isStallEnabled()) {
+                  <button
+                    type="button"
+                    class="fulfill-opt"
+                    [class.active]="form.fulfillment_type === 'stall_pickup'"
+                    (click)="selectFulfillment('stall_pickup')"
+                  >
+                    <div class="fulfill-top">
+                      <i class="pi pi-shop" aria-hidden="true"></i>
+                      <span class="fee-tag free">FREE</span>
+                    </div>
+                    <strong>Stall Drop-off</strong>
+                    <small>Pay online or pay cash at the stall</small>
+                  </button>
+                }
+              </div>
+            }
           </section>
 
           <section class="step-card">
@@ -433,11 +454,11 @@ import { CartService } from '../../services/cart.service';
           }
 
           <p-button
-            label="Place Order"
+            [label]="noFulfillmentAvailable() ? 'Checkout Temporarily Paused' : 'Place Order'"
             icon="pi pi-check"
             styleClass="place-btn"
             [loading]="submitting()"
-            [disabled]="!cart.meetsMinOrder() || submitting()"
+            [disabled]="noFulfillmentAvailable() || !cart.meetsMinOrder() || submitting()"
             (onClick)="placeOrder()"
             fluid
           />
@@ -627,10 +648,18 @@ import { CartService } from '../../services/cart.service';
     .id-reminder { margin: 0; font-size: 0.78rem; color: var(--color-muted-foreground); display: flex; align-items: center; gap: 0.45rem; i { color: var(--color-accent); } }
 
     .fulfillment-grid {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.65rem;
     }
     @media (max-width: 620px) {
       .fulfillment-grid { grid-template-columns: 1fr; }
+    }
+    .fulfillment-paused {
+      display: flex; align-items: flex-start; gap: 0.75rem; padding: 1rem; border-radius: 12px;
+      background: rgba(212, 175, 55, 0.08); border: 1px solid rgba(212, 175, 55, 0.36);
+      color: var(--color-secondary);
+      i { font-size: 1.25rem; color: var(--color-accent); margin-top: 0.1rem; flex-shrink: 0; }
+      strong { display: block; color: #ffffff; font-size: 0.95rem; margin-bottom: 0.2rem; }
+      p { margin: 0; font-size: 0.84rem; line-height: 1.5; strong { display: inline; color: var(--color-accent); } }
     }
     .fulfill-opt {
       text-align: left; padding: 0.85rem 0.9rem; border-radius: 12px;
@@ -706,13 +735,62 @@ import { CartService } from '../../services/cart.service';
     }
   `,
 })
-export class CheckoutComponent implements AfterViewInit, OnDestroy {
+export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('mapEl') mapEl?: ElementRef<HTMLDivElement>;
 
   private readonly api = inject(StorefrontApiService);
   private readonly router = inject(Router);
   private readonly toast = inject(MessageService);
   readonly cart = inject(CartService);
+
+  constructor() {
+    effect(() => {
+      // Re-run whenever live storefront settings load or update
+      this.cart.settings();
+      this.ensureEnabledFulfillmentSelected();
+    });
+  }
+
+  ngOnInit(): void {
+    // Always fetch fresh settings on checkout so toggled fulfillment options apply immediately
+    this.api.getPublicSettings().subscribe({
+      next: (res) => {
+        this.cart.settings.set(res.settings);
+        this.ensureEnabledFulfillmentSelected();
+      },
+      error: () => {
+        // fallback to cached settings
+      },
+    });
+  }
+
+  isDeliveryEnabled(): boolean {
+    return this.cart.settings()?.enable_delivery ?? true;
+  }
+
+  isMeetupEnabled(): boolean {
+    return this.cart.settings()?.enable_meetup ?? true;
+  }
+
+  isStallEnabled(): boolean {
+    return this.cart.settings()?.enable_stall_dropoff ?? true;
+  }
+
+  noFulfillmentAvailable(): boolean {
+    return !this.isDeliveryEnabled() && !this.isMeetupEnabled() && !this.isStallEnabled();
+  }
+
+  private ensureEnabledFulfillmentSelected(): void {
+    const allowed: Array<'delivery' | 'meetup' | 'stall_pickup'> = [];
+    if (this.isDeliveryEnabled()) allowed.push('delivery');
+    if (this.isMeetupEnabled()) allowed.push('meetup');
+    if (this.isStallEnabled()) allowed.push('stall_pickup');
+
+    if (allowed.length === 0) return;
+    if (!allowed.includes(this.form.fulfillment_type)) {
+      this.selectFulfillment(allowed[0]);
+    }
+  }
 
   readonly submitting = signal(false);
   readonly errorMsg = signal<string | null>(null);
@@ -827,6 +905,9 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     });
 
     // Ensure tiles render cleanly after grid/font layout settles
+    if (this.form.fulfillment_type === 'stall_pickup') {
+      this.showStallPinOnMap();
+    }
     setTimeout(() => this.map?.invalidateSize(), 200);
     setTimeout(() => this.map?.invalidateSize(), 600);
     if (typeof ResizeObserver !== 'undefined') {
@@ -1127,6 +1208,10 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
   }
 
   placeOrder(): void {
+    if (this.noFulfillmentAvailable()) {
+      this.errorMsg.set('Online ordering is temporarily paused. Please check back shortly.');
+      return;
+    }
     this.errorMsg.set(null);
     this.submitting.set(true);
 
