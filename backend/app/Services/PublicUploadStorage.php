@@ -58,8 +58,21 @@ class PublicUploadStorage
             return null;
         }
 
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, '/')) {
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
             return $path;
+        }
+
+        $appUrl = rtrim((string) config('app.url', ''), '/');
+        if (str_starts_with($path, '/')) {
+            if (app()->environment('production') && str_starts_with($path, '/storage/') && str_starts_with($appUrl, 'https://')) {
+                return $appUrl.$path;
+            }
+
+            return $path;
+        }
+
+        if (app()->environment('production') && str_starts_with($appUrl, 'https://')) {
+            return Storage::disk('public')->url($path);
         }
 
         return Storage::url($path);
@@ -67,7 +80,8 @@ class PublicUploadStorage
 
     /**
      * Delete a previously uploaded file from Supabase Storage (if it belongs to our bucket)
-     * or from Laravel's local `public` disk. Failures are logged and never block DB deletes.
+     * or from Laravel's local `public` disk (including Railway persistent volume).
+     * Failures are logged and never block DB deletes.
      */
     public static function delete(?string $path): void
     {
@@ -77,6 +91,17 @@ class PublicUploadStorage
 
         $trimmed = trim($path);
         if ($trimmed === '') {
+            return;
+        }
+
+        // Handle full APP_URL/storage/... URLs (e.g., Railway persistent volume)
+        $appStoragePrefix = rtrim((string) config('app.url', ''), '/').'/storage/';
+        if ($appStoragePrefix !== '/storage/' && str_starts_with($trimmed, $appStoragePrefix)) {
+            $relative = ltrim(substr($trimmed, strlen($appStoragePrefix)), '/');
+            if ($relative !== '') {
+                Storage::disk('public')->delete($relative);
+            }
+
             return;
         }
 
