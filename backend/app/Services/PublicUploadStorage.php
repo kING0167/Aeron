@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -64,6 +65,80 @@ class PublicUploadStorage
         }
 
         return Storage::url($path);
+    }
+
+    /**
+     * Delete a previously uploaded file from Supabase Storage (if it belongs to our bucket)
+     * or from Laravel's local `public` disk. Failures are logged and never block DB deletes.
+     */
+    public static function delete(?string $path): void
+    {
+        if (! $path) {
+            return;
+        }
+
+        $trimmed = trim($path);
+        if ($trimmed === '') {
+            return;
+        }
+
+        if (str_starts_with($trimmed, 'http://') || str_starts_with($trimmed, 'https://')) {
+            if (! self::usesSupabase()) {
+                return;
+            }
+
+            $bucket = self::supabaseBucket();
+            $prefix = self::supabaseUrl()."/storage/v1/object/public/{$bucket}/";
+            if (! str_starts_with($trimmed, $prefix)) {
+                return;
+            }
+
+            $objectPath = ltrim(rawurldecode(substr($trimmed, strlen($prefix))), '/');
+            if ($objectPath === '') {
+                return;
+            }
+
+            try {
+                $response = Http::timeout(15)
+                    ->withHeaders([
+                        'Authorization' => 'Bearer '.self::supabaseServiceKey(),
+                        'apikey' => self::supabaseServiceKey(),
+                    ])
+                    ->delete(self::supabaseUrl()."/storage/v1/object/{$bucket}", [
+                        'prefixes' => [$objectPath],
+                    ]);
+
+                if (! $response->successful()) {
+                    Log::warning('Supabase storage delete failed', [
+                        'object_path' => $objectPath,
+                        'status' => $response->status(),
+                        'body' => $response->body(),
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Supabase storage delete exception', [
+                    'object_path' => $objectPath,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            return;
+        }
+
+        if (str_starts_with($trimmed, '/storage/')) {
+            $relative = ltrim(substr($trimmed, strlen('/storage/')), '/');
+            if ($relative !== '') {
+                Storage::disk('public')->delete($relative);
+            }
+
+            return;
+        }
+
+        if (str_starts_with($trimmed, '/')) {
+            return;
+        }
+
+        Storage::disk('public')->delete($trimmed);
     }
 
     private static function supabaseUrl(): string

@@ -71,11 +71,16 @@ class SettingsController extends Controller
             'qr_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 
+        $key = $data['method'] === 'gcash' ? 'gcash_qr_url' : 'bank_qr_url';
+        $previousUrl = (string) ($settingsService->all(false)[$key] ?? '');
+
         $stored = PublicUploadStorage::store($request->file('qr_image'), 'payment-qr');
         $url = PublicUploadStorage::url($stored) ?? '/storage/'.ltrim($stored, '/');
-        $key = $data['method'] === 'gcash' ? 'gcash_qr_url' : 'bank_qr_url';
 
         $updated = $settingsService->updateMany([$key => $url]);
+        if ($previousUrl !== '' && $previousUrl !== $url) {
+            PublicUploadStorage::delete($previousUrl);
+        }
         $auditLogger->log('settings.payment_qr_updated', 'settings', null, [
             'method' => $data['method'],
             'url' => $url,

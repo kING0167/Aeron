@@ -2,6 +2,8 @@
 
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function (): void {
@@ -109,4 +111,73 @@ it('creates categories, products with flavor variants, receives supplier purchas
     ])->assertCreated()->json('data');
 
     expect($seededProduct['variants'][0]['inventory']['on_hand'])->toBe(12);
+});
+
+it('uploads to Supabase Storage and cleans up files when product photos or QR codes are replaced or deleted', function (): void {
+    config([
+        'services.supabase.url' => 'https://demo.supabase.co',
+        'services.supabase.service_key' => 'test-service-key',
+        'services.supabase.storage_bucket' => 'aeron-uploads',
+    ]);
+
+    Http::fake([
+        'https://demo.supabase.co/storage/v1/object/*' => Http::response(['Key' => 'aeron-uploads/ok'], 200),
+        'https://demo.supabase.co/storage/v1/object/aeron-uploads' => Http::response([['name' => 'ok']], 200),
+    ]);
+
+    $cat = $this->postJson('/api/v1/admin/categories', ['name' => 'Pods'])->assertCreated()->json('data');
+
+    // 1. Create product with photo -> uploads to Supabase Storage
+    $created = $this->post('/api/v1/admin/products', [
+        'category_id' => $cat['id'],
+        'name' => 'Aeron X Pod',
+        'image' => UploadedFile::fake()->image('pod1.png', 100, 100),
+        'variants' => [
+            ['flavor' => 'Mint', 'price' => 250, 'cost_price' => 100],
+        ],
+    ])->assertCreated()->json('data');
+
+    $firstUrl = $created['image_url'];
+    expect($firstUrl)->toStartWith('https://demo.supabase.co/storage/v1/object/public/aeron-uploads/products/');
+    $firstObjectPath = str_replace('https://demo.supabase.co/storage/v1/object/public/aeron-uploads/', '', $firstUrl);
+
+    // 2. Replace product photo -> uploads new image and deletes old image from Supabase
+    $updated = $this->post('/api/v1/admin/products/'.$created['id'], [
+        '_method' => 'PUT',
+        'image' => UploadedFile::fake()->image('pod2.png', 100, 100),
+    ])->assertOk()->json('data');
+
+    $secondUrl = $updated['image_url'];
+    expect($secondUrl)->not->toBe($firstUrl);
+    $secondObjectPath = str_replace('https://demo.supabase.co/storage/v1/object/public/aeron-uploads/', '', $secondUrl);
+
+    Http::assertSent(fn ($req) => $req->method() === 'DELETE'
+        && $req->url() === 'https://demo.supabase.co/storage/v1/object/aeron-uploads'
+        && ($req->data()['prefixes'] ?? []) === [$firstObjectPath]
+    );
+
+    // 3. Delete product -> deletes current image from Supabase
+    $this->deleteJson('/api/v1/admin/products/'.$created['id'])->assertOk();
+
+    Http::assertSent(fn ($req) => $req->method() === 'DELETE'
+        && $req->url() === 'https://demo.supabase.co/storage/v1/object/aeron-uploads'
+        && ($req->data()['prefixes'] ?? []) === [$secondObjectPath]
+    );
+
+    // 4. Replacing GCash QR deletes previous QR from Supabase
+    $qr1 = $this->post('/api/v1/admin/settings/payment-qr', [
+        'method' => 'gcash',
+        'qr_image' => UploadedFile::fake()->image('qr1.png', 100, 100),
+    ])->assertOk()->json('url');
+    $qr1ObjectPath = str_replace('https://demo.supabase.co/storage/v1/object/public/aeron-uploads/', '', $qr1);
+
+    $this->post('/api/v1/admin/settings/payment-qr', [
+        'method' => 'gcash',
+        'qr_image' => UploadedFile::fake()->image('qr2.png', 100, 100),
+    ])->assertOk();
+
+    Http::assertSent(fn ($req) => $req->method() === 'DELETE'
+        && $req->url() === 'https://demo.supabase.co/storage/v1/object/aeron-uploads'
+        && ($req->data()['prefixes'] ?? []) === [$qr1ObjectPath]
+    );
 });

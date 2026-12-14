@@ -15,7 +15,6 @@ use App\Modules\Settings\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ProductController extends Controller
@@ -192,25 +191,21 @@ class ProductController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            if ($product->image_path && ! str_starts_with($product->image_path, 'http')) {
-                Storage::disk('public')->delete($product->image_path);
-            }
+            $oldImagePath = $product->image_path;
             $data['image_path'] = PublicUploadStorage::store($request->file('image'), 'products');
+            PublicUploadStorage::delete($oldImagePath);
         }
         unset($data['image']);
 
         if ($request->boolean('remove_model_3d') && ! $request->hasFile('model_3d')) {
-            if ($product->model_3d_path && ! str_starts_with($product->model_3d_path, 'http')) {
-                Storage::disk('public')->delete($product->model_3d_path);
-            }
+            PublicUploadStorage::delete($product->model_3d_path);
             $data['model_3d_path'] = null;
         }
 
         if ($request->hasFile('model_3d')) {
-            if ($product->model_3d_path && ! str_starts_with($product->model_3d_path, 'http')) {
-                Storage::disk('public')->delete($product->model_3d_path);
-            }
+            $oldModelPath = $product->model_3d_path;
             $data['model_3d_path'] = PublicUploadStorage::store($request->file('model_3d'), 'models');
+            PublicUploadStorage::delete($oldModelPath);
         }
         unset($data['model_3d'], $data['remove_model_3d']);
 
@@ -224,10 +219,20 @@ class ProductController extends Controller
 
     public function destroy(Product $product, AuditLogger $auditLogger): JsonResponse
     {
+        $imagePath = $product->image_path;
+        $model3dPath = $product->model_3d_path;
+
         $product->variants()->update(['is_active' => false]);
         $product->variants()->delete();
-        $product->update(['is_active' => false]);
+        $product->update([
+            'is_active' => false,
+            'image_path' => null,
+            'model_3d_path' => null,
+        ]);
         $product->delete();
+
+        PublicUploadStorage::delete($imagePath);
+        PublicUploadStorage::delete($model3dPath);
 
         $auditLogger->log('catalog.product.archived', Product::class, $product->id, ['name' => $product->name]);
 

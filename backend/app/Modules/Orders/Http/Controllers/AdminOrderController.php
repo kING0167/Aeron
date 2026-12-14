@@ -17,10 +17,10 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderStatusHistory;
 use App\Modules\Orders\Models\Payment;
 use App\Modules\Settings\Services\AuditLogger;
+use App\Services\PublicUploadStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class AdminOrderController extends Controller
 {
@@ -295,7 +295,7 @@ class AdminOrderController extends Controller
         });
 
         foreach ($proofPaths as $path) {
-            Storage::disk('public')->delete($path);
+            PublicUploadStorage::delete($path);
         }
 
         return response()->json(['message' => "Order {$orderNumber} deleted."]);
