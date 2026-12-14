@@ -39,11 +39,9 @@ class PublicUploadStorage
         }
 
         $response = Http::timeout(30)
-            ->withHeaders([
-                'Authorization' => 'Bearer '.self::supabaseServiceKey(),
-                'apikey' => self::supabaseServiceKey(),
+            ->withHeaders(array_merge(self::supabaseHeaders(), [
                 'x-upsert' => 'true',
-            ])
+            ]))
             ->withBody($binary, $file->getMimeType() ?: 'application/octet-stream')
             ->post($endpoint);
 
@@ -100,10 +98,7 @@ class PublicUploadStorage
 
             try {
                 $response = Http::timeout(15)
-                    ->withHeaders([
-                        'Authorization' => 'Bearer '.self::supabaseServiceKey(),
-                        'apikey' => self::supabaseServiceKey(),
-                    ])
+                    ->withHeaders(self::supabaseHeaders())
                     ->delete(self::supabaseUrl()."/storage/v1/object/{$bucket}", [
                         'prefixes' => [$objectPath],
                     ]);
@@ -141,9 +136,25 @@ class PublicUploadStorage
         Storage::disk('public')->delete($trimmed);
     }
 
+    private static function supabaseHeaders(): array
+    {
+        $key = self::supabaseServiceKey();
+        $headers = ['apikey' => $key];
+
+        // Modern Supabase keys ("sb_secret_...") are NOT JWTs and must only be sent in `apikey`.
+        // Legacy JWT `service_role` keys also need `Authorization: Bearer`.
+        if (! str_starts_with($key, 'sb_secret_') && ! str_starts_with($key, 'sb_publishable_')) {
+            $headers['Authorization'] = 'Bearer '.$key;
+        }
+
+        return $headers;
+    }
+
     private static function supabaseUrl(): string
     {
-        return rtrim((string) config('services.supabase.url', ''), '/');
+        $url = rtrim((string) config('services.supabase.url', ''), '/');
+
+        return preg_replace('#/rest/v1$#i', '', $url) ?? $url;
     }
 
     private static function supabaseServiceKey(): string
