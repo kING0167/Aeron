@@ -24,6 +24,11 @@ import { AdminApiService, compressImageIfNeeded, StoreSettings } from 'shared';
         <p-card header="Store Profile & Hours">
           <div class="form-stack">
             <div class="field"><label>Store Name</label><input pInputText [(ngModel)]="form.store_name" fluid /></div>
+            <div class="field">
+              <label>Storefront Website URL</label>
+              <input pInputText [(ngModel)]="form.storefront_url" placeholder="https://your-domain.com" fluid />
+              <span class="muted">Used automatically by the AI Assistant and in customer SMS tracking links. Update this when deployed.</span>
+            </div>
             <div class="field"><label>Public Contact Phone</label><input pInputText [(ngModel)]="form.store_phone" fluid /></div>
             <div class="field"><label>Owner Alert SMS Phone</label><input pInputText [(ngModel)]="form.owner_sms_phone" fluid /></div>
             <div class="field"><label>Store Address</label><input pInputText [(ngModel)]="form.store_address" fluid /></div>

@@ -3,6 +3,7 @@
 namespace App\Modules\Notifications\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Customers\Models\Customer;
 use App\Modules\Notifications\Models\SmsLog;
 use App\Modules\Notifications\Services\SmsNotificationService;
 use App\Modules\Settings\Services\AuditLogger;
@@ -31,9 +32,43 @@ class SmsLogController extends Controller
         $queued = $smsService->broadcastNewStock($data['message']);
 
         return response()->json([
-            'message' => "Queued {$queued} marketing SMS message(s) to opted-in customers.",
+            'message' => "Queued {$queued} SMS message(s) to active customers.",
             'queued_count' => $queued,
         ]);
+    }
+
+    public function sendDirect(Request $request, SmsNotificationService $smsService, AuditLogger $auditLogger): JsonResponse
+    {
+        $data = $request->validate([
+            'phone' => ['required', 'string', 'max:32'],
+            'message' => ['required', 'string', 'max:320'],
+            'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+        ]);
+
+        $customer = ! empty($data['customer_id'])
+            ? Customer::query()->find((int) $data['customer_id'])
+            : Customer::query()->where('phone', Customer::normalizePhone($data['phone']))->first();
+
+        $log = $smsService->queueSms(
+            phone: $data['phone'],
+            triggerType: 'direct_message',
+            message: trim($data['message']),
+            reference: $customer,
+        );
+
+        $freshLog = $log->fresh();
+        $auditLogger->log('sms.direct_sent', SmsLog::class, $log->id, [
+            'recipient_phone' => $log->recipient_phone,
+            'customer_id' => $customer?->id,
+            'status' => $freshLog?->status ?? $log->status,
+        ]);
+
+        $statusLabel = ($freshLog?->status ?? $log->status) === 'sent' ? 'Sent' : 'Queued';
+
+        return response()->json([
+            'message' => "{$statusLabel} SMS to {$log->recipient_phone}.",
+            'data' => $freshLog ?? $log,
+        ], 201);
     }
 
     public function destroy(SmsLog $smsLog, AuditLogger $auditLogger): JsonResponse

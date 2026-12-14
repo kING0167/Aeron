@@ -7,6 +7,7 @@ use App\Modules\Settings\Models\AuditLog;
 use App\Modules\Settings\Models\Location;
 use App\Modules\Settings\Services\AuditLogger;
 use App\Modules\Settings\Services\SettingsService;
+use App\Services\PublicUploadStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -33,6 +34,7 @@ class SettingsController extends Controller
         $data = $request->validate([
             'settings' => ['required', 'array'],
             'settings.store_name' => ['sometimes', 'string', 'max:120'],
+            'settings.storefront_url' => ['sometimes', 'nullable', 'string', 'max:255'],
             'settings.store_phone' => ['sometimes', 'string', 'max:40'],
             'settings.store_address' => ['sometimes', 'string', 'max:500'],
             'settings.owner_sms_phone' => ['sometimes', 'string', 'max:40'],
@@ -69,8 +71,8 @@ class SettingsController extends Controller
             'qr_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 
-        $path = $request->file('qr_image')->store('payment-qr', 'public');
-        $url = '/storage/'.ltrim($path, '/');
+        $stored = PublicUploadStorage::store($request->file('qr_image'), 'payment-qr');
+        $url = PublicUploadStorage::url($stored) ?? '/storage/'.ltrim($stored, '/');
         $key = $data['method'] === 'gcash' ? 'gcash_qr_url' : 'bank_qr_url';
 
         $updated = $settingsService->updateMany([$key => $url]);

@@ -4,6 +4,7 @@ namespace App\Modules\Inventory\Actions;
 
 use App\Modules\Inventory\Enums\StockMovementType;
 use App\Modules\Inventory\Models\StockMovement;
+use App\Modules\Notifications\Services\AdminNotificationService;
 use App\Modules\Settings\Models\Location;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -26,7 +27,7 @@ class CommitReservedStockAction
     ): StockMovement {
         $locId = $locationId ?? Location::defaultId();
 
-        return DB::transaction(function () use (
+        $movement = DB::transaction(function () use (
             $variantId,
             $locId,
             $quantity,
@@ -62,5 +63,9 @@ class CommitReservedStockAction
                 'created_at' => now(),
             ]);
         });
+
+        app(AdminNotificationService::class)->notifyLowStockIfNeeded($variantId, $locId);
+
+        return $movement;
     }
 }

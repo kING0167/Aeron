@@ -16,10 +16,15 @@ import { AuthService } from 'shared';
     <div class="login-shell">
       <aside class="brand-panel">
         <div class="brand-top">
-          <div class="logo-mark">VH</div>
+          <div class="logo-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2.5L21 20.5H16.8L12 10.6L7.2 20.5H3L12 2.5Z" fill="currentColor" />
+              <path d="M9.4 16.5H14.6L15.7 19H8.3L9.4 16.5Z" fill="#D4AF37" />
+            </svg>
+          </div>
           <div>
-            <div class="logo-title">Vape Hub Ops</div>
-            <div class="logo-sub">Retail · POS · Inventory · AI</div>
+            <div class="logo-title">Aeron</div>
+            <div class="logo-sub">Admin · POS · Inventory · AI</div>
           </div>
         </div>
 

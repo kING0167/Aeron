@@ -1,6 +1,8 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -10,7 +12,9 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { AdminApiService, Order, Payment } from 'shared';
+import { AdminApiService, Order, Payment, resolveRuntimeStorefrontUrl } from 'shared';
+import { LiveGpsService } from '../../services/live-gps.service';
+import { NotificationStateService } from '../../services/notification-state.service';
 
 @Component({
   selector: 'app-orders',
@@ -36,22 +40,46 @@ import { AdminApiService, Order, Payment } from 'shared';
       <p-button label="Refresh" icon="pi pi-refresh" [outlined]="true" (onClick)="loadOrders()" />
     </div>
 
-    @if (sharingOrder(); as active) {
+    @if (sharingOrders().length > 0) {
       <div class="active-gps-bar" role="status">
         <div class="active-gps-left">
           <span class="live-dot-pulse" aria-hidden="true"></span>
-          <span>
-            <strong>Live Tracking Active</strong> for <code>{{ active.order_number }}</code>
-            <span class="muted">
-              · {{ gpsPings() }} update(s)
-              @if (lastPingAt()) { · Last: {{ lastPingAt() | date: 'mediumTime' }} }
-              @if (lastAccuracy()) { · ±{{ lastAccuracy() }}m }
-            </span>
-          </span>
+          <div class="active-gps-info">
+            <div>
+              <strong>Live Tracking Active ({{ sharingOrders().length }})</strong>
+              <span class="muted">
+                · {{ gpsPings() }} ping(s)
+                @if (lastPingAt()) { · Last: {{ lastPingAt() | date: 'mediumTime' }} }
+                @if (lastAccuracy()) { · ±{{ lastAccuracy() }}m }
+              </span>
+            </div>
+            <div class="gps-order-chips">
+              @for (active of sharingOrders(); track active.id) {
+                <span class="gps-chip">
+                  <button type="button" class="gps-chip-open" (click)="openOrder(active.id)">
+                    <code>{{ active.order_number }}</code>
+                  </button>
+                  <button
+                    type="button"
+                    class="gps-chip-stop"
+                    [attr.aria-label]="'Stop sharing to ' + active.order_number"
+                    (click)="stopGps(active.id, true)"
+                  >
+                    <i class="pi pi-times" aria-hidden="true"></i>
+                  </button>
+                </span>
+              }
+            </div>
+          </div>
         </div>
         <div class="btn-row">
-          <p-button label="Open Order" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="openOrder(active.id)" />
-          <p-button label="Stop Sharing" icon="pi pi-stop" size="small" severity="danger" (onClick)="stopGps(true)" />
+          <p-button
+            [label]="sharingOrders().length > 1 ? 'Stop All' : 'Stop Sharing'"
+            icon="pi pi-stop"
+            size="small"
+            severity="danger"
+            (onClick)="stopAllGps(true)"
+          />
         </div>
       </div>
     }
@@ -229,6 +257,16 @@ import { AdminApiService, Order, Payment } from 'shared';
                   </div>
                 </div>
                 <div class="btn-row">
+                  @if (o.latitude && o.longitude) {
+                    <a
+                      [href]="'https://www.google.com/maps/dir/?api=1&destination=' + o.latitude + ',' + o.longitude + '&travelmode=driving'"
+                      target="_blank"
+                      rel="noopener"
+                      class="nav-maps-btn"
+                    >
+                      <i class="pi pi-directions" aria-hidden="true"></i> Navigate
+                    </a>
+                  }
                   @if (o.tracking_token) {
                     <p-button
                       label="Copy Tracking Link"
@@ -242,7 +280,7 @@ import { AdminApiService, Order, Payment } from 'shared';
                   @if (!isSharingFor(o.id)) {
                     <p-button label="Start Live GPS" icon="pi pi-compass" size="small" severity="success" (onClick)="startGps(o)" />
                   } @else {
-                    <p-button label="Stop Sharing" icon="pi pi-stop" size="small" severity="danger" (onClick)="stopGps(true)" />
+                    <p-button label="Stop Sharing" icon="pi pi-stop" size="small" severity="danger" (onClick)="stopGps(o.id, true)" />
                   }
                 </div>
               </div>
@@ -340,15 +378,13 @@ import { AdminApiService, Order, Payment } from 'shared';
             <div class="workflow-box">
               @if (o.status === 'placed') {
                 <p-button label="Accept & Confirm Order" icon="pi pi-check" (onClick)="changeStatus(o.id, 'confirmed')" />
-                @if (o.fulfillment_type !== 'stall_pickup') {
-                  <p-button
-                    label="Accept & Share Live Location"
-                    icon="pi pi-compass"
-                    severity="success"
-                    [outlined]="true"
-                    (onClick)="acceptAndShareLocation(o.id)"
-                  />
-                }
+                <p-button
+                  label="Accept & Share Live Location"
+                  icon="pi pi-compass"
+                  severity="success"
+                  [outlined]="true"
+                  (onClick)="acceptAndShareLocation(o.id)"
+                />
                 <p-button label="Reject / Cancel" icon="pi pi-times" severity="danger" [outlined]="true" (onClick)="changeStatus(o.id, 'cancelled', 'Rejected by store owner')" />
               }
               @if (o.status === 'confirmed') {
@@ -447,7 +483,22 @@ import { AdminApiService, Order, Payment } from 'shared';
       padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: 10px;
       background: #ecfdf5; border: 1px solid #6ee7b7; font-size: 0.86rem;
     }
-    .active-gps-left { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+    .active-gps-left { display: flex; align-items: flex-start; gap: 0.65rem; flex-wrap: wrap; color: #065f46; }
+    .active-gps-info { display: flex; flex-direction: column; gap: 0.45rem; }
+    .gps-order-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .gps-chip {
+      display: inline-flex; align-items: center; border-radius: 999px;
+      background: #ffffff; border: 1px solid #6ee7b7; overflow: hidden;
+    }
+    .gps-chip-open {
+      border: none; background: transparent; padding: 0.22rem 0.55rem; color: #065f46; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+      &:hover { background: #d1fae5; }
+    }
+    .gps-chip-stop {
+      border: none; border-left: 1px solid #a7f3d0; background: transparent; padding: 0.22rem 0.45rem; color: #dc2626; font-size: 0.68rem; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      &:hover { background: #fee2e2; }
+    }
     .live-dot-pulse {
       width: 9px; height: 9px; border-radius: 999px; background: #10b981;
       box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25); flex-shrink: 0;
@@ -474,6 +525,12 @@ import { AdminApiService, Order, Payment } from 'shared';
       input { flex: 1 1 200px; }
     }
     .maps-link { color: #1e40af; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .nav-maps-btn {
+      display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.42rem 0.72rem;
+      border-radius: 6px; border: 1px solid #1d4ed8; background: #eff6ff; color: #1e40af;
+      font-size: 0.82rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+      &:hover { background: #dbeafe; }
+    }
     .payment-card { border: 1px solid var(--surface-border); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0.5rem; }
     .proof-img { max-height: 180px; border-radius: 6px; border: 1px solid #cbd5e1; }
     .item-row { display: flex; justify-content: space-between; align-items: center; gap: 0.65rem; padding: 0.35rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; }
@@ -487,17 +544,21 @@ import { AdminApiService, Order, Payment } from 'shared';
 })
 export class OrdersComponent implements OnInit, OnDestroy {
   private readonly api = inject(AdminApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly toast = inject(MessageService);
   private readonly confirm = inject(ConfirmationService);
+  private readonly liveGps = inject(LiveGpsService);
+  private readonly notifState = inject(NotificationStateService);
 
   readonly orders = signal<Order[]>([]);
   readonly selectedOrder = signal<Order | null>(null);
-  readonly sharingOrder = signal<Order | null>(null);
-  readonly gpsPings = signal(0);
-  readonly lastPingAt = signal<string | null>(null);
-  readonly lastAccuracy = signal<number | null>(null);
-  readonly gpsFallbackNote = signal<string | null>(null);
-  readonly sendingManualPin = signal(false);
+  readonly sharingOrders = this.liveGps.sharingOrders;
+  readonly gpsPings = this.liveGps.gpsPings;
+  readonly lastPingAt = this.liveGps.lastPingAt;
+  readonly lastAccuracy = this.liveGps.lastAccuracy;
+  readonly gpsFallbackNote = this.liveGps.gpsFallbackNote;
+  readonly sendingManualPin = this.liveGps.sendingManualPin;
 
   channelFilter = '';
   statusFilter = '';
@@ -511,9 +572,18 @@ export class OrdersComponent implements OnInit, OnDestroy {
   issueReplacement = true;
   returnItems: Array<{ order_item_id: number; label: string; max: number; quantity: number; disposition: 'restock' | 'damaged' }> = [];
 
-  private gpsWatchId: number | null = null;
-  private lastSentAtMs = 0;
-  private lastManualCoord: { lat: number; lng: number } | null = null;
+  private querySub?: Subscription;
+  private lastSeenOrderTick = this.notifState.newOrderTick();
+
+  constructor() {
+    effect(() => {
+      const tick = this.notifState.newOrderTick();
+      if (tick > this.lastSeenOrderTick) {
+        this.lastSeenOrderTick = tick;
+        this.loadOrders();
+      }
+    });
+  }
 
   readonly channelOptions = [
     { label: 'All Channels', value: '' },
@@ -540,14 +610,25 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadOrders();
+    this.querySub = this.route.queryParamMap.subscribe((params) => {
+      const orderIdParam = params.get('orderId');
+      if (orderIdParam) {
+        const parsed = Number(orderIdParam);
+        if (!Number.isNaN(parsed) && parsed > 0) {
+          this.openOrder(parsed);
+          void this.router.navigate([], { relativeTo: this.route, queryParams: { orderId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        }
+      }
+    });
   }
 
   ngOnDestroy(): void {
-    this.stopGps(false);
+    this.querySub?.unsubscribe();
+    // Live GPS stays active in LiveGpsService even when navigating away from Orders
   }
 
   isSharingFor(orderId: number): boolean {
-    return this.sharingOrder()?.id === orderId;
+    return this.liveGps.isSharingFor(orderId);
   }
 
   loadOrders(): void {
@@ -588,7 +669,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
         this.api.deleteOrder(order.id).subscribe({
           next: (res) => {
             if (this.isSharingFor(order.id)) {
-              this.stopGps(false);
+              this.stopGps(order.id, false);
             }
             if (this.selectedOrder()?.id === order.id) {
               this.detailDialog = false;
@@ -596,6 +677,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
             }
             this.toast.add({ severity: 'info', summary: 'Order Deleted', detail: res.message });
             this.loadOrders();
+            this.notifState.refresh(false);
           },
           error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete order.' }),
         });
@@ -609,6 +691,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
         this.toast.add({ severity: approved ? 'success' : 'warn', summary: 'Payment Updated', detail: approved ? 'Marked paid.' : 'Rejected.' });
         this.openOrder(this.selectedOrder()!.id);
         this.loadOrders();
+        this.notifState.refresh(false);
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed.' }),
     });
@@ -617,11 +700,15 @@ export class OrdersComponent implements OnInit, OnDestroy {
   changeStatus(orderId: number, status: string, note?: string, idVerified = false, startTrackingAfter = false): void {
     this.api.updateOrderStatus(orderId, { status, note, id_verified: idVerified }).subscribe({
       next: (res) => {
-        if ((status === 'delivered' || status === 'failed_delivery' || status === 'cancelled') && this.isSharingFor(orderId)) {
-          this.stopGps(false);
+        if (
+          (status === 'delivered' || status === 'ready_for_pickup' || status === 'failed_delivery' || status === 'cancelled') &&
+          this.isSharingFor(orderId)
+        ) {
+          this.stopGps(orderId, false);
         }
         this.selectedOrder.set(res.data);
         this.loadOrders();
+        this.notifState.refresh(false);
         this.toast.add({ severity: 'success', summary: 'Order Updated', detail: `Status is now ${status.replace('_', ' ')}.` });
         if (startTrackingAfter) {
           this.startGps(res.data);
@@ -665,16 +752,14 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   copyTrackingLink(order: Order): void {
     if (!order.tracking_token) return;
-    const isTunnel = window.location.hostname.endsWith('.trycloudflare.com');
-    const url = isTunnel
-      ? `/track/${order.tracking_token}`
-      : `${window.location.protocol}//${window.location.hostname}:4200/track/${order.tracking_token}`;
+    const base = resolveRuntimeStorefrontUrl();
+    const url = `${base}/track/${order.tracking_token}`;
     if (navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(url).then(() => {
         this.toast.add({
           severity: 'info',
-          summary: isTunnel ? 'Tracking Path Copied' : 'Tracking Link Copied',
-          detail: isTunnel ? `Append ${url} to your Storefront tunnel URL` : url,
+          summary: 'Tracking Link Copied',
+          detail: url,
         });
       });
     } else {
@@ -683,122 +768,23 @@ export class OrdersComponent implements OnInit, OnDestroy {
   }
 
   startGps(order: Order): void {
-    this.gpsFallbackNote.set(null);
-
-    if (!window.isSecureContext) {
-      this.gpsFallbackNote.set(
-        'Automatic phone GPS requires HTTPS (works on localhost or your deployed HTTPS domain). On HTTP LAN, open "Manual / Test Location Update" below to move your pin live on the customer map.',
-      );
-      return;
-    }
-
-    if (!navigator.geolocation) {
-      this.gpsFallbackNote.set('Browser geolocation is unavailable on this device. Use Manual Location Update below.');
-      return;
-    }
-
-    if (this.gpsWatchId !== null) {
-      this.stopGps(false);
-    }
-
-    this.sharingOrder.set(order);
-    this.gpsPings.set(0);
-    this.lastPingAt.set(null);
-    this.lastAccuracy.set(null);
-    this.lastSentAtMs = 0;
-
-    this.gpsWatchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        const now = Date.now();
-        if (this.lastSentAtMs > 0 && now - this.lastSentAtMs < 3500) {
-          return;
-        }
-        this.lastSentAtMs = now;
-        this.pushLocationPing(order, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
-      },
-      (err) => {
-        if (err.code === err.PERMISSION_DENIED) {
-          this.gpsFallbackNote.set(
-            'Location access was denied. Allow Location for this site in your browser bar, or use Manual Location Update below.',
-          );
-        } else {
-          this.gpsFallbackNote.set('Could not get GPS fix right now. Try again or use Manual Location Update below.');
-        }
-        this.stopGps(false);
-      },
-      { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 },
-    );
+    this.liveGps.startGps(order);
   }
 
-  stopGps(clearRemote = true): void {
-    const active = this.sharingOrder();
-    if (this.gpsWatchId !== null && navigator.geolocation) {
-      navigator.geolocation.clearWatch(this.gpsWatchId);
-      this.gpsWatchId = null;
-    }
-    this.sharingOrder.set(null);
-    this.gpsPings.set(0);
-    this.lastPingAt.set(null);
-    this.lastAccuracy.set(null);
-    this.lastManualCoord = null;
+  stopGps(orderId: number, clearRemote = true): void {
+    this.liveGps.stopGpsForOrder(orderId, clearRemote);
+  }
 
-    if (clearRemote && active) {
-      this.api.stopDeliveryLocation(active.id).subscribe({
-        next: () => {
-          this.toast.add({ severity: 'info', summary: 'Live Sharing Stopped', detail: 'Your location pin has been removed from the customer map.' });
-        },
-      });
-    }
+  stopAllGps(clearRemote = true): void {
+    this.liveGps.stopAll(clearRemote);
   }
 
   async sendLandmarkLocation(order: Order): Promise<void> {
-    const q = this.manualLandmark.trim();
-    if (q.length < 2) return;
-    this.sendingManualPin.set(true);
-    try {
-      const hasArea = /\b(baguio|la trinidad|benguet)\b/i.test(q);
-      const query = hasArea ? q : `${q}, Baguio City`;
-      const url =
-        'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ph&viewbox=120.52,16.47,120.66,16.34&limit=1&q=' +
-        encodeURIComponent(query);
-      const resp = await fetch(url, { headers: { Accept: 'application/json' } });
-      const data = (await resp.json()) as Array<{ lat: string; lon: string; display_name: string }>;
-      if (!Array.isArray(data) || data.length === 0) {
-        this.toast.add({ severity: 'warn', summary: 'Not Found', detail: `Could not locate "${q}" in Baguio City.` });
-        return;
-      }
-      const lat = Number(data[0].lat);
-      const lng = Number(data[0].lon);
-      this.lastManualCoord = { lat, lng };
-      this.sharingOrder.set(order);
-      this.pushLocationPing(order, lat, lng, 15);
-      this.toast.add({ severity: 'success', summary: 'Location Sent', detail: `Customer map updated to ${q}.` });
-    } catch {
-      this.toast.add({ severity: 'error', summary: 'Lookup Failed', detail: 'Could not reach map search service.' });
-    } finally {
-      this.sendingManualPin.set(false);
-    }
+    await this.liveGps.sendLandmarkLocation(order, this.manualLandmark);
   }
 
   nudgeTowardCustomer(order: Order): void {
-    if (!order.latitude || !order.longitude) return;
-    const start = this.lastManualCoord ?? { lat: 16.4023, lng: 120.596 };
-    const nextLat = start.lat + (Number(order.latitude) - start.lat) * 0.35;
-    const nextLng = start.lng + (Number(order.longitude) - start.lng) * 0.35;
-    this.lastManualCoord = { lat: nextLat, lng: nextLng };
-    this.sharingOrder.set(order);
-    this.pushLocationPing(order, nextLat, nextLng, 10);
-    this.toast.add({ severity: 'info', summary: 'Pin Moved Closer', detail: 'Customer tracking map updated.' });
-  }
-
-  private pushLocationPing(order: Order, lat: number, lng: number, accuracy?: number): void {
-    this.api.sendDeliveryLocation(order.id, lat, lng, accuracy).subscribe({
-      next: () => {
-        this.gpsPings.update((n) => n + 1);
-        this.lastPingAt.set(new Date().toISOString());
-        this.lastAccuracy.set(accuracy ? Math.round(accuracy) : null);
-      },
-    });
+    this.liveGps.nudgeTowardCustomer(order);
   }
 
   openReturnDialog(o: Order): void {

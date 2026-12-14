@@ -1,6 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -12,6 +13,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shared';
+import { NotificationStateService } from '../../services/notification-state.service';
 
 @Component({
   selector: 'app-inventory',
@@ -490,8 +492,10 @@ import { AdminApiService, InventoryRecord, StockMovement, Stocktake } from 'shar
 })
 export class InventoryComponent implements OnInit {
   private readonly api = inject(AdminApiService);
+  private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(MessageService);
   private readonly confirm = inject(ConfirmationService);
+  private readonly notifState = inject(NotificationStateService);
 
   readonly items = signal<InventoryRecord[]>([]);
   readonly allInventory = signal<InventoryRecord[]>([]);
@@ -544,7 +548,12 @@ export class InventoryComponent implements OnInit {
   adjustForm = { variant_id: 0, quantity: 0, reason: '' };
 
   ngOnInit(): void {
-    this.loadAll();
+    this.route.queryParamMap.subscribe((params) => {
+      if (params.get('lowStock') === '1') {
+        this.lowStockOnly = true;
+      }
+      this.loadAll();
+    });
   }
 
   loadAll(): void {
@@ -594,6 +603,7 @@ export class InventoryComponent implements OnInit {
         this.adjustDialog = false;
         this.toast.add({ severity: 'success', summary: 'Adjusted', detail: 'Stock movement recorded.' });
         this.loadAll();
+        this.notifState.refresh(false);
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Invalid adjustment.' }),
     });
@@ -678,6 +688,7 @@ export class InventoryComponent implements OnInit {
         this.stocktakeNotes = '';
         this.toast.add({ severity: 'success', summary: 'Stocktake Saved', detail: 'Adjustments posted for all discrepancies.' });
         this.loadAll();
+        this.notifState.refresh(false);
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed to save stocktake.' }),
     });

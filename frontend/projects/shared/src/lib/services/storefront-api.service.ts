@@ -24,9 +24,9 @@ export class StorefrontApiService {
     return this.http.post<{ data: any; tracking_token: string }>(`${this.base}/checkout`, formData);
   }
 
-  lookupOrder(orderNumber: string, phone: string): Observable<{ data: any }> {
+  lookupOrder(orderNumber: string): Observable<{ data: any }> {
     return this.http.get<{ data: any }>(`${this.base}/orders/lookup`, {
-      params: { order_number: orderNumber, phone },
+      params: { order_number: orderNumber.trim() },
     });
   }
 

@@ -61,12 +61,11 @@ it('hides out-of-stock variants on storefront and runs full guest checkout, deli
         'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
     ])->assertUnprocessable()->assertJsonValidationErrors(['birthdate_declared']);
 
-    // Valid guest checkout with GCash proof screenshot (2 x 500 = 1000 < 1500 => +60 delivery fee = 1060)
+    // Valid guest checkout without birthday input + GCash proof screenshot (2 x 500 = 1000 < 1500 => +60 delivery fee = 1060)
     $proof = UploadedFile::fake()->image('gcash.jpg', 300, 300);
     $placed = $this->post('/api/v1/storefront/checkout', [
         'customer_name' => 'Maria Santos',
         'customer_phone' => '+63 917 888 9999',
-        'birthdate_declared' => '1998-05-15',
         'delivery_address' => 'Makati Ave',
         'latitude' => 14.5547,
         'longitude' => 121.0244,
@@ -204,6 +203,12 @@ it('allows guest self-cancellation while placed and blocks blacklisted phone num
         'payment_method' => 'cod',
         'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
     ])->assertUnprocessable()->assertJsonValidationErrors(['customer_phone']);
+
+    // Owner deletes the customer record while preserving historical order records
+    Sanctum::actingAs($owner);
+    $this->deleteJson("/api/v1/admin/customers/{$customer->id}")->assertOk();
+    $this->assertDatabaseMissing('customers', ['id' => $customer->id]);
+    $this->assertDatabaseHas('orders', ['id' => $placed['id'], 'customer_id' => null]);
 });
 
 it('deletes orders cleanly and releases reserved or in-flight stock', function (): void {

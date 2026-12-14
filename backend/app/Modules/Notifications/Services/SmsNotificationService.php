@@ -60,7 +60,7 @@ class SmsNotificationService
             return null;
         }
 
-        $storefrontUrl = rtrim((string) env('FRONTEND_STOREFRONT_URL', 'http://localhost:4200'), '/');
+        $storefrontUrl = $this->storefrontBaseUrl();
         $trackUrl = "{$storefrontUrl}/track/{$order->tracking_token}";
         $msg = "Your order {$order->order_number} is now out for delivery! Please have a valid 18+ ID ready. Track live: {$trackUrl}";
 
@@ -73,7 +73,7 @@ class SmsNotificationService
             return null;
         }
 
-        $storefrontUrl = rtrim((string) env('FRONTEND_STOREFRONT_URL', 'http://localhost:4200'), '/');
+        $storefrontUrl = $this->storefrontBaseUrl();
         $trackUrl = "{$storefrontUrl}/track/{$order->tracking_token}";
         $stall = $order->delivery_address ?: $this->settings->getString('pickup_stall_location', 'our drop-off stall');
         $msg = "Your order {$order->order_number} is dropped off and ready for pickup at {$stall}. Please bring a valid 18+ ID. Track: {$trackUrl}";
@@ -96,8 +96,9 @@ class SmsNotificationService
     public function broadcastNewStock(string $message, ?Model $reference = null): int
     {
         $customers = Customer::query()
-            ->where('sms_opt_in', true)
             ->where('is_blocked', false)
+            ->whereNotNull('phone')
+            ->where('phone', '!=', '')
             ->get();
 
         foreach ($customers as $customer) {
@@ -105,5 +106,15 @@ class SmsNotificationService
         }
 
         return $customers->count();
+    }
+
+    private function storefrontBaseUrl(): string
+    {
+        $configured = trim($this->settings->getString('storefront_url', ''));
+        if ($configured !== '') {
+            return rtrim($configured, '/');
+        }
+
+        return rtrim((string) env('FRONTEND_STOREFRONT_URL', 'http://localhost:4200'), '/');
     }
 }

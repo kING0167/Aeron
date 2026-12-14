@@ -5,6 +5,7 @@ namespace App\Modules\Inventory\Actions;
 use App\Modules\Inventory\Enums\StockMovementType;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Models\StockMovement;
+use App\Modules\Notifications\Services\AdminNotificationService;
 use App\Modules\Settings\Models\Location;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -31,7 +32,7 @@ class RecordStockMovementAction
 
         $locId = $locationId ?? Location::defaultId();
 
-        return DB::transaction(function () use (
+        $movement = DB::transaction(function () use (
             $variantId,
             $locId,
             $type,
@@ -76,6 +77,12 @@ class RecordStockMovementAction
                 'created_at' => now(),
             ]);
         });
+
+        if ($quantity < 0) {
+            app(AdminNotificationService::class)->notifyLowStockIfNeeded($variantId, $locId);
+        }
+
+        return $movement;
     }
 
     public function lockOrCreateInventory(int $variantId, int $locationId): Inventory

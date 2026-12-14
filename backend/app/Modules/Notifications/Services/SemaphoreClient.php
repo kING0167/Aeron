@@ -12,8 +12,8 @@ class SemaphoreClient
      */
     public function send(string $phone, string $message): array
     {
-        $apiKey = (string) config('services.semaphore.api_key', env('SEMAPHORE_API_KEY', ''));
-        $senderName = (string) config('services.semaphore.sender_name', env('SEMAPHORE_SENDER_NAME', ''));
+        $apiKey = trim((string) config('services.semaphore.api_key', ''));
+        $senderName = trim((string) config('services.semaphore.sender_name', ''));
 
         if ($apiKey === '') {
             Log::info('[SMS Simulated]', ['to' => $phone, 'message' => $message]);

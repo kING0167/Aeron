@@ -9,6 +9,7 @@ use App\Modules\Customers\Http\Controllers\CustomerController;
 use App\Modules\Expenses\Http\Controllers\ExpenseController;
 use App\Modules\Inventory\Http\Controllers\InventoryController;
 use App\Modules\Inventory\Http\Controllers\StocktakeController;
+use App\Modules\Notifications\Http\Controllers\AdminNotificationController;
 use App\Modules\Notifications\Http\Controllers\SmsLogController;
 use App\Modules\Orders\Http\Controllers\AdminOrderController;
 use App\Modules\Orders\Http\Controllers\StorefrontController;
@@ -61,6 +62,15 @@ Route::prefix('v1')->group(function (): void {
                 'status' => 'authorized',
                 'user' => request()->user()->email,
             ]);
+        });
+
+        // In-App Admin Notifications & Live Sidebar Badges
+        Route::prefix('notifications')->group(function (): void {
+            Route::get('/', [AdminNotificationController::class, 'index']);
+            Route::post('/read-all', [AdminNotificationController::class, 'markAllRead']);
+            Route::delete('/clear-read', [AdminNotificationController::class, 'clearRead']);
+            Route::post('/{notification}/read', [AdminNotificationController::class, 'markRead']);
+            Route::delete('/{notification}', [AdminNotificationController::class, 'destroy']);
         });
 
         // Dashboard & Reports
@@ -145,10 +155,12 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/customers/{customer}', [CustomerController::class, 'show'])->middleware('permission:customers.view');
         Route::post('/customers/{customer}/block', [CustomerController::class, 'block'])->middleware('permission:customers.manage');
         Route::post('/customers/{customer}/unblock', [CustomerController::class, 'unblock'])->middleware('permission:customers.manage');
+        Route::delete('/customers/{customer}', [CustomerController::class, 'destroy'])->middleware('permission:customers.manage');
 
         // SMS Notifications
         Route::get('/sms/logs', [SmsLogController::class, 'index'])->middleware('permission:notifications.manage');
         Route::post('/sms/broadcast-new-stock', [SmsLogController::class, 'broadcastNewStock'])->middleware('permission:notifications.manage');
+        Route::post('/sms/send-direct', [SmsLogController::class, 'sendDirect'])->middleware('permission:notifications.manage');
         Route::delete('/sms/logs/{smsLog}', [SmsLogController::class, 'destroy'])->middleware('permission:notifications.manage');
 
         // Settings & Audit Logs

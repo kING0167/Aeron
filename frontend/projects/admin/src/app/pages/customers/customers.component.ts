@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -33,7 +33,6 @@ import { AdminApiService, Customer } from 'shared';
             <th>Phone</th>
             <th>Orders</th>
             <th>Total Spent</th>
-            <th>SMS Opt-In</th>
             <th>Status</th>
             <th>Actions</th>
           </tr>
@@ -44,7 +43,6 @@ import { AdminApiService, Customer } from 'shared';
             <td><code>{{ c.phone }}</code></td>
             <td class="mono">{{ c.orders_count ?? 0 }}</td>
             <td class="mono">{{ +(c.total_spent || 0) | currency: 'PHP':'symbol':'1.2-2' }}</td>
-            <td><p-tag [value]="c.sms_opt_in ? 'Opted In' : 'No'" [severity]="c.sms_opt_in ? 'success' : 'secondary'" /></td>
             <td>
               @if (c.is_blocked) {
                 <p-tag value="BLOCKED" severity="danger" />
@@ -61,12 +59,20 @@ import { AdminApiService, Customer } from 'shared';
                 } @else {
                   <p-button label="Unblock" icon="pi pi-check" size="small" severity="success" [text]="true" (onClick)="unblock(c)" />
                 }
+                <p-button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  [text]="true"
+                  size="small"
+                  [ariaLabel]="'Delete customer ' + c.name"
+                  (onClick)="deleteCustomer(c)"
+                />
               </div>
             </td>
           </tr>
         </ng-template>
         <ng-template #emptymessage>
-          <tr><td colspan="7" class="empty-cell">No customers found yet.</td></tr>
+          <tr><td colspan="6" class="empty-cell">No customers found yet.</td></tr>
         </ng-template>
       </p-table>
     </div>
@@ -99,10 +105,6 @@ import { AdminApiService, Customer } from 'shared';
               <span class="muted">Total Spent</span>
               <strong class="mono">{{ +(c.total_spent || 0) | currency: 'PHP':'symbol':'1.2-2' }}</strong>
             </div>
-            <div class="stat-box">
-              <span class="muted">SMS Alerts</span>
-              <p-tag [value]="c.sms_opt_in ? 'Opted In' : 'No'" [severity]="c.sms_opt_in ? 'success' : 'secondary'" />
-            </div>
           </div>
 
           <div class="m-card-actions">
@@ -112,6 +114,7 @@ import { AdminApiService, Customer } from 'shared';
             } @else {
               <p-button label="Unblock" icon="pi pi-check" size="small" severity="success" [text]="true" (onClick)="unblock(c)" />
             }
+            <p-button label="Delete" icon="pi pi-trash" size="small" severity="danger" [text]="true" (onClick)="deleteCustomer(c)" />
           </div>
         </div>
       } @empty {
@@ -183,7 +186,7 @@ import { AdminApiService, Customer } from 'shared';
     .muted { font-size: 0.78rem; color: var(--text-secondary); }
     .phone-row { margin-top: 0.2rem; }
     .block-note { font-size: 0.8rem; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 7px; padding: 0.45rem 0.65rem; }
-    .cust-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0.55rem 0; border-top: 1px solid var(--surface-border); border-bottom: 1px solid var(--surface-border); }
+    .cust-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; padding: 0.55rem 0; border-top: 1px solid var(--surface-border); border-bottom: 1px solid var(--surface-border); }
     .stat-box { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; strong { font-size: 0.92rem; } }
     .field { display: flex; flex-direction: column; gap: 0.35rem; label { font-size: 0.85rem; font-weight: 600; } }
   `,
@@ -191,6 +194,7 @@ import { AdminApiService, Customer } from 'shared';
 export class CustomersComponent implements OnInit {
   private readonly api = inject(AdminApiService);
   private readonly toast = inject(MessageService);
+  private readonly confirm = inject(ConfirmationService);
 
   readonly customers = signal<Customer[]>([]);
   readonly selectedCustomer = signal<Customer | null>(null);
@@ -238,6 +242,37 @@ export class CustomersComponent implements OnInit {
     this.api.unblockCustomer(c.id).subscribe(() => {
       this.toast.add({ severity: 'success', summary: 'Unblocked', detail: `${c.phone} unblocked.` });
       this.load();
+    });
+  }
+
+  deleteCustomer(c: Customer): void {
+    const orderNote =
+      (c.orders_count ?? 0) > 0
+        ? ` Their ${c.orders_count} historical order record(s) will remain intact in Orders & Reports.`
+        : '';
+
+    this.confirm.confirm({
+      header: 'Delete Customer',
+      message: `Permanently delete "${c.name}" (${c.phone}) from Customers & Blocklist?${orderNote}`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.deleteCustomer(c.id).subscribe({
+          next: (res) => {
+            if (this.selectedCustomer()?.id === c.id) {
+              this.historyDialog = false;
+              this.selectedCustomer.set(null);
+            }
+            this.toast.add({ severity: 'info', summary: 'Customer Deleted', detail: res.message });
+            this.load();
+          },
+          error: (err) =>
+            this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not delete customer.' }),
+        });
+      },
     });
   }
 }

@@ -40,8 +40,24 @@ return [
         'sender_name' => env('SEMAPHORE_SENDER_NAME', ''),
     ],
 
+    'ai' => [
+        'provider' => env('AI_PROVIDER', 'ollama'),
+    ],
+
     'ollama' => [
         'url' => env('OLLAMA_BASE_URL', 'http://127.0.0.1:11434'),
+    ],
+
+    'gemini' => [
+        'api_key' => env('GEMINI_API_KEY', ''),
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+    ],
+
+    'supabase' => [
+        'url' => env('SUPABASE_URL', ''),
+        'service_key' => env('SUPABASE_SERVICE_KEY', ''),
+        'storage_bucket' => env('SUPABASE_STORAGE_BUCKET', 'aeron-uploads'),
     ],
 
 ];

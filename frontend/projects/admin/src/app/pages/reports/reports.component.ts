@@ -9,7 +9,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
-import { AdminApiService, SmsLog } from 'shared';
+import { AdminApiService, Customer, SmsLog } from 'shared';
 
 @Component({
   selector: 'app-reports',
@@ -180,9 +180,97 @@ import { AdminApiService, SmsLog } from 'shared';
         </p-tabpanel>
 
         <p-tabpanel value="2">
-          <div class="broadcast-box">
-            <input pInputText [(ngModel)]="broadcastMsg" placeholder="Factual restock notice for opted-in customers (RA 11900 compliant)..." class="broadcast-input" />
-            <p-button label="Send to Opted-In Customers" icon="pi pi-send" (onClick)="sendBroadcast()" [disabled]="!broadcastMsg.trim()" />
+          <div class="sms-composer ops-panel">
+            <div class="sms-mode-row" role="tablist" aria-label="SMS recipient mode">
+              <button
+                type="button"
+                class="mode-pill"
+                [class.active]="smsMode === 'direct'"
+                (click)="smsMode = 'direct'"
+              >
+                <i class="pi pi-user" aria-hidden="true"></i>
+                Direct to Customer
+              </button>
+              <button
+                type="button"
+                class="mode-pill"
+                [class.active]="smsMode === 'broadcast'"
+                (click)="smsMode = 'broadcast'"
+              >
+                <i class="pi pi-users" aria-hidden="true"></i>
+                Broadcast to All Active Customers
+              </button>
+            </div>
+
+            @if (smsMode === 'direct') {
+              <div class="direct-grid">
+                <div class="composer-field">
+                  <label>Pick Customer (optional)</label>
+                  <p-select
+                    [options]="customerOptions()"
+                    [(ngModel)]="selectedCustomerId"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Select a customer..."
+                    [filter]="true"
+                    [showClear]="true"
+                    (onChange)="onCustomerSelected($event.value)"
+                    fluid
+                  />
+                </div>
+                <div class="composer-field">
+                  <label for="directPhone">Mobile Number *</label>
+                  <input
+                    pInputText
+                    id="directPhone"
+                    type="tel"
+                    inputmode="tel"
+                    [(ngModel)]="directPhone"
+                    placeholder="0917XXXXXXX"
+                    fluid
+                  />
+                </div>
+              </div>
+              <div class="broadcast-box">
+                <textarea
+                  [(ngModel)]="directMsg"
+                  rows="1"
+                  maxlength="320"
+                  placeholder="Type direct SMS message to this customer..."
+                  class="sms-textarea"
+                  (input)="autoResize($event)"
+                  (keydown)="onSmsKeydown($event, 'direct')"
+                ></textarea>
+                <p-button
+                  label="Send Direct SMS"
+                  icon="pi pi-send"
+                  [loading]="sendingSms()"
+                  [disabled]="!directPhone.trim() || !directMsg.trim() || sendingSms()"
+                  (onClick)="sendDirect()"
+                />
+              </div>
+              <div class="char-meta">{{ directMsg.length }} / 320 characters · Enter to send, Shift+Enter for new line</div>
+            } @else {
+              <div class="broadcast-box">
+                <textarea
+                  [(ngModel)]="broadcastMsg"
+                  rows="1"
+                  maxlength="320"
+                  placeholder="Factual restock notice for active customers (RA 11900 compliant)..."
+                  class="sms-textarea"
+                  (input)="autoResize($event)"
+                  (keydown)="onSmsKeydown($event, 'broadcast')"
+                ></textarea>
+                <p-button
+                  label="Send to All Customers"
+                  icon="pi pi-send"
+                  [loading]="sendingSms()"
+                  [disabled]="!broadcastMsg.trim() || sendingSms()"
+                  (onClick)="sendBroadcast()"
+                />
+              </div>
+              <div class="char-meta">{{ broadcastMsg.length }} / 320 characters · Sends to all unblocked customers with a phone number.</div>
+            }
           </div>
 
           <div class="desktop-table">
@@ -235,7 +323,7 @@ import { AdminApiService, SmsLog } from 'shared';
               <div class="empty-box">
                 <i class="pi pi-send" aria-hidden="true"></i>
                 <strong>No SMS logs yet</strong>
-                <p>Order updates, low-stock alerts, and opt-in restock notices will appear here.</p>
+                <p>Order updates, low-stock alerts, and customer restock notices will appear here.</p>
               </div>
             }
           </div>
@@ -289,6 +377,43 @@ import { AdminApiService, SmsLog } from 'shared';
     .expense { color: #dc2626; }
     .muted { font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.2rem; }
     .broadcast-input { flex: 1 1 240px; min-width: 0; }
+    .sms-textarea {
+      flex: 1 1 240px;
+      min-width: 0;
+      min-height: 40px;
+      max-height: 160px;
+      padding: 0.55rem 0.78rem;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      resize: none;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+      &:focus {
+        outline: none;
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 2px rgba(30, 64, 175, 0.14);
+      }
+    }
+    .sms-composer { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; .broadcast-box { margin-bottom: 0; } }
+    .sms-mode-row { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+    .mode-pill {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.42rem 0.85rem; border-radius: 999px;
+      border: 1px solid var(--surface-border); background: #f8fafc; color: var(--text-secondary);
+      font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      &.active { background: #1e40af; border-color: #1e40af; color: #ffffff; }
+    }
+    .direct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+    @media (max-width: 640px) { .direct-grid { grid-template-columns: 1fr; } }
+    .composer-field { display: flex; flex-direction: column; gap: 0.25rem; label { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); } }
+    .char-meta { font-size: 0.74rem; color: var(--text-secondary); }
     .rep-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; div { display: flex; flex-direction: column; gap: 0.15rem; strong { font-size: 0.85rem; } } }
     .sms-body { font-size: 0.86rem; color: var(--text-primary); line-height: 1.4; overflow-wrap: anywhere; }
     .ch-row { display: flex; justify-content: space-between; font-size: 0.9rem; padding: 0.2rem 0; }
@@ -302,11 +427,31 @@ export class ReportsComponent implements OnInit {
   readonly report = signal<any>(null);
   readonly bestSellers = signal<any[]>([]);
   readonly smsLogs = signal<SmsLog[]>([]);
+  readonly customers = signal<Customer[]>([]);
+  readonly sendingSms = signal(false);
 
   period = 'daily';
   fromDate = '';
   toDate = '';
+  smsMode: 'direct' | 'broadcast' = 'direct';
+  selectedCustomerId: number | null = null;
+  directPhone = '';
+  directMsg = '';
   broadcastMsg = '';
+
+  customerOptions(): Array<{ label: string; value: number }> {
+    return this.customers()
+      .filter((c) => !c.is_blocked && Boolean(c.phone))
+      .map((c) => ({ label: `${c.name} — ${c.phone}`, value: c.id }));
+  }
+
+  onCustomerSelected(customerId: number | null): void {
+    if (!customerId) return;
+    const match = this.customers().find((c) => c.id === customerId);
+    if (match?.phone) {
+      this.directPhone = match.phone;
+    }
+  }
 
   readonly periodOptions = [
     { label: 'Daily', value: 'daily' },
@@ -318,6 +463,7 @@ export class ReportsComponent implements OnInit {
     this.loadReport();
     this.api.getBestSellers(30, 15).subscribe((r) => this.bestSellers.set(r.data));
     this.loadSms();
+    this.api.getCustomers('').subscribe((r) => this.customers.set(r.data));
   }
 
   loadReport(): void {
@@ -330,14 +476,61 @@ export class ReportsComponent implements OnInit {
     this.api.getSmsLogs().subscribe((r) => this.smsLogs.set(r.data));
   }
 
+  autoResize(event: Event): void {
+    const el = event.target as HTMLTextAreaElement | null;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }
+
+  onSmsKeydown(event: KeyboardEvent, mode: 'direct' | 'broadcast'): void {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      if (mode === 'direct') {
+        this.sendDirect();
+      } else {
+        this.sendBroadcast();
+      }
+    }
+  }
+
+  sendDirect(): void {
+    if (!this.directPhone.trim() || !this.directMsg.trim()) return;
+    this.sendingSms.set(true);
+    this.api
+      .sendDirectSms({
+        phone: this.directPhone.trim(),
+        message: this.directMsg.trim(),
+        customer_id: this.selectedCustomerId,
+      })
+      .subscribe({
+        next: (res) => {
+          this.sendingSms.set(false);
+          this.directMsg = '';
+          this.toast.add({ severity: 'success', summary: 'Direct SMS Sent', detail: res.message });
+          this.loadSms();
+        },
+        error: (err) => {
+          this.sendingSms.set(false);
+          this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed to send SMS.' });
+        },
+      });
+  }
+
   sendBroadcast(): void {
-    this.api.broadcastNewStockSms(this.broadcastMsg).subscribe({
+    if (!this.broadcastMsg.trim()) return;
+    this.sendingSms.set(true);
+    this.api.broadcastNewStockSms(this.broadcastMsg.trim()).subscribe({
       next: (res) => {
+        this.sendingSms.set(false);
         this.broadcastMsg = '';
-        this.toast.add({ severity: 'success', summary: 'SMS Queued', detail: res.message });
+        this.toast.add({ severity: 'success', summary: 'SMS Sent', detail: res.message });
         this.loadSms();
       },
-      error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed.' }),
+      error: (err) => {
+        this.sendingSms.set(false);
+        this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed.' });
+      },
     });
   }
 

@@ -6,6 +6,7 @@ use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Customers\Actions\FindOrCreateCustomerAction;
 use App\Modules\Customers\Models\Customer;
 use App\Modules\Inventory\Actions\ReserveStockAction;
+use App\Modules\Notifications\Services\AdminNotificationService;
 use App\Modules\Notifications\Services\SmsNotificationService;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Enums\PaymentStatus;
@@ -15,6 +16,7 @@ use App\Modules\Orders\Models\OrderStatusHistory;
 use App\Modules\Orders\Models\Payment;
 use App\Modules\Settings\Models\Location;
 use App\Modules\Settings\Services\SettingsService;
+use App\Services\PublicUploadStorage;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +30,7 @@ class PlaceOnlineOrderAction
         private readonly FindOrCreateCustomerAction $findOrCreateCustomer,
         private readonly ReserveStockAction $reserveStock,
         private readonly SmsNotificationService $smsService,
+        private readonly AdminNotificationService $adminNotifications,
     ) {}
 
     /**
@@ -36,7 +39,7 @@ class PlaceOnlineOrderAction
     public function execute(
         string $customerName,
         string $customerPhone,
-        string $birthdateDeclared,
+        ?string $birthdateDeclared,
         ?string $deliveryAddress,
         ?float $latitude,
         ?float $longitude,
@@ -48,12 +51,16 @@ class PlaceOnlineOrderAction
         ?string $paymentReference = null,
         ?string $notes = null,
     ): Order {
-        // 1. Age check (RA 11900 - 18+ minimum)
-        $dob = Carbon::parse($birthdateDeclared);
-        if ($dob->age < 18) {
-            throw ValidationException::withMessages([
-                'birthdate_declared' => ['Customers must be at least 18 years old to place an order (RA 11900).'],
-            ]);
+        // 1. Optional DOB age check (RA 11900 - 18+ gate + ID verification at handoff)
+        if ($birthdateDeclared !== null && trim($birthdateDeclared) !== '') {
+            $dob = Carbon::parse($birthdateDeclared);
+            if ($dob->age < 18) {
+                throw ValidationException::withMessages([
+                    'birthdate_declared' => ['Customers must be at least 18 years old to place an order (RA 11900).'],
+                ]);
+            }
+        } else {
+            $birthdateDeclared = null;
         }
 
         // 2. Check blocklist by phone
@@ -114,7 +121,7 @@ class PlaceOnlineOrderAction
             }
         }
 
-        $proofPath = $proofImage ? $proofImage->store('payment-proofs', 'public') : null;
+        $proofPath = $proofImage ? PublicUploadStorage::store($proofImage, 'payment-proofs') : null;
 
         $order = DB::transaction(function () use (
             $customerName,
@@ -240,8 +247,9 @@ class PlaceOnlineOrderAction
             return $order->load(['items', 'payments', 'statusHistory']);
         });
 
-        // Notify owner via SMS queue
+        // Notify owner via SMS queue + in-app notification bell
         $this->smsService->notifyOwnerNewOrder($order);
+        $this->adminNotifications->notifyNewOrder($order);
 
         return $order;
     }

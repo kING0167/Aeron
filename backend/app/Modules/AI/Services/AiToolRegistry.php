@@ -82,14 +82,38 @@ class AiToolRegistry
             ], ['variant_id', 'new_price']),
             $this->tool('propose_order_status_update', 'Prepare an order status update proposal for owner approval.', [
                 'order_number' => ['type' => 'string', 'description' => 'Order number to update.'],
-                'new_status' => ['type' => 'string', 'enum' => ['confirmed', 'out_for_delivery', 'delivered', 'failed_delivery', 'cancelled']],
+                'new_status' => ['type' => 'string', 'enum' => ['confirmed', 'out_for_delivery', 'ready_for_pickup', 'delivered', 'failed_delivery', 'cancelled']],
                 'note' => ['type' => 'string', 'description' => 'Optional status note or cancellation reason.'],
                 'id_verified' => ['type' => 'boolean', 'description' => 'Required true when new_status is delivered.'],
             ], ['order_number', 'new_status']),
-            $this->tool('propose_sms_broadcast', 'Draft a new-stock SMS broadcast to opted-in customers for owner approval. Keep wording factual (RA 11900).', [
-                'message' => ['type' => 'string', 'description' => 'Factual SMS message (max 320 chars) for opted-in customers.'],
+            $this->tool('propose_expense', 'Prepare an operating expense entry (delivery gas, supplier shipping, packaging, rent, utilities, marketing, salary, other) for owner approval.', [
+                'category' => ['type' => 'string', 'enum' => Expense::CATEGORIES, 'description' => 'Expense category.'],
+                'description' => ['type' => 'string', 'description' => 'Short description of the expense (e.g., Grab delivery gas).'],
+                'amount' => ['type' => 'number', 'description' => 'Amount in PHP (must be > 0).'],
+                'payment_method' => ['type' => 'string', 'enum' => ['cash', 'gcash', 'bank_transfer'], 'description' => 'How the expense was paid (default cash).'],
+                'expense_date' => ['type' => 'string', 'description' => 'Optional YYYY-MM-DD date (defaults to today).'],
+                'notes' => ['type' => 'string', 'description' => 'Optional additional notes.'],
+            ], ['category', 'description', 'amount']),
+            $this->tool('propose_sms_broadcast', 'Draft a new-stock SMS broadcast to all active store customers for owner approval. Keep wording factual (RA 11900).', [
+                'message' => ['type' => 'string', 'description' => 'Factual SMS message (max 320 chars) for active store customers.'],
             ], ['message']),
+            $this->tool('propose_direct_sms', 'Draft a direct SMS message to one specific customer or phone number for owner approval.', [
+                'phone' => ['type' => 'string', 'description' => 'Recipient Philippine mobile number (e.g. 09171234567).'],
+                'customer_name' => ['type' => 'string', 'description' => 'Optional recipient customer name for summary clarity.'],
+                'message' => ['type' => 'string', 'description' => 'Factual SMS message (max 320 chars).'],
+            ], ['phone', 'message']),
         ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function proposalToolDefinitions(): array
+    {
+        return array_values(array_filter(
+            $this->toolDefinitions(),
+            fn (array $tool) => str_starts_with((string) ($tool['function']['name'] ?? ''), 'propose_'),
+        ));
     }
 
     /**
@@ -120,7 +144,24 @@ class AiToolRegistry
             'propose_purchase' => $this->createProposal($conversation, $name, $arguments, $this->summarizePurchase($arguments)),
             'propose_price_change' => $this->createProposal($conversation, $name, $arguments, $this->summarizePriceChange($arguments)),
             'propose_order_status_update' => $this->createProposal($conversation, $name, $arguments, "Update order {$arguments['order_number']} to '{$arguments['new_status']}'"),
-            'propose_sms_broadcast' => $this->createProposal($conversation, $name, $arguments, 'Broadcast new-stock SMS to opted-in customers'),
+            'propose_expense' => $this->createProposal(
+                $conversation,
+                $name,
+                $arguments,
+                sprintf(
+                    'Log %s expense: %s (PHP %s)',
+                    (string) ($arguments['category'] ?? 'other'),
+                    (string) ($arguments['description'] ?? 'Expense'),
+                    number_format((float) ($arguments['amount'] ?? 0), 2),
+                ),
+            ),
+            'propose_sms_broadcast' => $this->createProposal($conversation, $name, $arguments, 'Broadcast new-stock SMS to active customers'),
+            'propose_direct_sms' => $this->createProposal(
+                $conversation,
+                $name,
+                $arguments,
+                'Send direct SMS to '.(! empty($arguments['customer_name']) ? "{$arguments['customer_name']} ({$arguments['phone']})" : (string) ($arguments['phone'] ?? 'customer')),
+            ),
             default => ['error' => "Unknown tool '{$name}'."],
         };
     }

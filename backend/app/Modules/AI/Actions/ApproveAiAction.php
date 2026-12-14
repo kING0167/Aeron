@@ -4,6 +4,7 @@ namespace App\Modules\AI\Actions;
 
 use App\Modules\AI\Models\AiAction;
 use App\Modules\Catalog\Models\ProductVariant;
+use App\Modules\Expenses\Models\Expense;
 use App\Modules\Inventory\Actions\RecordStockMovementAction;
 use App\Modules\Inventory\Enums\StockMovementType;
 use App\Modules\Notifications\Services\SmsNotificationService;
@@ -11,6 +12,7 @@ use App\Modules\Orders\Actions\UpdateOrderStatusAction;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Purchasing\Actions\ReceivePurchaseAction;
+use App\Modules\Settings\Models\Location;
 use App\Modules\Settings\Services\AuditLogger;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -42,7 +44,9 @@ class ApproveAiAction
                 'propose_purchase' => $this->runPurchase($payload, $approverId),
                 'propose_price_change' => $this->runPriceChange($payload, $approverId),
                 'propose_order_status_update' => $this->runOrderStatusUpdate($payload, $approverId),
+                'propose_expense' => $this->runExpense($payload, $approverId),
                 'propose_sms_broadcast' => $this->runSmsBroadcast($payload),
+                'propose_direct_sms' => $this->runDirectSms($payload),
                 default => throw ValidationException::withMessages(['action' => ["Unsupported tool '{$action->tool_name}'."]]),
             };
 
@@ -163,10 +167,73 @@ class ApproveAiAction
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
+    private function runExpense(array $payload, int $userId): array
+    {
+        $category = (string) ($payload['category'] ?? 'other');
+        if (! in_array($category, Expense::CATEGORIES, true)) {
+            $category = 'other';
+        }
+        $amount = round((float) ($payload['amount'] ?? 0), 2);
+        if ($amount <= 0) {
+            throw ValidationException::withMessages(['amount' => ['Expense amount must be greater than zero.']]);
+        }
+        $method = (string) ($payload['payment_method'] ?? 'cash');
+        if (! in_array($method, ['cash', 'gcash', 'bank_transfer'], true)) {
+            $method = 'cash';
+        }
+
+        $expense = Expense::query()->create([
+            'location_id' => Location::defaultId(),
+            'category' => $category,
+            'description' => trim((string) ($payload['description'] ?? 'AI-logged expense')),
+            'amount' => $amount,
+            'payment_method' => $method,
+            'expense_date' => ! empty($payload['expense_date']) ? (string) $payload['expense_date'] : now('Asia/Manila')->toDateString(),
+            'notes' => isset($payload['notes']) ? (string) $payload['notes'] : null,
+            'recorded_by' => $userId,
+        ]);
+
+        $this->auditLogger->log('expenses.created_via_ai', Expense::class, $expense->id, [
+            'category' => $expense->category,
+            'description' => $expense->description,
+            'amount' => (float) $expense->amount,
+        ], $userId);
+
+        return [
+            'expense_id' => $expense->id,
+            'category' => $expense->category,
+            'amount' => (float) $expense->amount,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
     private function runSmsBroadcast(array $payload): array
     {
         $queued = $this->smsService->broadcastNewStock((string) $payload['message']);
 
         return ['queued_count' => $queued];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function runDirectSms(array $payload): array
+    {
+        $log = $this->smsService->queueSms(
+            phone: (string) $payload['phone'],
+            triggerType: 'direct_message',
+            message: (string) $payload['message'],
+        );
+        $fresh = $log->fresh();
+
+        return [
+            'sms_log_id' => $log->id,
+            'recipient_phone' => $log->recipient_phone,
+            'status' => $fresh?->status ?? $log->status,
+        ];
     }
 }

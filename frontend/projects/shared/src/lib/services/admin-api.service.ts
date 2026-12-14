@@ -3,6 +3,8 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../api.config';
 import {
+  AdminNotification,
+  AdminNotificationsFeed,
   AiAction,
   AiConversation,
   Category,
@@ -27,6 +29,29 @@ import {
 export class AdminApiService {
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(API_BASE_URL)}/admin`;
+
+  // In-App Notifications & Sidebar Badges
+  getNotifications(limit = 25): Observable<AdminNotificationsFeed> {
+    return this.http.get<AdminNotificationsFeed>(`${this.base}/notifications`, {
+      params: { limit },
+    });
+  }
+
+  markNotificationRead(id: number): Observable<{ data: AdminNotification }> {
+    return this.http.post<{ data: AdminNotification }>(`${this.base}/notifications/${id}/read`, {});
+  }
+
+  markAllNotificationsRead(): Observable<{ message: string; updated_count: number }> {
+    return this.http.post<{ message: string; updated_count: number }>(`${this.base}/notifications/read-all`, {});
+  }
+
+  deleteNotification(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/notifications/${id}`);
+  }
+
+  clearReadNotifications(): Observable<{ message: string; deleted_count: number }> {
+    return this.http.delete<{ message: string; deleted_count: number }>(`${this.base}/notifications/clear-read`);
+  }
 
   // Dashboard & Reports
   getDashboard(): Observable<{ data: Record<string, any> }> {
@@ -283,6 +308,10 @@ export class AdminApiService {
     return this.http.post<{ data: Customer }>(`${this.base}/customers/${id}/unblock`, {});
   }
 
+  deleteCustomer(id: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/customers/${id}`);
+  }
+
   // SMS & Settings
   getSmsLogs(): Observable<PaginatedResponse<SmsLog>> {
     return this.http.get<PaginatedResponse<SmsLog>>(`${this.base}/sms/logs`);
@@ -290,6 +319,10 @@ export class AdminApiService {
 
   broadcastNewStockSms(message: string): Observable<{ message: string; queued_count: number }> {
     return this.http.post<{ message: string; queued_count: number }>(`${this.base}/sms/broadcast-new-stock`, { message });
+  }
+
+  sendDirectSms(body: { phone: string; message: string; customer_id?: number | null }): Observable<{ message: string; data: SmsLog }> {
+    return this.http.post<{ message: string; data: SmsLog }>(`${this.base}/sms/send-direct`, body);
   }
 
   deleteSmsLog(id: number): Observable<{ message: string }> {

@@ -5,7 +5,6 @@ import { Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
@@ -23,7 +22,6 @@ import { CartService } from '../../services/cart.service';
     InputTextModule,
     TextareaModule,
     SelectModule,
-    CheckboxModule,
     MessageModule,
   ],
   template: `
@@ -50,7 +48,7 @@ import { CartService } from '../../services/cart.service';
             <div class="step-title">
               <span class="step-icon"><i class="pi pi-user" aria-hidden="true"></i></span>
               <div>
-                <h2>Customer &amp; 18+ Verification</h2>
+                <h2>Customer Details</h2>
                 <p>No account required — we will call to confirm your order before dispatch.</p>
               </div>
             </div>
@@ -66,9 +64,9 @@ import { CartService } from '../../services/cart.service';
               </div>
             </div>
 
-            <div class="field">
-              <label for="cdob">Date of Birth (18+ Required under RA 11900) *</label>
-              <input id="cdob" type="date" [(ngModel)]="form.birthdate_declared" class="date-input" />
+            <div class="phone-notice">
+              <i class="pi pi-comment" aria-hidden="true"></i>
+              <span>Your mobile number will be used by AERON to send SMS updates regarding your order.</span>
             </div>
           </section>
 
@@ -360,13 +358,6 @@ import { CartService } from '../../services/cart.service';
               <label for="cnotes">Delivery Notes (optional)</label>
               <input pInputText id="cnotes" [(ngModel)]="form.notes" placeholder="Gate color, call upon arrival..." fluid />
             </div>
-
-            <div class="consent-row">
-              <p-checkbox [(ngModel)]="form.sms_opt_in" [binary]="true" inputId="smsOpt" />
-              <label for="smsOpt">
-                I consent to receive factual SMS alerts when new stocks arrive (optional, can opt out anytime).
-              </label>
-            </div>
           </section>
         </div>
 
@@ -518,6 +509,12 @@ import { CartService } from '../../services/cart.service';
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
     @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+    .phone-notice {
+      display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.6rem 0.8rem; border-radius: 9px;
+      background: var(--color-surface-subtle); border: 1px solid var(--color-border);
+      font-size: 0.78rem; color: var(--color-muted-foreground); line-height: 1.45;
+      i { color: var(--color-accent); margin-top: 0.14rem; flex-shrink: 0; font-size: 0.82rem; }
+    }
 
     .field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; label { font-size: 0.82rem; font-weight: 600; color: var(--color-secondary); } }
     .label-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
@@ -558,7 +555,7 @@ import { CartService } from '../../services/cart.service';
       small { font-size: 0.75rem; color: var(--color-muted-foreground); line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
     }
 
-    .date-input, .file-input {
+    .file-input {
       -webkit-appearance: none;
       appearance: none;
       display: block;
@@ -570,7 +567,6 @@ import { CartService } from '../../services/cart.service';
       color-scheme: dark;
       text-align: left;
     }
-    .date-input::-webkit-date-and-time-value { text-align: left; }
 
     .map-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
     .map-btns { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
@@ -608,8 +604,6 @@ import { CartService } from '../../services/cart.service';
     .transfer-box { padding: 1rem; border-radius: 10px; background: rgba(212, 175, 55, 0.08); border: 1px solid rgba(212, 175, 55, 0.32); }
     .transfer-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; color: var(--color-accent); }
     .transfer-account { font-size: 0.95rem; font-weight: 700; color: #ffffff; margin-top: 0.25rem; }
-
-    .consent-row { display: flex; align-items: flex-start; gap: 0.55rem; font-size: 0.82rem; color: var(--color-muted-foreground); }
 
     .free-ship-note {
       display: flex; align-items: center; gap: 0.55rem; padding: 0.65rem 0.85rem; border-radius: 9px;
@@ -731,7 +725,6 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
   form = {
     customer_name: '',
     customer_phone: '',
-    birthdate_declared: '',
     fulfillment_type: 'delivery' as 'delivery' | 'meetup' | 'stall_pickup',
     delivery_address: '',
     latitude: null as number | null,
@@ -739,7 +732,6 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     payment_method: 'cod',
     payment_reference: '',
     notes: '',
-    sms_opt_in: false,
   };
   proofFile: File | null = null;
 
@@ -1141,7 +1133,6 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     const fd = new FormData();
     fd.append('customer_name', this.form.customer_name);
     fd.append('customer_phone', this.form.customer_phone);
-    fd.append('birthdate_declared', this.form.birthdate_declared);
     fd.append('fulfillment_type', this.form.fulfillment_type);
     fd.append('delivery_address', this.form.delivery_address);
     if (this.form.fulfillment_type !== 'stall_pickup' && this.form.latitude !== null) {
@@ -1153,7 +1144,6 @@ export class CheckoutComponent implements AfterViewInit, OnDestroy {
     fd.append('payment_method', this.form.payment_method);
     if (this.form.payment_reference) fd.append('payment_reference', this.form.payment_reference);
     if (this.form.notes) fd.append('notes', this.form.notes);
-    fd.append('sms_opt_in', this.form.sms_opt_in ? '1' : '0');
     if (this.proofFile) fd.append('proof_image', this.proofFile);
     fd.append(
       'items',

@@ -2,11 +2,11 @@
 
 namespace App\Modules\Catalog\Models;
 
+use App\Services\PublicUploadStorage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
@@ -46,19 +46,11 @@ class Product extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        if (! $this->image_path) {
-            return null;
-        }
-
-        return Storage::url($this->image_path);
+        return PublicUploadStorage::url($this->image_path);
     }
 
     public function getModel3dUrlAttribute(): ?string
     {
-        if (! $this->model_3d_path) {
-            return null;
-        }
-
-        return Storage::url($this->model_3d_path);
+        return PublicUploadStorage::url($this->model_3d_path);
     }
 }

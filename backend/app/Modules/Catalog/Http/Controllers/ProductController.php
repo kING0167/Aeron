@@ -3,6 +3,7 @@
 namespace App\Modules\Catalog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Services\PublicUploadStorage;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Actions\RecordStockMovementAction;
@@ -95,13 +96,12 @@ class ProductController extends Controller
 
         $imagePath = null;
         if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('products', 'public');
+            $imagePath = PublicUploadStorage::store($request->file('image'), 'products');
         }
 
         $model3dPath = null;
         if ($request->hasFile('model_3d')) {
-            $ext = strtolower($request->file('model_3d')->getClientOriginalExtension()) ?: 'glb';
-            $model3dPath = $request->file('model_3d')->storeAs('models', Str::uuid().'.'.$ext, 'public');
+            $model3dPath = PublicUploadStorage::store($request->file('model_3d'), 'models');
         }
 
         $product = DB::transaction(function () use ($data, $imagePath, $model3dPath, $locationId, $defaultThreshold, $recordStockMovement): Product {
@@ -192,26 +192,25 @@ class ProductController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            if ($product->image_path) {
+            if ($product->image_path && ! str_starts_with($product->image_path, 'http')) {
                 Storage::disk('public')->delete($product->image_path);
             }
-            $data['image_path'] = $request->file('image')->store('products', 'public');
+            $data['image_path'] = PublicUploadStorage::store($request->file('image'), 'products');
         }
         unset($data['image']);
 
         if ($request->boolean('remove_model_3d') && ! $request->hasFile('model_3d')) {
-            if ($product->model_3d_path) {
+            if ($product->model_3d_path && ! str_starts_with($product->model_3d_path, 'http')) {
                 Storage::disk('public')->delete($product->model_3d_path);
             }
             $data['model_3d_path'] = null;
         }
 
         if ($request->hasFile('model_3d')) {
-            if ($product->model_3d_path) {
+            if ($product->model_3d_path && ! str_starts_with($product->model_3d_path, 'http')) {
                 Storage::disk('public')->delete($product->model_3d_path);
             }
-            $ext = strtolower($request->file('model_3d')->getClientOriginalExtension()) ?: 'glb';
-            $data['model_3d_path'] = $request->file('model_3d')->storeAs('models', Str::uuid().'.'.$ext, 'public');
+            $data['model_3d_path'] = PublicUploadStorage::store($request->file('model_3d'), 'models');
         }
         unset($data['model_3d'], $data['remove_model_3d']);
 

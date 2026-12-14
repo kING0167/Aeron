@@ -10,7 +10,7 @@ import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
-import { authInterceptor, provideApiBaseUrl } from 'shared';
+import { authInterceptor, provideApiBaseUrl, resolveRuntimeApiBaseUrl } from 'shared';
 import { routes } from './app.routes';
 
 const AdminCobaltPreset = definePreset(Aura, {
@@ -38,7 +38,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     provideAnimationsAsync(),
     provideHttpClient(withInterceptors([authInterceptor])),
-    provideApiBaseUrl('/api/v1'),
+    provideApiBaseUrl(resolveRuntimeApiBaseUrl('/api/v1')),
     MessageService,
     ConfirmationService,
     providePrimeNG({

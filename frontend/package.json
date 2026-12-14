@@ -10,6 +10,8 @@
     "start:storefront:lan": "ng serve storefront --port 4200 --host 0.0.0.0",
     "build": "ng build",
     "build:all": "ng build admin && ng build storefront",
+    "build:pages:storefront": "ng build storefront && node scripts/prepare-pages.mjs storefront",
+    "build:pages:admin": "ng build admin && node scripts/prepare-pages.mjs admin",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },

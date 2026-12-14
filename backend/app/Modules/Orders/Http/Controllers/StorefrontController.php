@@ -71,7 +71,7 @@ class StorefrontController extends Controller
         $data = $request->validate([
             'customer_name' => ['required', 'string', 'max:120'],
             'customer_phone' => ['required', 'string', 'max:32'],
-            'birthdate_declared' => ['required', 'date', 'before:today'],
+            'birthdate_declared' => ['nullable', 'date', 'before:today'],
             'fulfillment_type' => ['sometimes', 'in:delivery,meetup,stall_pickup'],
             'delivery_address' => ['nullable', 'string', 'max:500'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
@@ -89,7 +89,7 @@ class StorefrontController extends Controller
         $order = $placeOrder->execute(
             customerName: $data['customer_name'],
             customerPhone: $data['customer_phone'],
-            birthdateDeclared: $data['birthdate_declared'],
+            birthdateDeclared: $data['birthdate_declared'] ?? null,
             deliveryAddress: $data['delivery_address'] ?? null,
             latitude: isset($data['latitude']) ? (float) $data['latitude'] : null,
             longitude: isset($data['longitude']) ? (float) $data['longitude'] : null,
@@ -112,19 +112,22 @@ class StorefrontController extends Controller
     {
         $data = $request->validate([
             'order_number' => ['required', 'string', 'max:40'],
-            'phone' => ['required', 'string', 'max:32'],
+            'phone' => ['nullable', 'string', 'max:32'],
         ]);
 
-        $normalized = Customer::normalizePhone($data['phone']);
-        $order = Order::query()
+        $query = Order::query()
             ->where('order_number', strtoupper(trim($data['order_number'])))
-            ->where('customer_phone', $normalized)
             ->where('channel', 'online')
-            ->with(['items', 'payments', 'statusHistory'])
-            ->first();
+            ->with(['items', 'payments', 'statusHistory']);
+
+        if (! empty($data['phone'])) {
+            $query->where('customer_phone', Customer::normalizePhone($data['phone']));
+        }
+
+        $order = $query->first();
 
         if (! $order) {
-            return response()->json(['message' => 'Order not found. Check your order number and phone number.'], 404);
+            return response()->json(['message' => 'Order not found. Please double-check your order number.'], 404);
         }
 
         return response()->json(['data' => $this->formatTrackingPayload($order)]);

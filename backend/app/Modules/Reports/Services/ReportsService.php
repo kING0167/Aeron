@@ -55,7 +55,12 @@ class ReportsService
 
         $pendingOnlineOrders = Order::query()
             ->where('channel', 'online')
-            ->whereIn('status', [OrderStatus::PLACED->value, OrderStatus::CONFIRMED->value, OrderStatus::OUT_FOR_DELIVERY->value])
+            ->whereIn('status', [
+                OrderStatus::PLACED->value,
+                OrderStatus::CONFIRMED->value,
+                OrderStatus::OUT_FOR_DELIVERY->value,
+                OrderStatus::READY_FOR_PICKUP->value,
+            ])
             ->count();
 
         $lowStockItems = Inventory::query()

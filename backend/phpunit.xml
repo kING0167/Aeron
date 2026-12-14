@@ -30,7 +30,11 @@
         <env name="DB_PASSWORD" value="devpostgres"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
+        <env name="AI_PROVIDER" value="ollama" force="true"/>
+        <env name="GEMINI_API_KEY" value="" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SEMAPHORE_API_KEY" value="" force="true"/>
+        <env name="SEMAPHORE_SENDER_NAME" value="" force="true"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
     </php>

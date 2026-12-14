@@ -266,7 +266,7 @@ import { AdminApiService, InventoryRecord, Purchase, Supplier } from 'shared';
 
         <div class="check-row">
           <p-checkbox [(ngModel)]="purForm.notify_opted_in_customers" [binary]="true" inputId="notifyOptIn" />
-          <label for="notifyOptIn">Send factual "New Stock" SMS to opted-in customers (RA 11900 / DPA)</label>
+          <label for="notifyOptIn">Send factual "New Stock" SMS to active customers (RA 11900)</label>
         </div>
         @if (purForm.notify_opted_in_customers) {
           <div class="field">

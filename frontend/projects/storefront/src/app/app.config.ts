@@ -10,7 +10,7 @@ import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
 import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
-import { provideApiBaseUrl } from 'shared';
+import { provideApiBaseUrl, resolveRuntimeApiBaseUrl } from 'shared';
 import { routes } from './app.routes';
 
 const AeronDarkPreset = definePreset(Aura, {
@@ -56,7 +56,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     provideAnimationsAsync(),
     provideHttpClient(),
-    provideApiBaseUrl('/api/v1'),
+    provideApiBaseUrl(resolveRuntimeApiBaseUrl('/api/v1')),
     MessageService,
     providePrimeNG({
       theme: {

@@ -3,9 +3,9 @@
 namespace App\Modules\Orders\Models;
 
 use App\Models\User;
+use App\Services\PublicUploadStorage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 class Payment extends Model
 {
@@ -43,10 +43,6 @@ class Payment extends Model
 
     public function getProofImageUrlAttribute(): ?string
     {
-        if (! $this->proof_image_path) {
-            return null;
-        }
-
-        return Storage::url($this->proof_image_path);
+        return PublicUploadStorage::url($this->proof_image_path);
     }
 }

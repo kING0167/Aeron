@@ -13,6 +13,7 @@ class SettingsService
     {
         return [
             'store_name' => ['value' => 'AERON', 'type' => 'string', 'group' => 'store', 'is_public' => true],
+            'storefront_url' => ['value' => rtrim((string) env('FRONTEND_STOREFRONT_URL', 'http://localhost:4200'), '/'), 'type' => 'string', 'group' => 'store', 'is_public' => true],
             'store_phone' => ['value' => '09170000000', 'type' => 'string', 'group' => 'store', 'is_public' => true],
             'store_address' => ['value' => 'Baguio City Store', 'type' => 'string', 'group' => 'store', 'is_public' => true],
             'owner_sms_phone' => ['value' => '09170000000', 'type' => 'string', 'group' => 'notifications', 'is_public' => false],

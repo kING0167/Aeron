@@ -23,19 +23,15 @@ import { StorefrontApiService } from 'shared';
       @if (!order()) {
         <section class="lookup-card animate-enter">
           <h2>Look Up Your Order</h2>
-          <p class="muted">Enter your order number and the mobile number used during guest checkout.</p>
+          <p class="muted">Enter your order number to check live delivery status and receipt.</p>
           @if (errorMsg()) {
             <p-message severity="error" [text]="errorMsg()!" />
           }
           <div class="field">
             <label for="onum">Order Number</label>
-            <input pInputText id="onum" [(ngModel)]="lookupOrderNumber" autocapitalize="characters" enterkeyhint="next" placeholder="ORD-2026..." fluid />
+            <input pInputText id="onum" [(ngModel)]="lookupOrderNumber" (keyup.enter)="lookup()" autocapitalize="characters" enterkeyhint="search" placeholder="ORD-2026..." fluid />
           </div>
-          <div class="field">
-            <label for="ophone">Mobile Number</label>
-            <input pInputText id="ophone" type="tel" inputmode="tel" [(ngModel)]="lookupPhone" (keyup.enter)="lookup()" enterkeyhint="search" placeholder="0917XXXXXXX" fluid />
-          </div>
-          <p-button label="Track Order" icon="pi pi-search" (onClick)="lookup()" fluid />
+          <p-button label="Track Order" icon="pi pi-search" (onClick)="lookup()" [disabled]="!lookupOrderNumber.trim()" fluid />
           <div class="lookup-tips">
             <span><i class="pi pi-info-circle" aria-hidden="true"></i> You can also open the direct tracking link sent via SMS when your order is out for delivery.</span>
           </div>
@@ -104,16 +100,33 @@ import { StorefrontApiService } from 'shared';
             </div>
           }
 
-          @if ((o.status === 'confirmed' || o.status === 'out_for_delivery') && o.fulfillment_type !== 'stall_pickup') {
+          @if (o.status === 'confirmed' || o.status === 'out_for_delivery') {
             <div class="live-map-card">
               <div class="live-head">
                 <div class="live-head-left">
                   <span class="live-pill" [class.waiting]="!riderLive()">
                     <span class="pulse" [class.idle]="!riderLive()"></span>
-                    {{ riderLive() ? 'SELLER LIVE LOCATION' : 'DELIVERY MAP READY' }}
+                    {{
+                      riderLive()
+                        ? o.fulfillment_type === 'stall_pickup'
+                          ? 'HEADING TO STALL (LIVE)'
+                          : 'SELLER LIVE LOCATION'
+                        : o.fulfillment_type === 'stall_pickup'
+                          ? 'STALL DROP-OFF MAP READY'
+                          : 'DELIVERY MAP READY'
+                    }}
                   </span>
                   @if (distanceLabel()) {
-                    <span class="dist-chip">{{ distanceLabel() }}</span>
+                    <span class="dist-chip">
+                      <i class="pi pi-directions" aria-hidden="true"></i>
+                      {{ distanceLabel() }}
+                    </span>
+                  }
+                  @if (etaLabel()) {
+                    <span class="eta-chip">
+                      <i class="pi pi-clock" aria-hidden="true"></i>
+                      {{ etaLabel() }}
+                    </span>
                   }
                 </div>
                 <div class="live-head-right">
@@ -121,18 +134,37 @@ import { StorefrontApiService } from 'shared';
                     @if (riderUpdatedAt()) {
                       Updated {{ riderUpdatedAt() | date: 'mediumTime' }}
                     } @else {
-                      Waiting for seller to share live location...
+                      {{
+                        o.fulfillment_type === 'stall_pickup'
+                          ? 'Waiting for seller to share live trip to the stall...'
+                          : 'Waiting for seller to share live location...'
+                      }}
                     }
                   </span>
+                  <button
+                    type="button"
+                    class="recenter-btn"
+                    [attr.aria-label]="mapTheme() === 'dark' ? 'Switch to light map' : 'Switch to dark map'"
+                    (click)="toggleMapTheme()"
+                  >
+                    <i [class]="mapTheme() === 'dark' ? 'pi pi-sun' : 'pi pi-moon'" aria-hidden="true"></i>
+                    {{ mapTheme() === 'dark' ? 'Light' : 'Dark' }}
+                  </button>
                   @if (riderLive()) {
                     <button type="button" class="recenter-btn" (click)="fitBothPins()">Re-center</button>
                   }
                 </div>
               </div>
-              <div #liveMap class="live-map"></div>
+              <div #liveMap class="live-map" [class.dark-tiles]="mapTheme() === 'dark'"></div>
               <div class="map-legend">
                 <span><i class="legend-dot rider"></i> Seller / Rider (live)</span>
-                <span><i class="legend-dot dest"></i> Your Delivery Pin</span>
+                <span>
+                  <i class="legend-dot dest"></i>
+                  {{ o.fulfillment_type === 'stall_pickup' ? (o.pickup_stall?.name || 'Drop-off Stall') : 'Your Delivery Pin' }}
+                </span>
+                @if (routeSource() === 'osrm') {
+                  <span class="legend-route"><i class="legend-line"></i> Highway / Road Route</span>
+                }
               </div>
             </div>
           }
@@ -278,33 +310,75 @@ import { StorefrontApiService } from 'shared';
       &.waiting { color: var(--color-accent); }
     }
     .dist-chip {
-      font-size: 0.74rem; font-weight: 700; padding: 0.16rem 0.55rem; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      font-size: 0.74rem; font-weight: 700; padding: 0.18rem 0.58rem; border-radius: 999px;
       background: rgba(59, 130, 246, 0.18); color: #93c5fd;
+      i { font-size: 0.68rem; }
+    }
+    .eta-chip {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      font-size: 0.74rem; font-weight: 700; padding: 0.18rem 0.58rem; border-radius: 999px;
+      background: rgba(212, 175, 55, 0.16); border: 1px solid rgba(212, 175, 55, 0.35); color: #facc15;
+      i { font-size: 0.68rem; }
     }
     .recenter-btn {
+      display: inline-flex; align-items: center; gap: 0.32rem;
       border: 1px solid var(--color-border-strong); background: var(--color-surface); color: #f4f4f6;
-      border-radius: 6px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 600; min-height: 30px;
+      border-radius: 6px; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 600; min-height: 30px; cursor: pointer;
+      i { font-size: 0.7rem; color: var(--color-accent); }
     }
     .pulse {
       width: 8px; height: 8px; border-radius: 999px; background: #10b981; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25);
       &.idle { background: var(--color-accent); box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.22); }
     }
-    .live-map { height: 310px; background: #0e0e12; z-index: 1; }
+    .live-map { height: 340px; background: #e8ecef; z-index: 1; &.dark-tiles { background: #14161a; } }
+    :host ::ng-deep .live-map.dark-tiles .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%);
+    }
+    :host ::ng-deep .live-map.dark-tiles .leaflet-control-zoom a {
+      background: #18181d;
+      color: #f4f4f6;
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+    :host ::ng-deep .live-map.dark-tiles .leaflet-control-attribution {
+      background: rgba(14, 14, 18, 0.78);
+      color: #9ca3af;
+      a { color: #93c5fd; }
+    }
     .map-legend {
       display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
       padding: 0.55rem 1rem; border-top: 1px solid var(--color-border); font-size: 0.76rem; color: var(--color-muted-foreground);
-      span { display: inline-flex; align-items: center; gap: 0.35rem; }
+      span { display: inline-flex; align-items: center; gap: 0.38rem; }
     }
     .legend-dot {
       width: 10px; height: 10px; border-radius: 999px; display: inline-block;
       &.rider { background: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.26); }
       &.dest { background: var(--color-accent); border: 2px solid #08080a; }
     }
+    .legend-line {
+      width: 18px; height: 3px; border-radius: 999px; display: inline-block; background: #60a5fa;
+    }
     :host ::ng-deep .rider-live-icon,
     :host ::ng-deep .dest-pin-icon { background: transparent; border: none; }
+    :host ::ng-deep .rider-beacon-wrap {
+      position: relative; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+    }
+    :host ::ng-deep .rider-halo {
+      position: absolute; inset: 0; border-radius: 999px;
+      background: rgba(59, 130, 246, 0.28);
+      animation: rider-pulse 2s ease-out infinite;
+    }
     :host ::ng-deep .rider-beacon {
-      width: 22px; height: 22px; border-radius: 999px; background: #2563eb; border: 3px solid #ffffff;
-      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.3), 0 2px 8px rgba(0, 0, 0, 0.45);
+      position: relative; width: 26px; height: 26px; border-radius: 999px;
+      background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 350ms ease;
+    }
+    @keyframes rider-pulse {
+      0% { transform: scale(0.75); opacity: 0.85; }
+      100% { transform: scale(1.65); opacity: 0; }
     }
 
     .receipt-box, .timeline-box { padding-top: 0.75rem; border-top: 1px solid var(--color-border); h3 { margin: 0 0 0.75rem; font-size: 1.2rem; color: #ffffff; } }
@@ -326,6 +400,9 @@ export class TrackComponent implements OnInit, OnDestroy {
   readonly riderUpdatedAt = signal<string | null>(null);
   readonly riderLive = signal(false);
   readonly distanceLabel = signal<string | null>(null);
+  readonly etaLabel = signal<string | null>(null);
+  readonly routeSource = signal<'none' | 'fallback' | 'osrm'>('none');
+  readonly mapTheme = signal<'dark' | 'light'>('dark');
 
   readonly progressSteps = [
     { key: 'placed', label: 'Placed', icon: 'pi pi-shopping-bag' },
@@ -342,15 +419,24 @@ export class TrackComponent implements OnInit, OnDestroy {
   ];
 
   lookupOrderNumber = '';
-  lookupPhone = '';
 
   private pollHandle?: ReturnType<typeof setInterval>;
   private map?: L.Map;
+  private tileLayer?: L.TileLayer;
   private destMarker?: L.Marker;
   private riderMarker?: L.Marker;
+  private routeCasing?: L.Polyline;
   private routeLine?: L.Polyline;
   private hasFittedBounds = false;
   private resizeObserver?: ResizeObserver;
+  private routeAbort?: AbortController;
+  private animFrameId?: number;
+  private lastRiderCoord?: { lat: number; lng: number };
+  private lastRoutedCoord?: { lat: number; lng: number };
+  private lastRoutedAtMs = 0;
+  private currentHeadingDeg = 0;
+  private hasFittedRoute = false;
+  private visibilityHandler?: () => void;
 
   ngOnInit(): void {
     const token = this.route.snapshot.paramMap.get('token');
@@ -361,6 +447,11 @@ export class TrackComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.pollHandle) clearInterval(this.pollHandle);
+    if (this.visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+    }
+    if (this.animFrameId !== undefined) cancelAnimationFrame(this.animFrameId);
+    this.routeAbort?.abort();
     this.resizeObserver?.disconnect();
     this.map?.remove();
   }
@@ -400,8 +491,9 @@ export class TrackComponent implements OnInit, OnDestroy {
   }
 
   lookup(): void {
+    if (!this.lookupOrderNumber.trim()) return;
     this.errorMsg.set(null);
-    this.api.lookupOrder(this.lookupOrderNumber, this.lookupPhone).subscribe({
+    this.api.lookupOrder(this.lookupOrderNumber).subscribe({
       next: (res) => {
         this.order.set(res.data);
         this.setupLivePolling(res.data);
@@ -435,6 +527,10 @@ export class TrackComponent implements OnInit, OnDestroy {
 
   fitBothPins(): void {
     if (!this.map) return;
+    if (this.routeLine && this.routeLine.getLatLngs().length >= 2) {
+      this.map.fitBounds(this.routeLine.getBounds(), { padding: [46, 46], maxZoom: 16 });
+      return;
+    }
     const points: L.LatLngExpression[] = [];
     if (this.riderMarker) points.push(this.riderMarker.getLatLng());
     if (this.destMarker) points.push(this.destMarker.getLatLng());
@@ -442,6 +538,42 @@ export class TrackComponent implements OnInit, OnDestroy {
       this.map.fitBounds(L.latLngBounds(points), { padding: [46, 46], maxZoom: 16 });
     } else if (points.length === 1) {
       this.map.setView(points[0], 15);
+    }
+  }
+
+  toggleMapTheme(): void {
+    const next = this.mapTheme() === 'dark' ? 'light' : 'dark';
+    this.mapTheme.set(next);
+    if (this.map) {
+      this.refreshRouteStyles();
+    }
+  }
+
+  private applyTileLayer(): void {
+    if (!this.map || this.tileLayer) return;
+    this.tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+      crossOrigin: true,
+    }).addTo(this.map);
+  }
+
+  private refreshRouteStyles(): void {
+    const isDark = this.mapTheme() === 'dark';
+    const isOsrm = this.routeSource() === 'osrm';
+    if (this.routeCasing) {
+      this.routeCasing.setStyle({
+        color: isDark ? '#1d4ed8' : '#1e3a8a',
+        opacity: isDark ? 0.42 : 0.24,
+      });
+    }
+    if (this.routeLine) {
+      this.routeLine.setStyle({
+        color: isDark ? '#60a5fa' : '#2563eb',
+        weight: isOsrm ? 4.5 : 3,
+        dashArray: isOsrm ? undefined : '6 8',
+        opacity: isOsrm ? 0.95 : 0.75,
+      });
     }
   }
 
@@ -453,12 +585,14 @@ export class TrackComponent implements OnInit, OnDestroy {
       this.riderLive.set(false);
       this.riderUpdatedAt.set(null);
       this.distanceLabel.set(null);
+      this.etaLabel.set(null);
+      this.routeSource.set('none');
       return;
     }
 
     const canTrackMap = order.status === 'confirmed' || order.status === 'out_for_delivery';
     if (canTrackMap) {
-      setTimeout(() => this.initLiveMap(order), 150);
+      setTimeout(() => this.initLiveMap(order), 80);
     }
 
     const poll = () => {
@@ -474,17 +608,31 @@ export class TrackComponent implements OnInit, OnDestroy {
 
           if (!canTrackMap) return;
 
-          if (loc.rider && this.map) {
-            this.riderLive.set(true);
-            this.riderUpdatedAt.set(loc.rider.recorded_at);
-            this.updateRiderPin(Number(loc.rider.latitude), Number(loc.rider.longitude), current);
+          if (loc.rider) {
+            if (!this.map) {
+              this.initLiveMap(current);
+            }
+            if (this.map) {
+              this.riderLive.set(true);
+              this.riderUpdatedAt.set(loc.rider.recorded_at);
+              this.updateRiderPin(Number(loc.rider.latitude), Number(loc.rider.longitude), current);
+            }
           } else {
             this.riderLive.set(false);
             this.riderUpdatedAt.set(null);
             this.distanceLabel.set(null);
+            this.etaLabel.set(null);
+            this.routeSource.set('none');
+            this.lastRiderCoord = undefined;
+            this.lastRoutedCoord = undefined;
+            this.hasFittedRoute = false;
             if (this.riderMarker) {
               this.riderMarker.remove();
               this.riderMarker = undefined;
+            }
+            if (this.routeCasing) {
+              this.routeCasing.remove();
+              this.routeCasing = undefined;
             }
             if (this.routeLine) {
               this.routeLine.remove();
@@ -495,8 +643,20 @@ export class TrackComponent implements OnInit, OnDestroy {
       });
     };
 
-    setTimeout(poll, 350);
-    this.pollHandle = setInterval(poll, canTrackMap ? 4000 : 6000);
+    if (this.visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+    }
+    if (typeof document !== 'undefined') {
+      this.visibilityHandler = () => {
+        if (document.visibilityState === 'visible') {
+          poll();
+        }
+      };
+      document.addEventListener('visibilitychange', this.visibilityHandler);
+    }
+
+    setTimeout(poll, 120);
+    this.pollHandle = setInterval(poll, canTrackMap ? 2000 : 3000);
   }
 
   private initLiveMap(order: any): void {
@@ -505,10 +665,7 @@ export class TrackComponent implements OnInit, OnDestroy {
     const lat = order.latitude ? Number(order.latitude) : 16.4023;
     const lng = order.longitude ? Number(order.longitude) : 120.596;
     this.map = L.map(el).setView([lat, lng], 14);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      crossOrigin: true,
-    }).addTo(this.map);
+    this.applyTileLayer();
 
     if (order.latitude && order.longitude) {
       const destIcon = L.divIcon({
@@ -520,8 +677,12 @@ export class TrackComponent implements OnInit, OnDestroy {
         iconSize: [28, 36],
         iconAnchor: [14, 35],
       });
+      const destLabel =
+        order.fulfillment_type === 'stall_pickup'
+          ? order.pickup_stall?.name || 'Dropline Stall #10 Mabini Shopping Center'
+          : 'Your Delivery Pin';
       this.destMarker = L.marker([Number(order.latitude), Number(order.longitude)], { icon: destIcon })
-        .bindPopup('Your Delivery Pin')
+        .bindPopup(destLabel)
         .addTo(this.map);
     }
 
@@ -538,49 +699,229 @@ export class TrackComponent implements OnInit, OnDestroy {
     }
   }
 
+  private buildRiderIcon(headingDeg: number): L.DivIcon {
+    return L.divIcon({
+      className: 'rider-live-icon',
+      html: `<div class="rider-beacon-wrap" aria-hidden="true">
+        <span class="rider-halo"></span>
+        <div class="rider-beacon" style="transform: rotate(${Math.round(headingDeg)}deg)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L20 20L12 16L4 20L12 2Z" fill="#ffffff"/>
+          </svg>
+        </div>
+      </div>`,
+      iconSize: [34, 34],
+      iconAnchor: [17, 17],
+    });
+  }
+
   private updateRiderPin(lat: number, lng: number, order: any): void {
     if (!this.map) return;
 
+    const prev = this.lastRiderCoord;
+    const movedMeters = prev ? this.haversineKm(prev.lat, prev.lng, lat, lng) * 1000 : 0;
+
+    if (prev && movedMeters >= 5) {
+      this.currentHeadingDeg = this.bearingDeg(prev.lat, prev.lng, lat, lng);
+    } else if (!prev && order.latitude && order.longitude) {
+      this.currentHeadingDeg = this.bearingDeg(lat, lng, Number(order.latitude), Number(order.longitude));
+    }
+
     if (this.riderMarker) {
-      this.riderMarker.setLatLng([lat, lng]);
+      this.riderMarker.setIcon(this.buildRiderIcon(this.currentHeadingDeg));
+      if (prev && movedMeters >= 1 && movedMeters <= 5000) {
+        this.animateMarkerTo(this.riderMarker, [prev.lat, prev.lng], [lat, lng], 850);
+      } else {
+        this.riderMarker.setLatLng([lat, lng]);
+      }
     } else {
-      const riderIcon = L.divIcon({
-        className: 'rider-live-icon',
-        html: '<div class="rider-beacon" aria-hidden="true"></div>',
-        iconSize: [22, 22],
-        iconAnchor: [11, 11],
-      });
-      this.riderMarker = L.marker([lat, lng], { icon: riderIcon })
+      this.riderMarker = L.marker([lat, lng], {
+        icon: this.buildRiderIcon(this.currentHeadingDeg),
+        zIndexOffset: 500,
+      })
         .bindPopup('Seller / Delivery Rider (Live)')
         .addTo(this.map);
     }
 
+    this.lastRiderCoord = { lat, lng };
+
     if (order.latitude && order.longitude) {
       const destLat = Number(order.latitude);
       const destLng = Number(order.longitude);
-      const lineCoords: L.LatLngExpression[] = [
-        [lat, lng],
-        [destLat, destLng],
-      ];
-      if (this.routeLine) {
-        this.routeLine.setLatLngs(lineCoords);
-      } else {
-        this.routeLine = L.polyline(lineCoords, {
-          color: '#2563eb',
-          weight: 3,
-          dashArray: '6 8',
-          opacity: 0.75,
-        }).addTo(this.map);
+
+      // Draw immediate fallback line only if no route exists yet
+      if (!this.routeLine) {
+        this.drawRoutePolyline(
+          [
+            [lat, lng],
+            [destLat, destLng],
+          ],
+          false,
+        );
+        const km = this.haversineKm(lat, lng, destLat, destLng);
+        this.distanceLabel.set(this.formatDistance(km * 1000));
       }
 
-      const km = this.haversineKm(lat, lng, destLat, destLng);
-      this.distanceLabel.set(km < 1 ? `${Math.max(10, Math.round(km * 1000))} m away` : `${km.toFixed(1)} km away`);
+      // Throttle OSRM highway/street route recalculation (only if never routed, moved >= 40m, or stale > 25s)
+      const nowMs = Date.now();
+      const movedSinceRouteM = this.lastRoutedCoord
+        ? this.haversineKm(this.lastRoutedCoord.lat, this.lastRoutedCoord.lng, lat, lng) * 1000
+        : Infinity;
+
+      if (!this.lastRoutedCoord || movedSinceRouteM >= 40 || (movedMeters >= 5 && nowMs - this.lastRoutedAtMs >= 25000)) {
+        this.lastRoutedCoord = { lat, lng };
+        this.lastRoutedAtMs = nowMs;
+        void this.fetchRoadRoute(lat, lng, destLat, destLng);
+      }
     }
 
     if (!this.hasFittedBounds) {
       this.hasFittedBounds = true;
       this.fitBothPins();
     }
+  }
+
+  private async fetchRoadRoute(fromLat: number, fromLng: number, toLat: number, toLng: number): Promise<void> {
+    this.routeAbort?.abort();
+    const controller = new AbortController();
+    this.routeAbort = controller;
+
+    const url =
+      `https://router.project-osrm.org/route/v1/driving/` +
+      `${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson&steps=false`;
+
+    try {
+      const resp = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!resp.ok) return;
+      const data = (await resp.json()) as {
+        code?: string;
+        routes?: Array<{
+          distance: number;
+          duration: number;
+          geometry?: { coordinates: Array<[number, number]> };
+        }>;
+      };
+      if (controller.signal.aborted) return;
+
+      const route = data.routes?.[0];
+      const coords = route?.geometry?.coordinates;
+      if (!route || !Array.isArray(coords) || coords.length < 2) return;
+
+      // GeoJSON coordinates are [lng, lat] -> convert to Leaflet [lat, lng]
+      const latLngs: Array<[number, number]> = coords.map(([lon, la]) => [la, lon]);
+      this.drawRoutePolyline(latLngs, true);
+      this.distanceLabel.set(this.formatDistance(route.distance));
+      this.etaLabel.set(this.formatEta(route.duration));
+
+      // Align rider heading arrow along the first road segment on initial route load
+      if (latLngs.length >= 2 && this.riderMarker && !this.hasFittedRoute) {
+        this.currentHeadingDeg = this.bearingDeg(latLngs[0][0], latLngs[0][1], latLngs[1][0], latLngs[1][1]);
+        this.riderMarker.setIcon(this.buildRiderIcon(this.currentHeadingDeg));
+      }
+
+      if (!this.hasFittedRoute) {
+        this.hasFittedRoute = true;
+        this.fitBothPins();
+      }
+    } catch {
+      // Fallback straight dashed line remains visible if OSRM is unreachable or aborted
+    }
+  }
+
+  private drawRoutePolyline(coords: Array<[number, number]>, isRoadRoute: boolean): void {
+    if (!this.map) return;
+    const isDark = this.mapTheme() === 'dark';
+    this.routeSource.set(isRoadRoute ? 'osrm' : 'fallback');
+
+    if (isRoadRoute) {
+      if (this.routeCasing) {
+        this.routeCasing.setLatLngs(coords);
+      } else {
+        this.routeCasing = L.polyline(coords, {
+          color: isDark ? '#1d4ed8' : '#1e3a8a',
+          weight: 9,
+          opacity: isDark ? 0.42 : 0.24,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(this.map);
+      }
+    } else if (this.routeCasing) {
+      this.routeCasing.remove();
+      this.routeCasing = undefined;
+    }
+
+    if (this.routeLine) {
+      this.routeLine.setLatLngs(coords);
+      this.routeLine.setStyle({
+        color: isDark ? '#60a5fa' : '#2563eb',
+        weight: isRoadRoute ? 4.5 : 3,
+        dashArray: isRoadRoute ? undefined : '6 8',
+        opacity: isRoadRoute ? 0.95 : 0.75,
+        lineCap: 'round',
+        lineJoin: 'round',
+      });
+    } else {
+      this.routeLine = L.polyline(coords, {
+        color: isDark ? '#60a5fa' : '#2563eb',
+        weight: isRoadRoute ? 4.5 : 3,
+        dashArray: isRoadRoute ? undefined : '6 8',
+        opacity: isRoadRoute ? 0.95 : 0.75,
+        lineCap: 'round',
+        lineJoin: 'round',
+      }).addTo(this.map);
+    }
+  }
+
+  private animateMarkerTo(marker: L.Marker, from: [number, number], to: [number, number], durationMs: number): void {
+    if (this.animFrameId !== undefined) {
+      cancelAnimationFrame(this.animFrameId);
+    }
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const curLat = from[0] + (to[0] - from[0]) * eased;
+      const curLng = from[1] + (to[1] - from[1]) * eased;
+      marker.setLatLng([curLat, curLng]);
+      if (t < 1) {
+        this.animFrameId = requestAnimationFrame(step);
+      } else {
+        this.animFrameId = undefined;
+      }
+    };
+    this.animFrameId = requestAnimationFrame(step);
+  }
+
+  private formatDistance(meters: number): string {
+    if (meters < 1000) {
+      return `${Math.max(10, Math.round(meters))} m`;
+    }
+    const km = meters / 1000;
+    return km >= 100 ? `${Math.round(km)} km` : `${km.toFixed(1)} km`;
+  }
+
+  private formatEta(seconds: number): string {
+    const mins = Math.max(1, Math.round(seconds / 60));
+    if (mins < 60) {
+      return `~${mins} min ETA`;
+    }
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    return rem > 0 ? `~${hrs}h ${rem}m ETA` : `~${hrs}h ETA`;
+  }
+
+  private bearingDeg(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const toDeg = (rad: number) => (rad * 180) / Math.PI;
+    const phi1 = toRad(lat1);
+    const phi2 = toRad(lat2);
+    const dLon = toRad(lon2 - lon1);
+    const y = Math.sin(dLon) * Math.cos(phi2);
+    const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
+    return (toDeg(Math.atan2(y, x)) + 360) % 360;
   }
 
   private haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {

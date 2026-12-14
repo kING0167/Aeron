@@ -4,9 +4,11 @@ namespace App\Modules\Customers\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Customers\Models\Customer;
+use App\Modules\Orders\Models\Order;
 use App\Modules\Settings\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CustomerController extends Controller
 {
@@ -68,6 +70,26 @@ class CustomerController extends Controller
         ]);
 
         return response()->json(['data' => $customer]);
+    }
+
+    public function destroy(Customer $customer, AuditLogger $auditLogger): JsonResponse
+    {
+        $info = [
+            'id' => $customer->id,
+            'name' => $customer->name,
+            'phone' => $customer->phone,
+        ];
+
+        DB::transaction(function () use ($customer, $auditLogger, $info): void {
+            // Preserve historical order records while unlinking the deleted customer profile
+            Order::query()->where('customer_id', $customer->id)->update(['customer_id' => null]);
+
+            $auditLogger->log('customers.deleted', Customer::class, $customer->id, $info);
+
+            $customer->delete();
+        });
+
+        return response()->json(['message' => "Customer \"{$info['name']}\" deleted."]);
     }
 
     public function optOutByPhone(Request $request): JsonResponse

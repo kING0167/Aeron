@@ -37,13 +37,9 @@ const AGE_KEY = 'aeron_age_verified_18';
           <strong>AERON</strong> offers vaporized nicotine and non-nicotine hardware restricted strictly to
           <strong>adults 18 years of age and older</strong> in the Philippines.
         </p>
-        <p class="age-note">
-          <i class="pi pi-id-card" aria-hidden="true"></i>
-          <span>A valid government-issued ID is inspected upon delivery.</span>
-        </p>
         <div class="age-actions">
           <p-button
-            label="I am 18 or older — Enter AERON"
+            label="I am 18 or older"
             icon="pi pi-check"
             (onClick)="confirmAge()"
             fluid
@@ -297,11 +293,6 @@ const AGE_KEY = 'aeron_age_verified_18';
     .age-title { font-family: var(--font-heading); font-size: 1.2rem; font-weight: 700; color: #f4f4f6; line-height: 1.15; }
     .age-sub { font-size: 0.76rem; color: var(--color-muted-foreground); }
     .age-gate-body { display: flex; flex-direction: column; gap: 0.95rem; p { margin: 0; font-size: 0.88rem; color: var(--color-secondary); line-height: 1.55; } }
-    .age-note {
-      display: flex; align-items: center; gap: 0.6rem; padding: 0.75rem 0.9rem; border-radius: 10px;
-      background: var(--color-surface-subtle); border: 1px solid var(--color-border); font-size: 0.82rem !important;
-      color: var(--color-muted-foreground) !important; i { color: var(--color-accent); }
-    }
     .age-actions { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.25rem; }
 
     @media (max-width: 600px) {

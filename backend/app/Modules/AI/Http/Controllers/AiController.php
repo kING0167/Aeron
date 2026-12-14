@@ -7,6 +7,7 @@ use App\Modules\AI\Actions\ApproveAiAction;
 use App\Modules\AI\Models\AiAction;
 use App\Modules\AI\Models\AiConversation;
 use App\Modules\AI\Services\AiChatService;
+use App\Modules\AI\Services\GeminiClient;
 use App\Modules\AI\Services\OllamaClient;
 use App\Modules\Settings\Services\AuditLogger;
 use App\Modules\Settings\Services\SettingsService;
@@ -16,10 +17,31 @@ use Throwable;
 
 class AiController extends Controller
 {
-    public function status(OllamaClient $ollama, SettingsService $settings): JsonResponse
-    {
+    public function status(
+        OllamaClient $ollama,
+        GeminiClient $gemini,
+        AiChatService $chatService,
+        SettingsService $settings,
+    ): JsonResponse {
+        $provider = $chatService->activeProvider();
+        $savedModel = trim($settings->getString('ollama_model', ''));
+
+        if ($provider === 'gemini') {
+            $defaultGemini = trim((string) config('services.gemini.model', 'gemini-3.5-flash-lite')) ?: 'gemini-3.5-flash-lite';
+            $configuredModel = ($savedModel !== '' && str_starts_with($savedModel, 'gemini-'))
+                ? $savedModel
+                : $defaultGemini;
+
+            return response()->json([
+                'provider' => 'gemini',
+                'configured_model' => $configuredModel,
+                'ollama' => $gemini->status(),
+            ]);
+        }
+
         return response()->json([
-            'configured_model' => $settings->getString('ollama_model', 'llama3.1:8b'),
+            'provider' => 'ollama',
+            'configured_model' => $savedModel !== '' ? $savedModel : 'llama3.1:8b',
             'ollama' => $ollama->status(),
         ]);
     }

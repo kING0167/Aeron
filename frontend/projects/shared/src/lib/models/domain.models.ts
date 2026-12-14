@@ -243,6 +243,29 @@ export interface SmsLog {
   created_at: string;
 }
 
+export interface AdminNotification {
+  id: number;
+  type: 'new_order' | 'payment_proof' | 'order_cancelled' | 'low_stock' | string;
+  title: string;
+  body: string;
+  severity: 'info' | 'warn' | 'danger' | 'success';
+  route?: string | null;
+  reference_type?: string | null;
+  reference_id?: number | null;
+  meta?: Record<string, any> | null;
+  read_at?: string | null;
+  created_at: string;
+}
+
+export interface AdminNotificationsFeed {
+  unread_count: number;
+  badges: {
+    orders_attention: number;
+    low_stock: number;
+  };
+  data: AdminNotification[];
+}
+
 export type ExpenseCategory =
   | 'delivery'
   | 'supplier_shipping'
@@ -276,6 +299,7 @@ export interface ExpensesResponse extends PaginatedResponse<Expense> {
 
 export interface StoreSettings {
   store_name: string;
+  storefront_url?: string;
   store_phone: string;
   store_address: string;
   owner_sms_phone?: string;

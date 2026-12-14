@@ -178,7 +178,7 @@ export class AiStateService {
           this.toast.add({
             severity: 'error',
             summary: 'AI Error',
-            detail: err.error?.message || 'Ensure Ollama is running with your configured model.',
+            detail: err.error?.message || 'Unable to reach AI provider. Check your API key or Ollama status.',
           });
         },
       });

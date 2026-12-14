@@ -6,6 +6,7 @@ use App\Modules\Inventory\Actions\CommitReservedStockAction;
 use App\Modules\Inventory\Actions\RecordStockMovementAction;
 use App\Modules\Inventory\Actions\ReleaseStockReservationAction;
 use App\Modules\Inventory\Enums\StockMovementType;
+use App\Modules\Notifications\Services\AdminNotificationService;
 use App\Modules\Notifications\Services\SmsNotificationService;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Enums\PaymentStatus;
@@ -23,6 +24,7 @@ class UpdateOrderStatusAction
         private readonly ReleaseStockReservationAction $releaseStockReservation,
         private readonly RecordStockMovementAction $recordStockMovement,
         private readonly SmsNotificationService $smsService,
+        private readonly AdminNotificationService $adminNotifications,
         private readonly AuditLogger $auditLogger,
     ) {}
 
@@ -158,6 +160,8 @@ class UpdateOrderStatusAction
             $this->smsService->notifyCustomerReadyForPickup($updatedOrder);
         } elseif ($newStatus === OrderStatus::CANCELLED && ! $initiatedByCustomer) {
             $this->smsService->notifyCustomerOrderCancelled($updatedOrder, $note);
+        } elseif ($newStatus === OrderStatus::CANCELLED && $initiatedByCustomer) {
+            $this->adminNotifications->notifyCustomerCancelled($updatedOrder, $note);
         }
 
         return $updatedOrder;
