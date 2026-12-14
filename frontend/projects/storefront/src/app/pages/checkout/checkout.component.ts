@@ -844,7 +844,11 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   stallImageUrl(): string {
-    return this.cart.settings()?.pickup_stall_image || '/storage/stall/dropline-stall-10.jpg';
+    const configured = this.cart.settings()?.pickup_stall_image;
+    if (!configured || configured === '/storage/stall/dropline-stall-10.jpg') {
+      return '/stall/dropline-stall-10.jpg';
+    }
+    return configured;
   }
 
   stallCoords(): { lat: number; lng: number } {
