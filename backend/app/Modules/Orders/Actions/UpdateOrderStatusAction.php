@@ -36,20 +36,12 @@ class UpdateOrderStatusAction
         bool $initiatedByCustomer = false,
         ?int $userId = null,
     ): Order {
-        $fromStatus = $order->status;
-
         $allowed = [
             OrderStatus::PLACED->value => [OrderStatus::CONFIRMED->value, OrderStatus::CANCELLED->value],
             OrderStatus::CONFIRMED->value => [OrderStatus::OUT_FOR_DELIVERY->value, OrderStatus::READY_FOR_PICKUP->value, OrderStatus::CANCELLED->value],
             OrderStatus::OUT_FOR_DELIVERY->value => [OrderStatus::DELIVERED->value, OrderStatus::FAILED_DELIVERY->value],
             OrderStatus::READY_FOR_PICKUP->value => [OrderStatus::DELIVERED->value, OrderStatus::FAILED_DELIVERY->value, OrderStatus::CANCELLED->value],
         ];
-
-        if (! isset($allowed[$fromStatus]) || ! in_array($newStatus->value, $allowed[$fromStatus], true)) {
-            throw ValidationException::withMessages([
-                'status' => ["Cannot transition order from '{$fromStatus}' to '{$newStatus->value}'."],
-            ]);
-        }
 
         if ($newStatus === OrderStatus::DELIVERED && ! $idVerified) {
             throw ValidationException::withMessages([
@@ -59,12 +51,22 @@ class UpdateOrderStatusAction
 
         $updatedOrder = DB::transaction(function () use (
             $order,
-            $fromStatus,
+            $allowed,
             $newStatus,
             $note,
             $idVerified,
             $userId
         ): Order {
+            // Row-level lock prevents concurrent double-clicks from passing transition checks and firing duplicate SMS
+            $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $fromStatus = $order->status;
+
+            if (! isset($allowed[$fromStatus]) || ! in_array($newStatus->value, $allowed[$fromStatus], true)) {
+                throw ValidationException::withMessages([
+                    'status' => ["Cannot transition order from '{$fromStatus}' to '{$newStatus->value}'."],
+                ]);
+            }
+
             $order->load('items', 'payments');
 
             if ($fromStatus === OrderStatus::PLACED->value && $newStatus === OrderStatus::CONFIRMED) {

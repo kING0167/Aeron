@@ -495,7 +495,7 @@ export class ReportsComponent implements OnInit {
   }
 
   sendDirect(): void {
-    if (!this.directPhone.trim() || !this.directMsg.trim()) return;
+    if (this.sendingSms() || !this.directPhone.trim() || !this.directMsg.trim()) return;
     this.sendingSms.set(true);
     this.api
       .sendDirectSms({
@@ -518,7 +518,7 @@ export class ReportsComponent implements OnInit {
   }
 
   sendBroadcast(): void {
-    if (!this.broadcastMsg.trim()) return;
+    if (this.sendingSms() || !this.broadcastMsg.trim()) return;
     this.sendingSms.set(true);
     this.api.broadcastNewStockSms(this.broadcastMsg.trim()).subscribe({
       next: (res) => {

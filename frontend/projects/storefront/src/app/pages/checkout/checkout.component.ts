@@ -56,11 +56,39 @@ import { CartService } from '../../services/cart.service';
             <div class="grid-2">
               <div class="field">
                 <label for="cname">Full Name *</label>
-                <input pInputText id="cname" [(ngModel)]="form.customer_name" autocomplete="name" enterkeyhint="next" placeholder="Juan Dela Cruz" fluid />
+                <input
+                  pInputText
+                  id="cname"
+                  [(ngModel)]="form.customer_name"
+                  (ngModelChange)="clearFieldError('customer_name')"
+                  [class.field-invalid]="!!fieldErrors()['customer_name']"
+                  autocomplete="name"
+                  enterkeyhint="next"
+                  placeholder="Juan Dela Cruz"
+                  fluid
+                />
+                @if (fieldErrors()['customer_name']; as msg) {
+                  <small class="field-error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> {{ msg }}</small>
+                }
               </div>
               <div class="field">
                 <label for="cphone">Mobile Number *</label>
-                <input pInputText id="cphone" type="tel" inputmode="tel" [(ngModel)]="form.customer_phone" autocomplete="tel" enterkeyhint="next" placeholder="0917XXXXXXX" fluid />
+                <input
+                  pInputText
+                  id="cphone"
+                  type="tel"
+                  inputmode="tel"
+                  [(ngModel)]="form.customer_phone"
+                  (ngModelChange)="clearFieldError('customer_phone')"
+                  [class.field-invalid]="!!fieldErrors()['customer_phone']"
+                  autocomplete="tel"
+                  enterkeyhint="next"
+                  placeholder="0917XXXXXXX"
+                  fluid
+                />
+                @if (fieldErrors()['customer_phone']; as msg) {
+                  <small class="field-error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> {{ msg }}</small>
+                }
               </div>
             </div>
 
@@ -219,7 +247,8 @@ import { CartService } from '../../services/cart.service';
                   pTextarea
                   id="caddr"
                   [(ngModel)]="form.delivery_address"
-                  (ngModelChange)="onAddressInput($event)"
+                  (ngModelChange)="clearFieldError('delivery_address'); onAddressInput($event)"
+                  [class.field-invalid]="!!fieldErrors()['delivery_address']"
                   rows="3"
                   [autoResize]="true"
                   [placeholder]="
@@ -229,6 +258,9 @@ import { CartService } from '../../services/cart.service';
                   "
                   fluid
                 ></textarea>
+                @if (fieldErrors()['delivery_address']; as msg) {
+                  <small class="field-error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> {{ msg }}</small>
+                }
 
                 @if (addressSuggestions().length > 0) {
                   <div class="suggestions-list" role="listbox" aria-label="Matching map locations">
@@ -369,7 +401,17 @@ import { CartService } from '../../services/cart.service';
                   </div>
                   <div class="field">
                     <label for="pproof">Payment Screenshot Proof *</label>
-                    <input id="pproof" type="file" accept="image/*" (change)="onProofSelected($event)" class="file-input" />
+                    <input
+                      id="pproof"
+                      type="file"
+                      accept="image/*"
+                      (change)="onProofSelected($event)"
+                      class="file-input"
+                      [class.field-invalid]="!!fieldErrors()['proof_image']"
+                    />
+                    @if (fieldErrors()['proof_image']; as msg) {
+                      <small class="field-error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> {{ msg }}</small>
+                    }
                   </div>
                 </div>
               </div>
@@ -538,6 +580,17 @@ import { CartService } from '../../services/cart.service';
     }
 
     .field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; label { font-size: 0.82rem; font-weight: 600; color: var(--color-secondary); } }
+    .field-error {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      color: #f87171; font-size: 0.78rem; font-weight: 600; line-height: 1.35;
+      i { font-size: 0.8rem; flex-shrink: 0; }
+    }
+    .field-invalid,
+    :host ::ng-deep .field-invalid.p-inputtext,
+    :host ::ng-deep .field-invalid.p-textarea {
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25) !important;
+    }
     .label-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
     .geo-badge {
       display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.74rem; font-weight: 600;
@@ -794,6 +847,7 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
 
   readonly submitting = signal(false);
   readonly errorMsg = signal<string | null>(null);
+  readonly fieldErrors = signal<Record<string, string>>({});
   readonly locating = signal(false);
   readonly geocoding = signal(false);
   readonly matchedPlace = signal<string | null>(null);
@@ -1209,13 +1263,75 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     const res = await compressImageIfNeeded(raw, { maxBytes: 4 * 1024 * 1024, maxDimension: 1800 });
     this.proofFile = res.file;
+    this.clearFieldError('proof_image');
+  }
+
+  clearFieldError(key: string): void {
+    const current = this.fieldErrors();
+    if (!current[key]) return;
+    const next = { ...current };
+    delete next[key];
+    this.fieldErrors.set(next);
+  }
+
+  private scrollToFirstError(errors: Record<string, string>): void {
+    const order: Array<{ key: string; elId: string }> = [
+      { key: 'customer_name', elId: 'cname' },
+      { key: 'customer_phone', elId: 'cphone' },
+      { key: 'delivery_address', elId: 'caddr' },
+      { key: 'proof_image', elId: 'pproof' },
+    ];
+    for (const item of order) {
+      if (errors[item.key]) {
+        setTimeout(() => {
+          const el = document.getElementById(item.elId);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.focus({ preventScroll: true });
+          }
+        }, 40);
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   placeOrder(): void {
     if (this.noFulfillmentAvailable()) {
       this.errorMsg.set('Online ordering is temporarily paused. Please check back shortly.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+
+    // Client-side validation so mobile buyers immediately scroll to missing Name / Phone / Address / Proof
+    const clientErrors: Record<string, string> = {};
+    if (!this.form.customer_name.trim()) {
+      clientErrors['customer_name'] = 'Please enter your full name.';
+    }
+    const phoneDigits = this.form.customer_phone.replace(/\D/g, '');
+    if (!this.form.customer_phone.trim() || phoneDigits.length < 10) {
+      clientErrors['customer_phone'] = 'Please enter a valid 11-digit mobile number (e.g. 0917XXXXXXX).';
+    }
+    if (this.form.fulfillment_type !== 'stall_pickup' && !this.form.delivery_address.trim()) {
+      clientErrors['delivery_address'] =
+        this.form.fulfillment_type === 'meetup'
+          ? 'Please enter your meet-up landmark and preferred time.'
+          : 'Please enter your delivery address or landmark.';
+    }
+    if (this.form.payment_method !== 'cod' && this.form.payment_method !== 'pay_at_stall' && !this.proofFile) {
+      clientErrors['proof_image'] = 'Please attach your GCash or Bank Transfer payment screenshot.';
+    }
+
+    if (Object.keys(clientErrors).length > 0) {
+      this.fieldErrors.set(clientErrors);
+      const firstMsg = Object.values(clientErrors)[0];
+      this.errorMsg.set(firstMsg);
+      this.toast.add({ severity: 'warn', summary: 'Missing Details', detail: firstMsg });
+      this.scrollToFirstError(clientErrors);
+      return;
+    }
+
+    this.fieldErrors.set({});
     this.errorMsg.set(null);
     this.submitting.set(true);
 
@@ -1252,8 +1368,17 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
       },
       error: (err) => {
         this.submitting.set(false);
-        const firstErr = err.error?.errors ? Object.values(err.error.errors).flat()[0] : null;
-        this.errorMsg.set(String(firstErr || err.error?.message || 'Unable to place order.'));
+        const serverErrors: Record<string, string> = {};
+        if (err.error?.errors && typeof err.error.errors === 'object') {
+          for (const [k, v] of Object.entries(err.error.errors)) {
+            const first = Array.isArray(v) ? v[0] : v;
+            if (first) serverErrors[k] = String(first);
+          }
+        }
+        this.fieldErrors.set(serverErrors);
+        const firstErr = Object.values(serverErrors)[0] || err.error?.message || 'Unable to place order.';
+        this.errorMsg.set(String(firstErr));
+        this.scrollToFirstError(serverErrors);
       },
     });
   }

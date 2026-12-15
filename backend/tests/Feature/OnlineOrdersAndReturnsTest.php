@@ -383,3 +383,81 @@ it('allows admin to disable delivery, meet-up, or stall drop-off and blocks disa
         'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
     ])->assertCreated();
 });
+
+it('sends URL-free 1-segment SMS with order number and prevents duplicate sends', function (): void {
+    [$variant, , $owner] = createProductWithStock($this, stock: 10, price: 400, cost: 200);
+
+    // 1. Meet-up order -> out_for_delivery SMS has order number, no http/https links, under 160 chars
+    $meetupOrder = $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Smart Buyer',
+        'customer_phone' => '09612158758',
+        'fulfillment_type' => 'meetup',
+        'delivery_address' => 'Session Road',
+        'payment_method' => 'cod',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
+    ])->assertCreated()->json('data');
+
+    Sanctum::actingAs($owner);
+    $this->postJson("/api/v1/admin/orders/{$meetupOrder['id']}/status", ['status' => 'confirmed'])->assertOk();
+    $this->postJson("/api/v1/admin/orders/{$meetupOrder['id']}/status", ['status' => 'out_for_delivery'])->assertOk();
+
+    $meetupSms = \App\Modules\Notifications\Models\SmsLog::query()
+        ->where('recipient_phone', '09612158758')
+        ->where('trigger_type', 'out_for_delivery')
+        ->firstOrFail();
+
+    expect($meetupSms->message)->toContain($meetupOrder['order_number']);
+    expect($meetupSms->message)->toContain('Track Order');
+    expect($meetupSms->message)->not->toContain('http://');
+    expect($meetupSms->message)->not->toContain('https://');
+    expect(strlen($meetupSms->message))->toBeLessThanOrEqual(160);
+
+    // 2. Duplicate SMS guard prevents double-sending the same order status or identical direct SMS
+    $smsService = app(\App\Modules\Notifications\Services\SmsNotificationService::class);
+    $orderModel = \App\Modules\Orders\Models\Order::query()->findOrFail($meetupOrder['id']);
+    $smsService->notifyCustomerOutForDelivery($orderModel);
+
+    expect(\App\Modules\Notifications\Models\SmsLog::query()
+        ->where('recipient_phone', '09612158758')
+        ->where('trigger_type', 'out_for_delivery')
+        ->count())->toBe(1);
+
+    // Direct SMS deduplication within 60 seconds
+    $this->postJson('/api/v1/admin/sms/send-direct', [
+        'phone' => '09612158758',
+        'message' => 'Hello from AERON Baguio',
+    ])->assertCreated();
+    $this->postJson('/api/v1/admin/sms/send-direct', [
+        'phone' => '09612158758',
+        'message' => 'Hello from AERON Baguio',
+    ])->assertCreated();
+
+    expect(\App\Modules\Notifications\Models\SmsLog::query()
+        ->where('recipient_phone', '09612158758')
+        ->where('trigger_type', 'direct_message')
+        ->count())->toBe(1);
+
+    // 3. Stall drop-off -> ready_for_pickup SMS has order number, no URLs, under 160 chars
+    $stallOrder = $this->postJson('/api/v1/storefront/checkout', [
+        'customer_name' => 'Stall Smart Buyer',
+        'customer_phone' => '09619998888',
+        'fulfillment_type' => 'stall_pickup',
+        'payment_method' => 'pay_at_stall',
+        'items' => [['variant_id' => $variant['id'], 'quantity' => 1]],
+    ])->assertCreated()->json('data');
+
+    Sanctum::actingAs($owner);
+    $this->postJson("/api/v1/admin/orders/{$stallOrder['id']}/status", ['status' => 'confirmed'])->assertOk();
+    $this->postJson("/api/v1/admin/orders/{$stallOrder['id']}/status", ['status' => 'ready_for_pickup'])->assertOk();
+
+    $pickupSms = \App\Modules\Notifications\Models\SmsLog::query()
+        ->where('recipient_phone', '09619998888')
+        ->where('trigger_type', 'ready_for_pickup')
+        ->firstOrFail();
+
+    expect($pickupSms->message)->toContain($stallOrder['order_number']);
+    expect($pickupSms->message)->toContain('Track Order');
+    expect($pickupSms->message)->not->toContain('http://');
+    expect($pickupSms->message)->not->toContain('https://');
+    expect(strlen($pickupSms->message))->toBeLessThanOrEqual(160);
+});

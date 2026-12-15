@@ -11,14 +11,14 @@ class SendSmsJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
+    public int $tries = 1;
 
     public function __construct(public readonly int $smsLogId) {}
 
     public function handle(SemaphoreClient $client): void
     {
         $log = SmsLog::query()->find($this->smsLogId);
-        if (! $log) {
+        if (! $log || in_array($log->status, ['sent', 'simulated'], true)) {
             return;
         }
 

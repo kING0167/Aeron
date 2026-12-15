@@ -427,25 +427,27 @@ import { NotificationStateService } from '../../services/notification-state.serv
           @if (o.channel === 'online') {
             <div class="workflow-box">
               @if (o.status === 'placed') {
-                <p-button label="Accept & Confirm Order" icon="pi pi-check" (onClick)="changeStatus(o.id, 'confirmed')" />
+                <p-button label="Accept & Confirm Order" icon="pi pi-check" [loading]="updatingStatus()" [disabled]="updatingStatus()" (onClick)="changeStatus(o.id, 'confirmed')" />
                 <p-button
                   label="Accept & Share Live Location"
                   icon="pi pi-compass"
                   severity="success"
                   [outlined]="true"
+                  [loading]="updatingStatus()"
+                  [disabled]="updatingStatus()"
                   (onClick)="acceptAndShareLocation(o.id)"
                 />
-                <p-button label="Reject / Cancel" icon="pi pi-times" severity="danger" [outlined]="true" (onClick)="changeStatus(o.id, 'cancelled', 'Rejected by store owner')" />
+                <p-button label="Reject / Cancel" icon="pi pi-times" severity="danger" [outlined]="true" [disabled]="updatingStatus()" (onClick)="changeStatus(o.id, 'cancelled', 'Rejected by store owner')" />
               }
               @if (o.status === 'confirmed') {
                 @if (o.fulfillment_type === 'stall_pickup') {
-                  <p-button label="Dropped at Stall — Ready for Pickup (+SMS)" icon="pi pi-shop" (onClick)="changeStatus(o.id, 'ready_for_pickup', 'Dropped at stall, ready for pickup')" />
-                  <p-button label="Out for Delivery" icon="pi pi-truck" severity="secondary" [outlined]="true" (onClick)="changeStatus(o.id, 'out_for_delivery')" />
+                  <p-button label="Dropped at Stall — Ready for Pickup (+SMS)" icon="pi pi-shop" [loading]="updatingStatus()" [disabled]="updatingStatus()" (onClick)="changeStatus(o.id, 'ready_for_pickup', 'Dropped at stall, ready for pickup')" />
+                  <p-button label="Out for Delivery" icon="pi pi-truck" severity="secondary" [outlined]="true" [disabled]="updatingStatus()" (onClick)="changeStatus(o.id, 'out_for_delivery')" />
                 } @else {
-                  <p-button label="Out for Delivery (+SMS)" icon="pi pi-truck" (onClick)="changeStatus(o.id, 'out_for_delivery')" />
-                  <p-button label="Dropped at Stall (Pickup)" icon="pi pi-shop" severity="secondary" [outlined]="true" (onClick)="changeStatus(o.id, 'ready_for_pickup', 'Dropped at stall, ready for pickup')" />
+                  <p-button label="Out for Delivery (+SMS)" icon="pi pi-truck" [loading]="updatingStatus()" [disabled]="updatingStatus()" (onClick)="changeStatus(o.id, 'out_for_delivery')" />
+                  <p-button label="Dropped at Stall (Pickup)" icon="pi pi-shop" severity="secondary" [outlined]="true" [disabled]="updatingStatus()" (onClick)="changeStatus(o.id, 'ready_for_pickup', 'Dropped at stall, ready for pickup')" />
                 }
-                <p-button label="Cancel & Restock" icon="pi pi-times" severity="danger" [outlined]="true" (onClick)="changeStatus(o.id, 'cancelled', 'Cancelled by owner')" />
+                <p-button label="Cancel & Restock" icon="pi pi-times" severity="danger" [outlined]="true" [disabled]="updatingStatus()" (onClick)="changeStatus(o.id, 'cancelled', 'Cancelled by owner')" />
               }
               @if (o.status === 'out_for_delivery' || o.status === 'ready_for_pickup') {
                 <div class="deliver-row">
@@ -460,7 +462,8 @@ import { NotificationStateService } from '../../services/notification-state.serv
                       [label]="o.status === 'ready_for_pickup' ? 'Mark Picked Up' : 'Mark Delivered'"
                       icon="pi pi-check-circle"
                       severity="success"
-                      [disabled]="!idVerifiedCheck"
+                      [loading]="updatingStatus()"
+                      [disabled]="!idVerifiedCheck || updatingStatus()"
                       (onClick)="changeStatus(o.id, 'delivered', o.status === 'ready_for_pickup' ? 'Picked up at stall & ID verified' : 'Delivered & ID verified', true)"
                     />
                     <p-button
@@ -468,6 +471,7 @@ import { NotificationStateService } from '../../services/notification-state.serv
                       icon="pi pi-ban"
                       severity="warn"
                       [outlined]="true"
+                      [disabled]="updatingStatus()"
                       (onClick)="changeStatus(o.id, 'failed_delivery', 'No-show or underage')"
                     />
                   </div>
@@ -635,6 +639,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   readonly orders = signal<Order[]>([]);
   readonly selectedOrder = signal<Order | null>(null);
+  readonly updatingStatus = signal(false);
   readonly fulfillmentFlags = signal({
     enable_delivery: true,
     enable_meetup: true,
@@ -828,8 +833,11 @@ export class OrdersComponent implements OnInit, OnDestroy {
   }
 
   changeStatus(orderId: number, status: string, note?: string, idVerified = false, startTrackingAfter = false): void {
+    if (this.updatingStatus()) return;
+    this.updatingStatus.set(true);
     this.api.updateOrderStatus(orderId, { status, note, id_verified: idVerified }).subscribe({
       next: (res) => {
+        this.updatingStatus.set(false);
         if (
           (status === 'delivered' || status === 'ready_for_pickup' || status === 'failed_delivery' || status === 'cancelled') &&
           this.isSharingFor(orderId)
@@ -844,7 +852,10 @@ export class OrdersComponent implements OnInit, OnDestroy {
           this.startGps(res.data);
         }
       },
-      error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Transition not allowed.' }),
+      error: (err) => {
+        this.updatingStatus.set(false);
+        this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Transition not allowed.' });
+      },
     });
   }
 

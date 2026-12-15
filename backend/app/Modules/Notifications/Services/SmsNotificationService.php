@@ -21,10 +21,44 @@ class SmsNotificationService
         string $message,
         ?Model $reference = null,
     ): SmsLog {
+        $normalizedPhone = Customer::normalizePhone($phone);
+        $cleanMessage = trim($message);
+
+        // 1. Order-lifecycle deduplication: never send the same order status SMS twice for the same order
+        $singlePerReferenceTriggers = ['new_order_owner', 'out_for_delivery', 'ready_for_pickup', 'order_cancelled'];
+        if ($reference && in_array($triggerType, $singlePerReferenceTriggers, true)) {
+            $existing = SmsLog::query()
+                ->where('reference_type', $reference::class)
+                ->where('reference_id', $reference->getKey())
+                ->where('trigger_type', $triggerType)
+                ->where('recipient_phone', $normalizedPhone)
+                ->whereIn('status', ['queued', 'sent', 'simulated'])
+                ->latest('id')
+                ->first();
+
+            if ($existing) {
+                return $existing;
+            }
+        }
+
+        // 2. Short-window deduplication (60s) to block double-clicks / duplicate retries on direct & broadcast SMS
+        $recentDuplicate = SmsLog::query()
+            ->where('recipient_phone', $normalizedPhone)
+            ->where('trigger_type', $triggerType)
+            ->where('message', $cleanMessage)
+            ->whereIn('status', ['queued', 'sent', 'simulated'])
+            ->where('created_at', '>=', now()->subSeconds(60))
+            ->latest('id')
+            ->first();
+
+        if ($recentDuplicate) {
+            return $recentDuplicate;
+        }
+
         $log = SmsLog::query()->create([
-            'recipient_phone' => Customer::normalizePhone($phone),
+            'recipient_phone' => $normalizedPhone,
             'trigger_type' => $triggerType,
-            'message' => $message,
+            'message' => $cleanMessage,
             'provider' => 'semaphore',
             'status' => 'queued',
             'reference_type' => $reference ? $reference::class : null,
@@ -60,9 +94,13 @@ class SmsNotificationService
             return null;
         }
 
-        $storefrontUrl = $this->storefrontBaseUrl();
-        $trackUrl = "{$storefrontUrl}/track/{$order->tracking_token}";
-        $msg = "Your order {$order->order_number} is now out for delivery! Please have a valid 18+ ID ready. Track live: {$trackUrl}";
+        // Avoid clickable URLs in SMS (PH telcos like Smart/TNT silently drop SMS with https:// links under NTC anti-smishing rules).
+        // Keep under 160 chars (1 SMS segment) and instruct buyer to paste their Order Number on the Track Order page.
+        if ($order->fulfillment_type === 'meetup') {
+            $msg = "AERON: Your meet-up order {$order->order_number} is on the way! Ready an 18+ ID. Paste your order number on our Track Order page to track live.";
+        } else {
+            $msg = "AERON: Your order {$order->order_number} is out for delivery! Ready an 18+ ID. Paste your order number on our Track Order page to track live.";
+        }
 
         return $this->queueSms($order->customer_phone, 'out_for_delivery', $msg, $order);
     }
@@ -73,10 +111,12 @@ class SmsNotificationService
             return null;
         }
 
-        $storefrontUrl = $this->storefrontBaseUrl();
-        $trackUrl = "{$storefrontUrl}/track/{$order->tracking_token}";
-        $stall = $order->delivery_address ?: $this->settings->getString('pickup_stall_location', 'our drop-off stall');
-        $msg = "Your order {$order->order_number} is dropped off and ready for pickup at {$stall}. Please bring a valid 18+ ID. Track: {$trackUrl}";
+        $stallName = trim($this->settings->getString('pickup_stall_name', 'Dropline Stall #10 Mabini Shopping Center'));
+        if ($stallName === '') {
+            $stallName = 'our drop-off stall';
+        }
+
+        $msg = "AERON: Order {$order->order_number} is ready at {$stallName}. Bring an 18+ ID. Paste your order number on our Track Order page.";
 
         return $this->queueSms($order->customer_phone, 'ready_for_pickup', $msg, $order);
     }
@@ -88,7 +128,7 @@ class SmsNotificationService
         }
 
         $suffix = $reason ? " Reason: {$reason}" : '';
-        $msg = "Your order {$order->order_number} has been cancelled.{$suffix}";
+        $msg = "AERON: Your order {$order->order_number} has been cancelled.{$suffix}";
 
         return $this->queueSms($order->customer_phone, 'order_cancelled', $msg, $order);
     }
