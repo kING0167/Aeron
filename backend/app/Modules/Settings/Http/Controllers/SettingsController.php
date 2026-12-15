@@ -47,6 +47,7 @@ class SettingsController extends Controller
             'settings.pickup_stall_location' => ['sometimes', 'nullable', 'string', 'max:500'],
             'settings.pickup_stall_lat' => ['sometimes', 'numeric', 'between:-90,90'],
             'settings.pickup_stall_lng' => ['sometimes', 'numeric', 'between:-180,180'],
+            'settings.pickup_stall_image' => ['sometimes', 'nullable', 'string', 'max:500'],
             'settings.min_order_amount' => ['sometimes', 'numeric', 'min:0'],
             'settings.max_qty_per_item' => ['sometimes', 'integer', 'min:1', 'max:1000'],
             'settings.operating_hours' => ['sometimes', 'string', 'max:200'],
@@ -91,6 +92,33 @@ class SettingsController extends Controller
 
         return response()->json([
             'message' => 'Payment QR updated.',
+            'url' => $url,
+            'settings' => $updated,
+        ]);
+    }
+
+    public function uploadStallImage(Request $request, SettingsService $settingsService, AuditLogger $auditLogger): JsonResponse
+    {
+        $request->validate([
+            'stall_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ]);
+
+        $previousUrl = (string) ($settingsService->all(false)['pickup_stall_image'] ?? '');
+
+        $stored = PublicUploadStorage::store($request->file('stall_image'), 'stall');
+        $url = PublicUploadStorage::url($stored) ?? '/storage/'.ltrim($stored, '/');
+
+        $updated = $settingsService->updateMany(['pickup_stall_image' => $url]);
+        if ($previousUrl !== '' && $previousUrl !== $url) {
+            PublicUploadStorage::delete($previousUrl);
+        }
+
+        $auditLogger->log('settings.stall_image_updated', 'settings', null, [
+            'url' => $url,
+        ]);
+
+        return response()->json([
+            'message' => 'Stall drop-off photo updated.',
             'url' => $url,
             'settings' => $updated,
         ]);

@@ -6,7 +6,7 @@ import { CardModule } from 'primeng/card';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
-import { AdminApiService, compressImageIfNeeded, StoreSettings } from 'shared';
+import { AdminApiService, compressImageIfNeeded, resolveRuntimeStorefrontUrl, StoreSettings } from 'shared';
 
 @Component({
   selector: 'app-settings',
@@ -81,6 +81,21 @@ import { AdminApiService, compressImageIfNeeded, StoreSettings } from 'shared';
             <div class="field">
               <label>Drop-off Stall Address (Shown at Stall Pickup Checkout)</label>
               <input pInputText [(ngModel)]="form.pickup_stall_location" placeholder="Olympian Lifestyle Center, 5 Upper Mabini St, Baguio, 2600 Benguet" fluid />
+            </div>
+            <div class="qr-item">
+              <div class="qr-meta">
+                <strong>Stall Drop-Off Photo</strong>
+                <span class="muted">Shown on both Storefront Checkout and the customer Order Tracking page.</span>
+              </div>
+              @if (stallImagePreviewUrl()) {
+                <a [href]="stallImagePreviewUrl()" target="_blank" rel="noopener" class="qr-thumb-link" title="View full stall photo">
+                  <img [src]="stallImagePreviewUrl()" alt="Stall Drop-off Photo" class="qr-thumb" />
+                </a>
+              }
+              <div class="field">
+                <label for="stallImageInput">Replace Stall Drop-Off Photo</label>
+                <input id="stallImageInput" type="file" accept="image/*" (change)="onStallImageSelected($event)" [disabled]="uploadingStall()" />
+              </div>
             </div>
             <div class="field"><label>Minimum Order Amount (PHP)</label><p-inputnumber [(ngModel)]="form.min_order_amount" mode="currency" currency="PHP" fluid /></div>
             <div class="field"><label>Max Quantity Per Item Per Order</label><p-inputnumber [(ngModel)]="form.max_qty_per_item" [min]="1" fluid /></div>
@@ -175,6 +190,15 @@ export class SettingsComponent implements OnInit {
   form: StoreSettings | null = null;
   readonly saving = signal(false);
   readonly uploadingQr = signal<'gcash' | 'bank_transfer' | null>(null);
+  readonly uploadingStall = signal(false);
+
+  stallImagePreviewUrl(): string {
+    const raw = this.form?.pickup_stall_image?.trim() || '';
+    if (!raw || raw === '/storage/stall/dropline-stall-10.jpg' || raw === '/stall/dropline-stall-10.jpg') {
+      return `${resolveRuntimeStorefrontUrl()}/stall/dropline-stall-10.jpg`;
+    }
+    return raw;
+  }
 
   ngOnInit(): void {
     this.api.getSettings().subscribe((res) => {
@@ -201,6 +225,34 @@ export class SettingsComponent implements OnInit {
         this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Failed to save.' });
       },
     });
+  }
+
+  async onStallImageSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const raw = input.files?.[0] ?? null;
+    if (!raw) return;
+
+    this.uploadingStall.set(true);
+    try {
+      const { file } = await compressImageIfNeeded(raw, { maxBytes: 4 * 1024 * 1024, maxDimension: 1800 });
+      this.api.uploadStallImage(file).subscribe({
+        next: (res) => {
+          this.form = { ...this.form, ...res.settings };
+          this.uploadingStall.set(false);
+          this.toast.add({
+            severity: 'success',
+            summary: 'Stall Photo Updated',
+            detail: 'Stall drop-off photo updated for both Checkout and Order Tracking.',
+          });
+        },
+        error: (err) => {
+          this.uploadingStall.set(false);
+          this.toast.add({ severity: 'error', summary: 'Upload Failed', detail: err.error?.message || 'Could not upload stall photo.' });
+        },
+      });
+    } catch {
+      this.uploadingStall.set(false);
+    }
   }
 
   async onQrSelected(method: 'gcash' | 'bank_transfer', event: Event): Promise<void> {

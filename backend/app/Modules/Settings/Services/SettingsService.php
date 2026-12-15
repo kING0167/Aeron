@@ -26,7 +26,7 @@ class SettingsService
             'pickup_stall_location' => ['value' => 'Olympian Lifestyle Center, 5 Upper Mabini St, Baguio, 2600 Benguet', 'type' => 'string', 'group' => 'delivery', 'is_public' => true],
             'pickup_stall_lat' => ['value' => '16.41409', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],
             'pickup_stall_lng' => ['value' => '120.59646', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],
-            'pickup_stall_image' => ['value' => '/storage/stall/dropline-stall-10.jpg', 'type' => 'string', 'group' => 'delivery', 'is_public' => true],
+            'pickup_stall_image' => ['value' => '/stall/dropline-stall-10.jpg', 'type' => 'string', 'group' => 'delivery', 'is_public' => true],
             'min_order_amount' => ['value' => '300.00', 'type' => 'decimal', 'group' => 'orders', 'is_public' => true],
             'max_qty_per_item' => ['value' => '10', 'type' => 'integer', 'group' => 'orders', 'is_public' => true],
             'operating_hours' => ['value' => '10:00 AM - 9:00 PM Daily', 'type' => 'string', 'group' => 'store', 'is_public' => true],

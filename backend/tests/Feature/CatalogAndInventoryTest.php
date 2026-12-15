@@ -180,4 +180,20 @@ it('uploads to Supabase Storage and cleans up files when product photos or QR co
         && $req->url() === 'https://demo.supabase.co/storage/v1/object/aeron-uploads'
         && ($req->data()['prefixes'] ?? []) === [$qr1ObjectPath]
     );
+
+    // 5. Uploading & replacing Stall Drop-off photo saves to pickup_stall_image and cleans up previous photo
+    $stall1 = $this->post('/api/v1/admin/settings/stall-image', [
+        'stall_image' => UploadedFile::fake()->image('stall1.png', 100, 100),
+    ])->assertOk()->json('url');
+    expect($stall1)->toStartWith('https://demo.supabase.co/storage/v1/object/public/aeron-uploads/stall/');
+    $stall1ObjectPath = str_replace('https://demo.supabase.co/storage/v1/object/public/aeron-uploads/', '', $stall1);
+
+    $this->post('/api/v1/admin/settings/stall-image', [
+        'stall_image' => UploadedFile::fake()->image('stall2.png', 100, 100),
+    ])->assertOk();
+
+    Http::assertSent(fn ($req) => $req->method() === 'DELETE'
+        && $req->url() === 'https://demo.supabase.co/storage/v1/object/aeron-uploads'
+        && ($req->data()['prefixes'] ?? []) === [$stall1ObjectPath]
+    );
 });

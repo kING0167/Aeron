@@ -64,8 +64,8 @@ import { StorefrontApiService } from 'shared';
 
           @if (o.fulfillment_type === 'stall_pickup' && o.pickup_stall) {
             <div class="stall-track-card">
-              <a [href]="o.pickup_stall.image_url" target="_blank" rel="noopener" class="stall-track-photo-wrap">
-                <img [src]="o.pickup_stall.image_url" [alt]="o.pickup_stall.name" class="stall-track-photo" />
+              <a [href]="resolveStallImageUrl(o.pickup_stall.image_url)" target="_blank" rel="noopener" class="stall-track-photo-wrap">
+                <img [src]="resolveStallImageUrl(o.pickup_stall.image_url)" [alt]="o.pickup_stall.name" class="stall-track-photo" />
               </a>
               <div class="stall-track-info">
                 <span class="stall-track-badge"><i class="pi pi-shop" aria-hidden="true"></i> Pickup Stall</span>
@@ -466,6 +466,14 @@ export class TrackComponent implements OnInit, OnDestroy {
     if (type === 'stall_pickup') return 'STALL PICKUP';
     if (type === 'meetup') return 'MEET-UP';
     return 'DELIVERY';
+  }
+
+  resolveStallImageUrl(url?: string | null): string {
+    const clean = (url || '').trim();
+    if (!clean || clean === '/storage/stall/dropline-stall-10.jpg') {
+      return '/stall/dropline-stall-10.jpg';
+    }
+    return clean;
   }
 
   stepIndex(o: any): number {

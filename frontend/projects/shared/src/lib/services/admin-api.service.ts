@@ -344,6 +344,12 @@ export class AdminApiService {
     return this.http.post<{ message: string; url: string; settings: StoreSettings }>(`${this.base}/settings/payment-qr`, fd);
   }
 
+  uploadStallImage(file: File): Observable<{ message: string; url: string; settings: StoreSettings }> {
+    const fd = new FormData();
+    fd.append('stall_image', file);
+    return this.http.post<{ message: string; url: string; settings: StoreSettings }>(`${this.base}/settings/stall-image`, fd);
+  }
+
   // AI Assistant
   getAiStatus(): Observable<{ configured_model: string; ollama: { online: boolean; models: string[]; error?: string } }> {
     return this.http.get<any>(`${this.base}/ai/status`);

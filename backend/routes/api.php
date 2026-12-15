@@ -167,6 +167,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/settings', [SettingsController::class, 'index'])->middleware('permission:settings.manage');
         Route::put('/settings', [SettingsController::class, 'update'])->middleware('permission:settings.manage');
         Route::post('/settings/payment-qr', [SettingsController::class, 'uploadPaymentQr'])->middleware('permission:settings.manage');
+        Route::post('/settings/stall-image', [SettingsController::class, 'uploadStallImage'])->middleware('permission:settings.manage');
         Route::get('/audit-logs', [SettingsController::class, 'auditLogs'])->middleware('permission:audit.view');
 
         // Private AI Business Assistant
