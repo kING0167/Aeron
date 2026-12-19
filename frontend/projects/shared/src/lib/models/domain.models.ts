@@ -15,6 +15,8 @@ export interface InventoryRecord {
   on_hand: number;
   reserved: number;
   available: number;
+  archived_at?: string | null;
+  product_archived?: boolean;
   variant?: ProductVariant;
 }
 

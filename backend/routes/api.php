@@ -104,9 +104,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/products/{product}/variants', [VariantController::class, 'store'])->middleware('permission:catalog.manage');
         Route::put('/variants/{variant}', [VariantController::class, 'update'])->middleware('permission:catalog.manage');
         Route::delete('/variants/{variant}', [VariantController::class, 'destroy'])->middleware('permission:catalog.manage');
+        Route::post('/variants/{variantId}/restore', [VariantController::class, 'restore'])->whereNumber('variantId')->middleware('permission:catalog.manage|inventory.adjust');
+        Route::delete('/variants/{variantId}/force', [VariantController::class, 'forceDestroy'])->whereNumber('variantId')->middleware('permission:catalog.manage|inventory.adjust');
 
         // Inventory & Stocktakes
         Route::get('/inventory', [InventoryController::class, 'index'])->middleware('permission:inventory.view');
+        Route::get('/inventory/archived', [InventoryController::class, 'archived'])->middleware('permission:inventory.view');
         Route::get('/inventory/low-stock', [InventoryController::class, 'lowStock'])->middleware('permission:inventory.view');
         Route::get('/inventory/movements', [InventoryController::class, 'movements'])->middleware('permission:inventory.view');
         Route::delete('/inventory/movements/{movement}', [InventoryController::class, 'destroyMovement'])->middleware('permission:inventory.adjust');

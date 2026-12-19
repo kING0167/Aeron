@@ -45,6 +45,7 @@ import { NotificationStateService } from '../../services/notification-state.serv
         <p-tab value="0">Stock ({{ items().length }})</p-tab>
         <p-tab value="1">Ledger</p-tab>
         <p-tab value="2">Stocktake</p-tab>
+        <p-tab value="3">Archived ({{ archivedItems().length }})</p-tab>
       </p-tablist>
 
       <p-tabpanels>
@@ -377,6 +378,123 @@ import { NotificationStateService } from '../../services/notification-state.serv
             }
           </div>
         </p-tabpanel>
+
+        <p-tabpanel value="3">
+          <div class="toolbar ops-panel">
+            <div class="search-wrap">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <input
+                pInputText
+                [(ngModel)]="archivedSearch"
+                (keyup.enter)="loadArchived()"
+                placeholder="Search archived product, flavor, SKU..."
+                aria-label="Search archived inventory"
+                fluid
+              />
+              @if (archivedSearch) {
+                <button type="button" class="clear-x" aria-label="Clear archived search" (click)="archivedSearch = ''; loadArchived()">
+                  <i class="pi pi-times" aria-hidden="true"></i>
+                </button>
+              }
+            </div>
+            <div class="toolbar-controls">
+              <p-button label="Filter" icon="pi pi-search" (onClick)="loadArchived()" styleClass="filter-btn" />
+            </div>
+          </div>
+
+          <div class="desktop-table">
+            <p-table [value]="archivedItems()" styleClass="p-datatable-sm">
+              <ng-template #header>
+                <tr>
+                  <th>Product / Flavor</th>
+                  <th>SKU</th>
+                  <th>Saved Stock</th>
+                  <th>Archived Date</th>
+                  <th>Actions</th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-row>
+                <tr>
+                  <td>
+                    <strong>{{ row.variant?.product?.name || 'Product' }}</strong>
+                    <div class="muted">
+                      {{ row.variant?.flavor }}
+                      @if (row.product_archived) {
+                        · <p-tag value="Product Archived" severity="warn" />
+                      }
+                    </div>
+                  </td>
+                  <td><code>{{ row.variant?.sku }}</code></td>
+                  <td class="mono">
+                    <strong>{{ row.on_hand }}</strong> on hand
+                    @if (row.reserved > 0) {
+                      <div class="muted">{{ row.reserved }} reserved</div>
+                    }
+                  </td>
+                  <td>{{ row.archived_at ? (row.archived_at | date: 'short') : '—' }}</td>
+                  <td>
+                    <div class="row-acts">
+                      <p-button
+                        label="Restore"
+                        icon="pi pi-replay"
+                        size="small"
+                        severity="success"
+                        [outlined]="true"
+                        (onClick)="restoreVariant(row)"
+                      />
+                      <p-button
+                        icon="pi pi-trash"
+                        severity="danger"
+                        [text]="true"
+                        size="small"
+                        [ariaLabel]="'Permanently delete ' + (row.variant?.flavor ?? '')"
+                        (onClick)="forceDeleteVariant(row)"
+                      />
+                    </div>
+                  </td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="5" class="empty-cell">No archived stock items. Any flavor you archive will appear here so you can restore it anytime.</td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </div>
+
+          <div class="mobile-cards">
+            @for (row of archivedItems(); track row.variant_id) {
+              <div class="m-card">
+                <div class="m-card-head">
+                  <div>
+                    <strong>{{ row.variant?.product?.name || 'Product' }}</strong>
+                    <div class="muted">{{ row.variant?.flavor }} · <code>{{ row.variant?.sku }}</code></div>
+                  </div>
+                  <p-tag value="ARCHIVED" severity="secondary" />
+                </div>
+                <div class="stock-triplet mono">
+                  <div><span class="muted">On Hand</span><strong>{{ row.on_hand }}</strong></div>
+                  <div><span class="muted">Reserved</span><strong>{{ row.reserved }}</strong></div>
+                  <div><span class="muted">Available</span><strong>{{ row.available }}</strong></div>
+                </div>
+                <div class="muted">
+                  Archived: {{ row.archived_at ? (row.archived_at | date: 'short') : '—' }}
+                  @if (row.product_archived) { · Parent product will also be restored }
+                </div>
+                <div class="m-card-actions">
+                  <p-button label="Restore" icon="pi pi-replay" size="small" severity="success" [outlined]="true" (onClick)="restoreVariant(row)" />
+                  <p-button label="Delete Forever" icon="pi pi-trash" size="small" severity="danger" [text]="true" (onClick)="forceDeleteVariant(row)" />
+                </div>
+              </div>
+            } @empty {
+              <div class="empty-box">
+                <i class="pi pi-inbox" aria-hidden="true"></i>
+                <strong>No archived stock</strong>
+                <p>Archived flavors stay safely here with their stock count until you restore them.</p>
+              </div>
+            }
+          </div>
+        </p-tabpanel>
       </p-tabpanels>
     </p-tabs>
 
@@ -498,11 +616,13 @@ export class InventoryComponent implements OnInit {
   private readonly notifState = inject(NotificationStateService);
 
   readonly items = signal<InventoryRecord[]>([]);
+  readonly archivedItems = signal<InventoryRecord[]>([]);
   readonly allInventory = signal<InventoryRecord[]>([]);
   readonly movements = signal<StockMovement[]>([]);
   readonly stocktakes = signal<Stocktake[]>([]);
 
   search = '';
+  archivedSearch = '';
   lowStockOnly = false;
   ledgerTypeFilter = '';
   selectedStocktakeProductId: number | null = null;
@@ -558,9 +678,16 @@ export class InventoryComponent implements OnInit {
 
   loadAll(): void {
     this.loadInventory();
+    this.loadArchived();
     this.loadAllInventoryForStocktake();
     this.loadMovements();
     this.api.getStocktakes().subscribe((res) => this.stocktakes.set(res.data));
+  }
+
+  loadArchived(): void {
+    this.api.getArchivedInventory(this.archivedSearch).subscribe((res) => {
+      this.archivedItems.set(res.data);
+    });
   }
 
   loadMovements(): void {
@@ -625,11 +752,64 @@ export class InventoryComponent implements OnInit {
             this.toast.add({
               severity: 'info',
               summary: 'Variant Archived',
-              detail: `${label} removed from active inventory.`,
+              detail: `${label} moved to Archived tab.`,
             });
             this.loadAll();
           },
           error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not archive variant.' }),
+        });
+      },
+    });
+  }
+
+  restoreVariant(row: InventoryRecord): void {
+    const label = `${row.variant?.product?.name ?? 'Product'} — ${row.variant?.flavor ?? ''}`;
+    this.confirm.confirm({
+      header: 'Restore Archived Stock',
+      message: `Restore "${label}" (${row.on_hand} on hand) back to active inventory, POS, and storefront?`,
+      icon: 'pi pi-replay',
+      acceptLabel: 'Restore',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-success',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.restoreVariant(row.variant_id).subscribe({
+          next: () => {
+            this.toast.add({
+              severity: 'success',
+              summary: 'Stock Restored',
+              detail: `${label} is back in active inventory.`,
+            });
+            this.loadAll();
+            this.notifState.refresh(false);
+          },
+          error: (err) => this.toast.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'Could not restore variant.' }),
+        });
+      },
+    });
+  }
+
+  forceDeleteVariant(row: InventoryRecord): void {
+    const label = `${row.variant?.product?.name ?? 'Product'} — ${row.variant?.flavor ?? ''}`;
+    this.confirm.confirm({
+      header: 'Permanently Delete Stock',
+      message: `Permanently delete "${label}"? This cannot be undone. Items linked to past orders or purchases cannot be permanently deleted.`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete Permanently',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => {
+        this.api.forceDeleteVariant(row.variant_id).subscribe({
+          next: () => {
+            this.toast.add({
+              severity: 'info',
+              summary: 'Deleted Permanently',
+              detail: `${label} was permanently removed.`,
+            });
+            this.loadAll();
+          },
+          error: (err) => this.toast.add({ severity: 'warn', summary: 'Cannot Delete', detail: err.error?.message || 'Could not permanently delete variant.' }),
         });
       },
     });

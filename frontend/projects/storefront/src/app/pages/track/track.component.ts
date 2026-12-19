@@ -33,7 +33,7 @@ import { StorefrontApiService } from 'shared';
           </div>
           <p-button label="Track Order" icon="pi pi-search" (onClick)="lookup()" [disabled]="!lookupOrderNumber.trim()" fluid />
           <div class="lookup-tips">
-            <span><i class="pi pi-info-circle" aria-hidden="true"></i> You can also open the direct tracking link sent via SMS when your order is out for delivery.</span>
+            <span><i class="pi pi-info-circle" aria-hidden="true"></i> Copy and paste the order number sent to you via SMS when your order is out for delivery or ready for pickup.</span>
           </div>
         </section>
       } @else {

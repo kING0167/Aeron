@@ -3,6 +3,7 @@
 namespace App\Modules\Inventory\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Actions\RecordStockMovementAction;
 use App\Modules\Inventory\Enums\StockMovementType;
 use App\Modules\Inventory\Models\Inventory;
@@ -40,6 +41,65 @@ class InventoryController extends Controller
         $items = $query->orderBy('id')->get();
 
         return response()->json(['data' => $items]);
+    }
+
+    public function archived(Request $request): JsonResponse
+    {
+        $locationId = $request->integer('location_id', Location::defaultId());
+
+        $query = ProductVariant::withTrashed()
+            ->with([
+                'product' => fn ($pq) => $pq->withTrashed()->with('category:id,name'),
+                'inventories' => fn ($iq) => $iq->where('location_id', $locationId),
+            ])
+            ->where(function ($q): void {
+                $q->whereNotNull('deleted_at')
+                    ->orWhereHas('product', fn ($pq) => $pq->onlyTrashed());
+            });
+
+        if ($request->filled('search')) {
+            $term = '%'.strtolower(trim($request->string('search')->toString())).'%';
+            $query->where(function ($vq) use ($term): void {
+                $vq->whereRaw('LOWER(flavor) LIKE ? OR LOWER(sku) LIKE ?', [$term, $term])
+                    ->orWhereHas('product', fn ($pq) => $pq->withTrashed()->whereRaw('LOWER(name) LIKE ? OR LOWER(COALESCE(brand, \'\')) LIKE ?', [$term, $term]));
+            });
+        }
+
+        $variants = $query
+            ->orderByDesc('deleted_at')
+            ->orderByDesc('updated_at')
+            ->get();
+
+        $rows = $variants->map(function (ProductVariant $variant) use ($locationId): array {
+            $inv = $variant->inventories->first();
+            $onHand = (int) ($inv?->on_hand ?? 0);
+            $reserved = (int) ($inv?->reserved ?? 0);
+            $archivedAt = $variant->deleted_at ?? $variant->product?->deleted_at;
+
+            return [
+                'id' => (int) ($inv?->id ?? $variant->id),
+                'variant_id' => $variant->id,
+                'location_id' => $locationId,
+                'on_hand' => $onHand,
+                'reserved' => $reserved,
+                'available' => max(0, $onHand - $reserved),
+                'archived_at' => $archivedAt?->toISOString(),
+                'product_archived' => (bool) $variant->product?->trashed(),
+                'variant' => [
+                    'id' => $variant->id,
+                    'product_id' => $variant->product_id,
+                    'flavor' => $variant->flavor,
+                    'sku' => $variant->sku,
+                    'price' => $variant->price,
+                    'cost_price' => $variant->cost_price,
+                    'low_stock_threshold' => $variant->low_stock_threshold,
+                    'is_active' => $variant->is_active,
+                    'product' => $variant->product,
+                ],
+            ];
+        })->values();
+
+        return response()->json(['data' => $rows]);
     }
 
     public function lowStock(Request $request): JsonResponse

@@ -44,7 +44,7 @@ import { CartService } from '../../services/cart.service';
             <p-message severity="error" [text]="errorMsg()!" />
           }
 
-          <section class="step-card">
+          <section id="customer-details-card" class="step-card">
             <div class="step-title">
               <span class="step-icon"><i class="pi pi-user" aria-hidden="true"></i></span>
               <div>
@@ -805,6 +805,9 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // Always open checkout at the very top (even after scrolling deep in the catalog on mobile/IG WebView)
+    this.scrollPageToTop();
+
     // Always fetch fresh settings on checkout so toggled fulfillment options apply immediately
     this.api.getPublicSettings().subscribe({
       next: (res) => {
@@ -814,6 +817,18 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
       error: () => {
         // fallback to cached settings
       },
+    });
+  }
+
+  private scrollPageToTop(): void {
+    if (typeof window === 'undefined') return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
     });
   }
 
@@ -914,6 +929,7 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
 
   selectFulfillment(type: 'delivery' | 'meetup' | 'stall_pickup'): void {
     this.form.fulfillment_type = type;
+    this.clearFieldError('delivery_address');
     if (type === 'stall_pickup') {
       if (this.form.payment_method === 'cod') {
         this.form.payment_method = 'pay_at_stall';
@@ -1275,25 +1291,53 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private scrollToFirstError(errors: Record<string, string>): void {
-    const order: Array<{ key: string; elId: string }> = [
-      { key: 'customer_name', elId: 'cname' },
-      { key: 'customer_phone', elId: 'cphone' },
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    const order: Array<{ key: string; elId: string; containerId?: string }> = [
+      { key: 'customer_name', elId: 'cname', containerId: 'customer-details-card' },
+      { key: 'customer_phone', elId: 'cphone', containerId: 'customer-details-card' },
       { key: 'delivery_address', elId: 'caddr' },
       { key: 'proof_image', elId: 'pproof' },
     ];
-    for (const item of order) {
-      if (errors[item.key]) {
+
+    const match = order.find((item) => Boolean(errors[item.key]));
+
+    // Wait two frames so Angular finishes rendering inline errors and top alert banner before measuring coordinates
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const inputEl = match ? document.getElementById(match.elId) : null;
+        const anchorEl =
+          (match?.containerId ? document.getElementById(match.containerId) : null) ?? inputEl;
+
+        if (!anchorEl) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+
+        const currentY = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        const rect = anchorEl.getBoundingClientRect();
+        const targetY = Math.max(0, Math.round(currentY + rect.top - 96));
+
+        window.scrollTo({ top: targetY, behavior: 'smooth' });
+
+        // Fallback for iOS Safari / Instagram in-app browser if smooth scroll gets interrupted across tall map sections
         setTimeout(() => {
-          const el = document.getElementById(item.elId);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.focus({ preventScroll: true });
+          const afterY = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+          if (Math.abs(afterY - targetY) > 140) {
+            window.scrollTo(0, targetY);
+            document.documentElement.scrollTop = targetY;
+            document.body.scrollTop = targetY;
           }
-        }, 40);
-        return;
-      }
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (inputEl && typeof inputEl.focus === 'function') {
+            try {
+              inputEl.focus({ preventScroll: true });
+            } catch {
+              // ignore on browsers without preventScroll
+            }
+          }
+        }, 380);
+      });
+    });
   }
 
   placeOrder(): void {

@@ -141,12 +141,26 @@ export class AdminApiService {
     return this.http.delete(`${this.base}/variants/${variantId}`);
   }
 
+  restoreVariant(variantId: number): Observable<{ message: string; data: ProductVariant }> {
+    return this.http.post<{ message: string; data: ProductVariant }>(`${this.base}/variants/${variantId}/restore`, {});
+  }
+
+  forceDeleteVariant(variantId: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.base}/variants/${variantId}/force`);
+  }
+
   // Inventory & Stocktakes
   getInventory(search = '', lowStockOnly = false): Observable<{ data: InventoryRecord[] }> {
     let params = new HttpParams();
     if (search) params = params.set('search', search);
     if (lowStockOnly) params = params.set('low_stock_only', '1');
     return this.http.get<{ data: InventoryRecord[] }>(`${this.base}/inventory`, { params });
+  }
+
+  getArchivedInventory(search = ''): Observable<{ data: InventoryRecord[] }> {
+    let params = new HttpParams();
+    if (search) params = params.set('search', search);
+    return this.http.get<{ data: InventoryRecord[] }>(`${this.base}/inventory/archived`, { params });
   }
 
   getMovements(variantId?: number, type?: string): Observable<PaginatedResponse<StockMovement>> {
