@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { AfterViewInit, Component, effect, ElementRef, inject, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, effect, ElementRef, inject, NgZone, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
@@ -514,6 +514,7 @@ import { CartService } from '../../services/cart.service';
     }
   `,
   styles: `
+    :host { display: block; overflow-anchor: none; }
     .checkout-head { margin-bottom: 1.4rem; h1 { margin: 0.35rem 0 0; font-size: 2rem; color: #ffffff; } }
     .back-link { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.84rem; font-weight: 600; color: var(--color-muted-foreground); text-decoration: none; }
 
@@ -542,7 +543,7 @@ import { CartService } from '../../services/cart.service';
     .checkout-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 1.5rem; align-items: start; }
     @media (max-width: 920px) { .checkout-grid { grid-template-columns: 1fr; } }
 
-    .steps-col { display: flex; flex-direction: column; gap: 1.2rem; min-width: 0; }
+    .steps-col { display: flex; flex-direction: column; gap: 1.2rem; min-width: 0; overflow-anchor: none; }
 
     .step-card,
     .summary-card {
@@ -794,6 +795,8 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly api = inject(StorefrontApiService);
   private readonly router = inject(Router);
   private readonly toast = inject(MessageService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly ngZone = inject(NgZone);
   readonly cart = inject(CartService);
 
   constructor() {
@@ -958,6 +961,8 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
   private geocodeTimer?: ReturnType<typeof setTimeout>;
   private geocodeAbort?: AbortController;
   private manuallyPinned = false;
+  private activeScrollRaf?: number;
+  private activeScrollCleanup?: () => void;
 
   ngAfterViewInit(): void {
     if (!this.mapEl) return;
@@ -991,6 +996,7 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.cancelActiveScroll();
     if (this.geocodeTimer) clearTimeout(this.geocodeTimer);
     this.geocodeAbort?.abort();
     this.resizeObserver?.disconnect();
@@ -1290,8 +1296,117 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
     this.fieldErrors.set(next);
   }
 
+  private cancelActiveScroll(): void {
+    if (this.activeScrollRaf !== undefined) {
+      cancelAnimationFrame(this.activeScrollRaf);
+      this.activeScrollRaf = undefined;
+    }
+    if (this.activeScrollCleanup) {
+      this.activeScrollCleanup();
+      this.activeScrollCleanup = undefined;
+    }
+  }
+
+  private getCurrentScrollY(): number {
+    return (
+      window.scrollY ??
+      document.scrollingElement?.scrollTop ??
+      document.documentElement.scrollTop ??
+      document.body.scrollTop ??
+      0
+    );
+  }
+
+  private setScrollYImmediate(y: number): void {
+    const clamped = Math.max(0, Math.round(y));
+    window.scrollTo({ top: clamped, left: 0, behavior: 'auto' });
+    const scroller = document.scrollingElement;
+    if (scroller && Math.abs(scroller.scrollTop - clamped) > 1) {
+      scroller.scrollTop = clamped;
+    }
+  }
+
+  private smoothScrollToAnchor(anchorEl: HTMLElement | null, inputEl: HTMLElement | null): void {
+    this.cancelActiveScroll();
+
+    const measureTargetY = (): number => {
+      if (!anchorEl) return 0;
+      const curY = this.getCurrentScrollY();
+      const rect = anchorEl.getBoundingClientRect();
+      return Math.max(0, Math.round(curY + rect.top - 96));
+    };
+
+    const focusInput = (): void => {
+      if (inputEl && typeof inputEl.focus === 'function') {
+        try {
+          inputEl.focus({ preventScroll: true });
+        } catch {
+          // ignore on browsers without preventScroll
+        }
+      }
+    };
+
+    const reducedMotion =
+      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const startY = this.getCurrentScrollY();
+    const initialTargetY = measureTargetY();
+
+    if (reducedMotion || Math.abs(startY - initialTargetY) < 4) {
+      this.setScrollYImmediate(initialTargetY);
+      focusInput();
+      return;
+    }
+
+    const durationMs = 520;
+    let startTime: number | null = null;
+
+    this.ngZone.runOutsideAngular(() => {
+      const onUserInterrupt = (): void => {
+        this.cancelActiveScroll();
+      };
+      window.addEventListener('wheel', onUserInterrupt, { passive: true });
+      window.addEventListener('touchstart', onUserInterrupt, { passive: true });
+      this.activeScrollCleanup = () => {
+        window.removeEventListener('wheel', onUserInterrupt);
+        window.removeEventListener('touchstart', onUserInterrupt);
+      };
+
+      const step = (now: number): void => {
+        if (startTime === null) startTime = now;
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / durationMs);
+        // Cubic ease-out: crisp launch, gentle deceleration like native iOS scroll
+        const eased = 1 - Math.pow(1 - progress, 3);
+
+        // Re-measure anchorEl on every frame so any late layout reflow never leaves us off-target
+        const liveTargetY = measureTargetY();
+        const nextY = startY + (liveTargetY - startY) * eased;
+        this.setScrollYImmediate(nextY);
+
+        if (progress < 1) {
+          this.activeScrollRaf = requestAnimationFrame(step);
+        } else {
+          this.setScrollYImmediate(measureTargetY());
+          this.cancelActiveScroll();
+          focusInput();
+        }
+      };
+
+      this.activeScrollRaf = requestAnimationFrame(step);
+    });
+  }
+
   private scrollToFirstError(errors: Record<string, string>): void {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    // Blur the Place Order button so mobile browsers never pull focus back down to it
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+
+    // Flush Angular DOM updates synchronously so inline errors and top alert banner exist before measuring
+    this.cdr.detectChanges();
 
     const order: Array<{ key: string; elId: string; containerId?: string }> = [
       { key: 'customer_name', elId: 'cname', containerId: 'customer-details-card' },
@@ -1302,55 +1417,21 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const match = order.find((item) => Boolean(errors[item.key]));
 
-    // Wait two frames so Angular finishes rendering inline errors and top alert banner before measuring coordinates
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const inputEl = match ? document.getElementById(match.elId) : null;
-        const anchorEl =
-          (match?.containerId ? document.getElementById(match.containerId) : null) ?? inputEl;
-
-        if (!anchorEl) {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          return;
-        }
-
-        const startY = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-        const rect = anchorEl.getBoundingClientRect();
-        const targetY = Math.max(0, Math.round(startY + rect.top - 96));
-
-        window.scrollTo({ top: targetY, behavior: 'smooth' });
-
-        // Only force an instant fallback if the browser ignored smooth scroll (didn't move at all).
-        // Longer pages like Delivery take ~600-850ms to finish gliding, so never cut off an active smooth scroll.
-        setTimeout(() => {
-          const midY = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-          const moved = Math.abs(midY - startY) > 15;
-          const stillFar = Math.abs(midY - targetY) > 120;
-          if (!moved && stillFar) {
-            window.scrollTo(0, targetY);
-            document.documentElement.scrollTop = targetY;
-            document.body.scrollTop = targetY;
-          }
-        }, 320);
-
-        // Focus after smooth scroll finishes so iOS Safari / IG WebView never aborts the glide
-        setTimeout(() => {
-          if (inputEl && typeof inputEl.focus === 'function') {
-            try {
-              inputEl.focus({ preventScroll: true });
-            } catch {
-              // ignore on browsers without preventScroll
-            }
-          }
-        }, 850);
-      });
+    // Wait one frame for browser reflow of the newly rendered error messages, then animate smoothly
+    this.cancelActiveScroll();
+    this.activeScrollRaf = requestAnimationFrame(() => {
+      this.activeScrollRaf = undefined;
+      const inputEl = match ? document.getElementById(match.elId) : null;
+      const anchorEl =
+        (match?.containerId ? document.getElementById(match.containerId) : null) ?? inputEl;
+      this.smoothScrollToAnchor(anchorEl, inputEl);
     });
   }
 
   placeOrder(): void {
     if (this.noFulfillmentAvailable()) {
       this.errorMsg.set('Online ordering is temporarily paused. Please check back shortly.');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      this.smoothScrollToAnchor(null, null);
       return;
     }
 
