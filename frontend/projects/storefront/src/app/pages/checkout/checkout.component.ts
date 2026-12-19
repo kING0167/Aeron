@@ -1314,20 +1314,27 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
           return;
         }
 
-        const currentY = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        const startY = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
         const rect = anchorEl.getBoundingClientRect();
-        const targetY = Math.max(0, Math.round(currentY + rect.top - 96));
+        const targetY = Math.max(0, Math.round(startY + rect.top - 96));
 
         window.scrollTo({ top: targetY, behavior: 'smooth' });
 
-        // Fallback for iOS Safari / Instagram in-app browser if smooth scroll gets interrupted across tall map sections
+        // Only force an instant fallback if the browser ignored smooth scroll (didn't move at all).
+        // Longer pages like Delivery take ~600-850ms to finish gliding, so never cut off an active smooth scroll.
         setTimeout(() => {
-          const afterY = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-          if (Math.abs(afterY - targetY) > 140) {
+          const midY = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+          const moved = Math.abs(midY - startY) > 15;
+          const stillFar = Math.abs(midY - targetY) > 120;
+          if (!moved && stillFar) {
             window.scrollTo(0, targetY);
             document.documentElement.scrollTop = targetY;
             document.body.scrollTop = targetY;
           }
+        }, 320);
+
+        // Focus after smooth scroll finishes so iOS Safari / IG WebView never aborts the glide
+        setTimeout(() => {
           if (inputEl && typeof inputEl.focus === 'function') {
             try {
               inputEl.focus({ preventScroll: true });
@@ -1335,7 +1342,7 @@ export class CheckoutComponent implements OnInit, AfterViewInit, OnDestroy {
               // ignore on browsers without preventScroll
             }
           }
-        }, 380);
+        }, 850);
       });
     });
   }

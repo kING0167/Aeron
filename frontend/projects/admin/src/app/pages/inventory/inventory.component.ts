@@ -42,7 +42,7 @@ import { NotificationStateService } from '../../services/notification-state.serv
 
     <p-tabs value="0">
       <p-tablist>
-        <p-tab value="0">Stock ({{ items().length }})</p-tab>
+        <p-tab value="0">Stock ({{ filteredStockItems().length }})</p-tab>
         <p-tab value="1">Ledger</p-tab>
         <p-tab value="2">Stocktake</p-tab>
         <p-tab value="3">Archived ({{ archivedItems().length }})</p-tab>
@@ -67,6 +67,15 @@ import { NotificationStateService } from '../../services/notification-state.serv
                 </button>
               }
             </div>
+            <p-select
+              [options]="stocktakeProductOptions()"
+              [(ngModel)]="selectedStockProductId"
+              (onChange)="stockProductIdSignal.set($event.value)"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="All Products"
+              styleClass="filter-select"
+            />
             <div class="toolbar-controls">
               <div class="check-row">
                 <p-checkbox [(ngModel)]="lowStockOnly" [binary]="true" inputId="lowOnly" (onChange)="loadInventory()" />
@@ -77,7 +86,7 @@ import { NotificationStateService } from '../../services/notification-state.serv
           </div>
 
           <div class="desktop-table">
-            <p-table [value]="items()" styleClass="p-datatable-sm">
+            <p-table [value]="filteredStockItems()" styleClass="p-datatable-sm">
               <ng-template #header>
                 <tr>
                   <th>Product / Flavor</th>
@@ -135,7 +144,7 @@ import { NotificationStateService } from '../../services/notification-state.serv
           </div>
 
           <div class="mobile-cards">
-            @for (row of items(); track row.variant_id) {
+            @for (row of filteredStockItems(); track row.variant_id) {
               <div class="m-card">
                 <div class="m-card-head">
                   <div>
@@ -625,6 +634,8 @@ export class InventoryComponent implements OnInit {
   archivedSearch = '';
   lowStockOnly = false;
   ledgerTypeFilter = '';
+  selectedStockProductId: number | null = null;
+  readonly stockProductIdSignal = signal<number | null>(null);
   selectedStocktakeProductId: number | null = null;
   readonly stocktakeProductIdSignal = signal<number | null>(null);
   stocktakeNotes = '';
@@ -654,6 +665,13 @@ export class InventoryComponent implements OnInit {
       .sort((a, b) => a.label.localeCompare(b.label));
 
     return [{ label: 'All Products', value: null as number | null }, ...sorted];
+  });
+
+  readonly filteredStockItems = computed(() => {
+    const pid = this.stockProductIdSignal();
+    const list = this.items();
+    if (pid === null) return list;
+    return list.filter((row) => row.variant?.product?.id === pid);
   });
 
   readonly filteredStocktakeItems = computed(() => {
@@ -714,6 +732,11 @@ export class InventoryComponent implements OnInit {
       if (pid !== null && !res.data.some((r) => r.variant?.product?.id === pid)) {
         this.selectedStocktakeProductId = null;
         this.stocktakeProductIdSignal.set(null);
+      }
+      const stockPid = this.stockProductIdSignal();
+      if (stockPid !== null && !res.data.some((r) => r.variant?.product?.id === stockPid)) {
+        this.selectedStockProductId = null;
+        this.stockProductIdSignal.set(null);
       }
     });
   }
