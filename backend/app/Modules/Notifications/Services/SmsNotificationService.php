@@ -72,6 +72,10 @@ class SmsNotificationService
 
     public function notifyOwnerNewOrder(Order $order): ?SmsLog
     {
+        if (! $this->settings->getBool('owner_new_order_sms_enabled', false)) {
+            return null;
+        }
+
         $ownerPhone = $this->settings->getString('owner_sms_phone');
         if ($ownerPhone === '') {
             return null;

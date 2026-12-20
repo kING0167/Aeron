@@ -17,6 +17,7 @@ class SettingsService
             'store_phone' => ['value' => '09170000000', 'type' => 'string', 'group' => 'store', 'is_public' => true],
             'store_address' => ['value' => 'Baguio City Store', 'type' => 'string', 'group' => 'store', 'is_public' => true],
             'owner_sms_phone' => ['value' => '09170000000', 'type' => 'string', 'group' => 'notifications', 'is_public' => false],
+            'owner_new_order_sms_enabled' => ['value' => '0', 'type' => 'boolean', 'group' => 'notifications', 'is_public' => false],
             'delivery_fee' => ['value' => '60.00', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],
             'free_delivery_threshold' => ['value' => '1500.00', 'type' => 'decimal', 'group' => 'delivery', 'is_public' => true],
             'enable_delivery' => ['value' => '1', 'type' => 'boolean', 'group' => 'delivery', 'is_public' => true],

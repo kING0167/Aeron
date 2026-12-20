@@ -38,6 +38,7 @@ class SettingsController extends Controller
             'settings.store_phone' => ['sometimes', 'string', 'max:40'],
             'settings.store_address' => ['sometimes', 'string', 'max:500'],
             'settings.owner_sms_phone' => ['sometimes', 'string', 'max:40'],
+            'settings.owner_new_order_sms_enabled' => ['sometimes', 'boolean'],
             'settings.delivery_fee' => ['sometimes', 'numeric', 'min:0'],
             'settings.free_delivery_threshold' => ['sometimes', 'numeric', 'min:0'],
             'settings.enable_delivery' => ['sometimes', 'boolean'],

@@ -81,8 +81,9 @@ it('hides out-of-stock variants on storefront and runs full guest checkout, deli
     expect((float) $placed['total'])->toBe(1060.0);
     expect($placed['payment_status'])->toBe('for_verification');
 
-    // Owner SMS queued for new order
-    $this->assertDatabaseHas('sms_logs', ['trigger_type' => 'new_order_owner']);
+    // Owner new-order SMS is disabled by default (replaced by PWA push + in-app notification)
+    $this->assertDatabaseMissing('sms_logs', ['trigger_type' => 'new_order_owner']);
+    $this->assertDatabaseHas('admin_notifications', ['type' => 'payment_proof', 'reference_id' => $placed['id']]);
 
     // Stock reserved: on_hand=5, reserved=2, available=3
     Sanctum::actingAs($owner);
@@ -252,10 +253,13 @@ it('deletes orders cleanly and releases reserved or in-flight stock', function (
         ->assertJsonPath('data.0.on_hand', 5)
         ->assertJsonPath('data.0.available', 5);
 
-    // 3) Delete an SMS notification log created by checkout
-    $smsLog = \App\Modules\Notifications\Models\SmsLog::query()->firstOrFail();
-    $this->deleteJson("/api/v1/admin/sms/logs/{$smsLog->id}")->assertOk();
-    $this->assertDatabaseMissing('sms_logs', ['id' => $smsLog->id]);
+    // 3) Delete an SMS notification log
+    $directSms = $this->postJson('/api/v1/admin/sms/send-direct', [
+        'phone' => '09171110002',
+        'message' => 'Test SMS log for deletion',
+    ])->assertCreated()->json('data');
+    $this->deleteJson("/api/v1/admin/sms/logs/{$directSms['id']}")->assertOk();
+    $this->assertDatabaseMissing('sms_logs', ['id' => $directSms['id']]);
 });
 
 it('supports stall drop-off (pay at stall or online), free meet-up, ready_for_pickup, and waiving delivery fees', function (): void {

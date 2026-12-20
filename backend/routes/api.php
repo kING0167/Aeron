@@ -10,6 +10,7 @@ use App\Modules\Expenses\Http\Controllers\ExpenseController;
 use App\Modules\Inventory\Http\Controllers\InventoryController;
 use App\Modules\Inventory\Http\Controllers\StocktakeController;
 use App\Modules\Notifications\Http\Controllers\AdminNotificationController;
+use App\Modules\Notifications\Http\Controllers\PushSubscriptionController;
 use App\Modules\Notifications\Http\Controllers\SmsLogController;
 use App\Modules\Orders\Http\Controllers\AdminOrderController;
 use App\Modules\Orders\Http\Controllers\StorefrontController;
@@ -71,6 +72,14 @@ Route::prefix('v1')->group(function (): void {
             Route::delete('/clear-read', [AdminNotificationController::class, 'clearRead']);
             Route::post('/{notification}/read', [AdminNotificationController::class, 'markRead']);
             Route::delete('/{notification}', [AdminNotificationController::class, 'destroy']);
+        });
+
+        // PWA Web Push Subscriptions (iPhone Home Screen & Desktop Alerts)
+        Route::prefix('push')->group(function (): void {
+            Route::get('/status', [PushSubscriptionController::class, 'status']);
+            Route::post('/subscribe', [PushSubscriptionController::class, 'subscribe']);
+            Route::post('/unsubscribe', [PushSubscriptionController::class, 'unsubscribe']);
+            Route::post('/test', [PushSubscriptionController::class, 'test']);
         });
 
         // Dashboard & Reports

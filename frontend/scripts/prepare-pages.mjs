@@ -28,6 +28,20 @@ const envJs = [
 fs.writeFileSync(path.join(outDir, 'env.js'), envJs, 'utf8');
 fs.writeFileSync(path.join(outDir, '_redirects'), '/* /index.html 200\n', 'utf8');
 
+if (project === 'admin') {
+  const headers = [
+    '/push-sw.js',
+    '  Cache-Control: no-cache, no-store, must-revalidate',
+    '  Service-Worker-Allowed: /',
+    '',
+    '/manifest.webmanifest',
+    '  Content-Type: application/manifest+json; charset=utf-8',
+    '  Cache-Control: no-cache',
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(outDir, '_headers'), headers, 'utf8');
+}
+
 console.log(`Prepared Cloudflare Pages output for "${project}" in ${outDir}`);
 console.log(`  API_BASE_URL   = ${apiBaseUrl || '(relative /api/v1)'}`);
 if (project === 'admin') {

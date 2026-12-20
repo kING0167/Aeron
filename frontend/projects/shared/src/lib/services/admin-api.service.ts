@@ -18,6 +18,7 @@ import {
   Product,
   ProductVariant,
   Purchase,
+  PushStatusResponse,
   SmsLog,
   StockMovement,
   Stocktake,
@@ -362,6 +363,31 @@ export class AdminApiService {
     const fd = new FormData();
     fd.append('stall_image', file);
     return this.http.post<{ message: string; url: string; settings: StoreSettings }>(`${this.base}/settings/stall-image`, fd);
+  }
+
+  // PWA Push Notifications
+  getPushStatus(): Observable<PushStatusResponse> {
+    return this.http.get<PushStatusResponse>(`${this.base}/push/status`);
+  }
+
+  subscribePush(body: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+    content_encoding?: 'aes128gcm' | 'aesgcm';
+    device_label?: string;
+  }): Observable<{ message: string; data: { id: number; device_label?: string | null } }> {
+    return this.http.post<{ message: string; data: { id: number; device_label?: string | null } }>(`${this.base}/push/subscribe`, body);
+  }
+
+  unsubscribePush(endpoint?: string): Observable<{ message: string; deleted: number }> {
+    return this.http.post<{ message: string; deleted: number }>(`${this.base}/push/unsubscribe`, { endpoint });
+  }
+
+  sendTestPush(): Observable<{ message: string; result: { sent: number; failed: number; pruned: number; total: number; errors: string[] } }> {
+    return this.http.post<{ message: string; result: { sent: number; failed: number; pruned: number; total: number; errors: string[] } }>(
+      `${this.base}/push/test`,
+      {},
+    );
   }
 
   // AI Assistant

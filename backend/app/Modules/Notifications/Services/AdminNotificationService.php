@@ -12,6 +12,10 @@ use App\Modules\Settings\Models\Location;
 
 class AdminNotificationService
 {
+    public function __construct(
+        private readonly WebPushService $webPush,
+    ) {}
+
     public function notifyNewOrder(Order $order): AdminNotification
     {
         $fulfillmentLabel = match ($order->fulfillment_type ?? 'delivery') {
@@ -32,7 +36,7 @@ class AdminNotificationService
             ? "{$customerName} placed a {$fulfillmentLabel} order for {$totalFormatted} and uploaded payment proof for verification."
             : "{$customerName} placed a {$fulfillmentLabel} order for {$totalFormatted}.";
 
-        return AdminNotification::query()->create([
+        $notification = AdminNotification::query()->create([
             'type' => $type,
             'title' => $title,
             'body' => $body,
@@ -49,6 +53,24 @@ class AdminNotificationService
                 'payment_status' => $order->payment_status,
             ],
         ]);
+
+        $pushTitle = $needsProof
+            ? "New Order + Proof · {$totalFormatted}"
+            : "New Order · {$totalFormatted}";
+
+        $this->webPush->sendToAllAdmins([
+            'title' => $pushTitle,
+            'body' => "{$customerName} ({$fulfillmentLabel}) — {$order->order_number}",
+            'url' => '/orders',
+            'tag' => "aeron-order-{$order->id}",
+            'data' => [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'url' => '/orders',
+            ],
+        ]);
+
+        return $notification;
     }
 
     public function notifyCustomerCancelled(Order $order, ?string $reason = null): AdminNotification
@@ -56,7 +78,7 @@ class AdminNotificationService
         $customerName = $order->customer_name ?: 'Customer';
         $reasonSuffix = $reason ? " Reason: {$reason}" : '';
 
-        return AdminNotification::query()->create([
+        $notification = AdminNotification::query()->create([
             'type' => 'order_cancelled',
             'title' => "Order Cancelled ({$order->order_number})",
             'body' => "{$customerName} cancelled their online order before confirmation. Reserved stock was released.{$reasonSuffix}",
@@ -70,6 +92,20 @@ class AdminNotificationService
                 'customer_name' => $customerName,
             ],
         ]);
+
+        $this->webPush->sendToAllAdmins([
+            'title' => "Order Cancelled · {$order->order_number}",
+            'body' => "{$customerName} cancelled before confirmation.{$reasonSuffix}",
+            'url' => '/orders',
+            'tag' => "aeron-cancel-{$order->id}",
+            'data' => [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'url' => '/orders',
+            ],
+        ]);
+
+        return $notification;
     }
 
     public function notifyLowStockIfNeeded(int $variantId, int $locationId): ?AdminNotification

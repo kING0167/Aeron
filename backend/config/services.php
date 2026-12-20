@@ -60,4 +60,10 @@ return [
         'storage_bucket' => env('SUPABASE_STORAGE_BUCKET', 'aeron-uploads'),
     ],
 
+    'webpush' => [
+        'public_key' => env('VAPID_PUBLIC_KEY', ''),
+        'private_key' => env('VAPID_PRIVATE_KEY', ''),
+        'subject' => env('VAPID_SUBJECT', env('FRONTEND_ADMIN_URL', 'https://aeron-admin-7wf.pages.dev')),
+    ],
+
 ];

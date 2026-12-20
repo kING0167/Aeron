@@ -305,6 +305,7 @@ export interface StoreSettings {
   store_phone: string;
   store_address: string;
   owner_sms_phone?: string;
+  owner_new_order_sms_enabled?: boolean;
   delivery_fee: number;
   free_delivery_threshold: number;
   enable_delivery?: boolean;
@@ -323,6 +324,22 @@ export interface StoreSettings {
   gcash_qr_url?: string;
   bank_qr_url?: string;
   ollama_model?: string;
+}
+
+export interface PushDeviceInfo {
+  id: number;
+  endpoint: string;
+  device_label: string;
+  last_used_at?: string | null;
+  created_at?: string | null;
+}
+
+export interface PushStatusResponse {
+  configured: boolean;
+  vapid_public_key: string | null;
+  total_devices: number;
+  my_device_count: number;
+  devices: PushDeviceInfo[];
 }
 
 export interface PaginatedResponse<T> {
